@@ -2,6 +2,7 @@ package dev.tryhide.client.gui;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -47,6 +48,10 @@ public class ClickGuiScreen extends Screen {
 	private static final int SET_H = 14;
 	private static final int NUM_H = 21;
 	private static final int BAR_H = 8;
+	/** Oberste Panel-Reihe. */
+	private static final int TOP_Y = 30;
+	/** Platz für Suche und Fußzeile am unteren Rand. */
+	private static final int BOTTOM_SPACE = 46;
 
 	// ---------------------------------------------------------------- Panel-Zustand (bleibt zwischen Öffnungen)
 
@@ -54,16 +59,23 @@ public class ClickGuiScreen extends Screen {
 		final Category category;
 		int x;
 		int y;
+		/** Gewünschte (gespeicherte) Position. x/y weichen ab, solange sie nicht auf den Bildschirm passt. */
+		int homeX;
+		int homeY;
 		boolean collapsed;
 		float open = 1f;
 		float scroll;
 		int visibleTop;
 		int visibleBottom;
 
-		Panel(Category category, int x, int y) {
+		Panel(Category category) {
 			this.category = category;
-			this.x = x;
-			this.y = y;
+			setHome(12, TOP_Y);
+		}
+
+		void setHome(int x, int y) {
+			this.x = homeX = x;
+			this.y = homeY = y;
 		}
 	}
 
@@ -76,24 +88,28 @@ public class ClickGuiScreen extends Screen {
 		if (!ORDER.isEmpty()) {
 			return;
 		}
-		int x = 12;
 		for (Category c : Category.values()) {
-			Panel p = PANEL_STATE.computeIfAbsent(c, cat -> new Panel(cat, 0, 30));
-			if (p.x == 0) {
-				p.x = x;
-			}
-			ORDER.add(p);
-			x += W + 10;
+			ORDER.add(PANEL_STATE.computeIfAbsent(c, Panel::new));
 		}
 	}
 
+	/**
+	 * Speichert nur Panels, die schon einen echten Platz haben. Wurde das ClickGUI noch nie geöffnet, ist die
+	 * Bildschirmgröße unbekannt und es gibt noch keine Positionen.
+	 */
 	public static JsonObject savePanels() {
 		ensurePanels();
 		JsonObject obj = new JsonObject();
+		if (!arranged) {
+			return obj;
+		}
 		for (Panel p : ORDER) {
+			if (UNPLACED.contains(p.category)) {
+				continue;
+			}
 			JsonObject o = new JsonObject();
-			o.addProperty("x", p.x);
-			o.addProperty("y", p.y);
+			o.addProperty("x", p.homeX);
+			o.addProperty("y", p.homeY);
 			o.addProperty("collapsed", p.collapsed);
 			obj.add(p.category.name(), o);
 		}
@@ -102,50 +118,91 @@ public class ClickGuiScreen extends Screen {
 
 	private static boolean arranged;
 
-	/** Erstes Öffnen ohne gespeicherte Positionen: Panels in Reihen anordnen, damit alle sichtbar sind. */
-	private static void arrange(int screenW) {
-		int x = 12;
-		int y = 30;
+	/** Bei jedem Öffnen und jeder Änderung der Fenstergröße: sorgt dafür, dass alle Panels erreichbar sind. */
+	private static void layoutPanels(int screenW, int screenH) {
+		ensurePanels();
+		if (!arranged) {
+			arrange(screenW, screenH);
+			return;
+		}
+		Set<Category> missing = EnumSet.noneOf(Category.class);
+		missing.addAll(UNPLACED);
 		for (Panel p : ORDER) {
-			if (x + W > screenW - 6 && x > 12) {
-				x = 12;
-				y += 210;
+			p.x = p.homeX;
+			p.y = p.homeY;
+			if (!isReachable(p, screenW, screenH)) {
+				missing.add(p.category);
 			}
-			p.x = x;
-			p.y = y;
-			x += W + 8;
+		}
+		placeInGaps(missing, screenW, screenH);
+		for (Category c : UNPLACED) {
+			Panel p = PANEL_STATE.get(c);
+			p.setHome(p.x, p.y);
+		}
+		UNPLACED.clear();
+	}
+
+	/** Ist mindestens die halbe Kopfzeile zu sehen? So weit lassen sich Panels auch höchstens hinausziehen. */
+	private static boolean isReachable(Panel p, int screenW, int screenH) {
+		return p.x >= -W / 2 && p.x <= screenW - W / 2 && p.y >= 0 && p.y + HEADER_H <= screenH;
+	}
+
+	/**
+	 * Ordnet alle Panels in Reihen an. Passen sie aufgeklappt nicht alle auf den Bildschirm, werden sie eingeklappt,
+	 * damit jede Kopfzeile sichtbar ist.
+	 */
+	private static void arrange(int screenW, int screenH) {
+		arranged = true;
+		UNPLACED.clear();
+		ORDER.sort(Comparator.comparing(p -> p.category));
+
+		int columns = Math.max(1, (screenW - 10) / (W + 8));
+		int rows = (ORDER.size() + columns - 1) / columns;
+		int rowHeight = 0;
+		for (Panel p : ORDER) {
+			p.collapsed = false;
+			p.scroll = 0;
+			rowHeight = Math.max(rowHeight, estimatedHeight(p, TOP_Y, screenH) + 8);
+		}
+		if (rows > 1 && TOP_Y + rows * rowHeight > screenH - BOTTOM_SPACE) {
+			rowHeight = HEADER_H + 8;
+			for (Panel p : ORDER) {
+				p.collapsed = true;
+			}
+		}
+		for (int i = 0; i < ORDER.size(); i++) {
+			ORDER.get(i).setHome(12 + i % columns * (W + 8), TOP_Y + i / columns * rowHeight);
 		}
 	}
 
 	/**
-	 * Setzt neue Panels in die erste freie Lücke, ohne deine gespeicherte Anordnung zu verändern. Neue Panels kommen
-	 * außerdem nach vorne, damit sie nie unter einem anderen Panel verschwinden.
+	 * Setzt Panels in die erste freie Lücke, ohne die übrige Anordnung zu verändern. Sie kommen außerdem nach vorne,
+	 * damit sie nie unter einem anderen Panel verschwinden.
 	 */
-	private static void placeUnplaced(int screenW, int screenH) {
+	private static void placeInGaps(Set<Category> missing, int screenW, int screenH) {
 		List<Panel> placed = new ArrayList<>();
 		for (Panel p : ORDER) {
-			if (!UNPLACED.contains(p.category)) {
+			if (!missing.contains(p.category)) {
 				continue;
 			}
+			// Keine Lücke frei: versetzt übereinander, damit jede Kopfzeile sichtbar bleibt
 			p.x = 12;
-			p.y = 30;
+			p.y = TOP_Y + placed.size() * (HEADER_H + 2);
 			search:
 			for (int x = 12; x + W <= screenW - 6; x += W + 8) {
-				for (int y = 30; y + HEADER_H <= screenH - 6; y += 10) {
-					if (isFree(p, x, y, screenH)) {
+				for (int y = TOP_Y; y + HEADER_H <= screenH - BOTTOM_SPACE; y += 10) {
+					if (isFree(p, x, y, screenH, missing)) {
 						p.x = x;
 						p.y = y;
 						break search;
 					}
 				}
 			}
-			UNPLACED.remove(p.category);
+			missing.remove(p.category);
 			placed.add(p);
 		}
-		for (Panel p : placed) {
-			ORDER.remove(p);
-			ORDER.add(p);
-		}
+		ORDER.removeAll(placed);
+		ORDER.addAll(placed);
 	}
 
 	/** Ungefähre Höhe eines Panels (ohne aufgeklappte Einstellungen), so wie es gezeichnet wird. */
@@ -167,10 +224,10 @@ public class ClickGuiScreen extends Screen {
 		return Math.min(screenLimit, Math.max(1, rows) * ROW_H);
 	}
 
-	private static boolean isFree(Panel self, int x, int y, int screenH) {
+	private static boolean isFree(Panel self, int x, int y, int screenH, Set<Category> ignored) {
 		int selfH = estimatedHeight(self, y, screenH);
 		for (Panel q : ORDER) {
-			if (q == self || UNPLACED.contains(q.category)) {
+			if (q == self || ignored.contains(q.category)) {
 				continue;
 			}
 			int qh = estimatedHeight(q, q.y, screenH);
@@ -182,6 +239,9 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	public static void loadPanels(JsonObject obj) {
+		if (obj.isEmpty()) {
+			return; // ClickGUI war noch nie offen, siehe savePanels
+		}
 		arranged = true;
 		for (Category c : Category.values()) {
 			if (!obj.has(c.name()) || !obj.get(c.name()).isJsonObject()) {
@@ -190,13 +250,8 @@ public class ClickGuiScreen extends Screen {
 			}
 			UNPLACED.remove(c);
 			JsonObject o = obj.getAsJsonObject(c.name());
-			Panel p = PANEL_STATE.computeIfAbsent(c, cat -> new Panel(cat, 0, 30));
-			if (o.has("x")) {
-				p.x = o.get("x").getAsInt();
-			}
-			if (o.has("y")) {
-				p.y = o.get("y").getAsInt();
-			}
+			Panel p = PANEL_STATE.computeIfAbsent(c, Panel::new);
+			p.setHome(o.has("x") ? o.get("x").getAsInt() : p.homeX, o.has("y") ? o.get("y").getAsInt() : p.homeY);
 			if (o.has("collapsed")) {
 				p.collapsed = o.get("collapsed").getAsBoolean();
 				p.open = p.collapsed ? 0f : 1f;
@@ -207,7 +262,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, HUD
+		BLOCK, HEADER, MODULE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, RESET_PANELS, HUD
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -260,13 +315,7 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	protected void init() {
 		super.init();
-		if (!arranged) {
-			arranged = true;
-			arrange(width);
-			UNPLACED.clear();
-		} else if (!UNPLACED.isEmpty()) {
-			placeUnplaced(width, height);
-		}
+		layoutPanels(width, height);
 	}
 
 	@Override
@@ -757,6 +806,24 @@ public class ClickGuiScreen extends Screen {
 		}
 		g.text(font, text, x + 6, y + 4, Theme.fade(color, fade), false);
 		hits.add(new Hit(HitType.SEARCH, x, y, x + w, y + h, null, null, null, 0));
+		drawResetButton(g, x + w + 6, y, h, mx, my);
+	}
+
+	/** Knopf rechts neben der Suche: alle Panels neu anordnen. Auf schmalen Bildschirmen nur ein Symbol. */
+	private void drawResetButton(GuiGraphicsExtractor g, int x, int y, int h, int mx, int my) {
+		String label = "Panels zurücksetzen";
+		if (x + font.width(label) + 12 > width - 4) {
+			label = "\u21BA";
+		}
+		int w = font.width(label) + 12;
+		boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
+		g.fill(x, y, x + w, y + h, Theme.fade(0xE0101014, openAnim));
+		g.fill(x, y + h - 1, x + w, y + h, Theme.fade(hovered ? Theme.accent() : Theme.TRACK, openAnim));
+		g.text(font, label, x + 6, y + 4, Theme.fade(hovered ? Theme.TEXT : Theme.TEXT_MUTED, openAnim), false);
+		hits.add(new Hit(HitType.RESET_PANELS, x, y, x + w, y + h, null, null, null, 0));
+		if (hovered) {
+			tooltip = "Ordnet alle Panels neu an, sodass jedes sichtbar ist.";
+		}
 	}
 
 	private void drawFooter(GuiGraphicsExtractor g) {
@@ -822,8 +889,8 @@ public class ClickGuiScreen extends Screen {
 
 	private void updateDrags(int mx, int my) {
 		if (dragging != null) {
-			dragging.x = Math.clamp(mx - dragOffX, -W + 20, width - 20);
-			dragging.y = Math.clamp(my - dragOffY, 0, height - HEADER_H);
+			dragging.setHome(Math.clamp(mx - dragOffX, -W / 2, width - W / 2),
+				Math.clamp(my - dragOffY, 0, height - HEADER_H));
 		}
 		if (draggingHud != null) {
 			draggingHud.setPixelPos(mx - hudOffX, my - hudOffY, width, height);
@@ -939,6 +1006,7 @@ public class ClickGuiScreen extends Screen {
 			}
 			case KEY -> binding = hit.module();
 			case SEARCH -> searchFocused = true;
+			case RESET_PANELS -> arrange(width, height);
 			case HUD -> {
 				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hit.module() instanceof HudModule hud) {
 					draggingHud = hud;

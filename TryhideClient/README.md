@@ -32,6 +32,7 @@ Im ClickGUI:
 - **Kopfzeile ziehen**: Panel verschieben, **Rechtsklick auf Kopfzeile**: einklappen
 - **Regler**: ziehen, Rechtsklick = Standardwert
 - **Farben**: anklicken → Farbton, Sättigung, Helligkeit, Deckkraft
+- **Panels zurücksetzen** (neben der Suche): alle Panels neu anordnen
 - **HUD-Elemente** direkt auf dem Bildschirm verschieben
 - Einfach lostippen = Suche
 
