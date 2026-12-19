@@ -34,7 +34,7 @@ import dev.tryhide.client.waypoints.WaypointManager;
 public class TryhideClient implements ClientModInitializer {
 	public static final String MOD_ID = "tryhideclient";
 	public static final String NAME = "Tryhide";
-	/** Version aus fabric.mod.json (kommt beim Bauen aus mod_version), z. B. "v1.0.0". */
+	/** Version aus fabric.mod.json (setzt build.gradle beim Bauen), z. B. "v1.0.0" oder "v1.0.0-dev". */
 	public static final String VERSION = "v" + FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow()
 		.getMetadata().getVersion().getFriendlyString();
 	public static final Logger LOGGER = LoggerFactory.getLogger("Tryhide Client");

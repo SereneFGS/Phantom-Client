@@ -2,7 +2,26 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
-version = project.mod_version
+// Releases geben die Version mit -Pmod_version=... vor (siehe .github/workflows/release.yml).
+// Lokale Builds bekommen die Version des letzten Git-Tags mit "-dev", z. B. 1.0.3-dev.
+def devVersion() {
+	try {
+		def git = providers.exec {
+			workingDir = projectDir
+			commandLine 'git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'
+			ignoreExitValue = true
+		}
+		def tag = git.standardOutput.asText.get().trim()
+		if (tag) {
+			return tag.substring(1) + '-dev'
+		}
+	} catch (Exception e) {
+		logger.info('Git nicht gefunden', e)
+	}
+	return '0.0.0-dev' // ohne Git oder ohne Tags
+}
+
+version = providers.gradleProperty('mod_version').getOrNull() ?: devVersion()
 group = project.maven_group
 
 base {
