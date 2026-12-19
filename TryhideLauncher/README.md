@@ -44,8 +44,8 @@ In den Einstellungen gibt es für jeden Mod einen Schalter. Ausgeschaltete Mods 
 
 ## Client-Updates über GitHub
 
-Ein Tag wie `v1.0.1` reicht. Die GitHub Action `.github/workflows/release.yml` baut dann den Client und
-veröffentlicht `tryhide-client-1.0.1.jar` als Release:
+Ein Tag wie `v1.0.1` reicht. Die GitHub Action `.github/workflows/release.yml` baut dann Client und
+Launcher und veröffentlicht `tryhide-client-1.0.1.jar` und `Tryhide-Launcher-Setup-1.0.1.exe` als Release:
 
 ```powershell
 git tag -a v1.0.1 -m "- Was ist neu?"

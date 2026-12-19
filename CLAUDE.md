@@ -83,4 +83,4 @@ Waypoints, block search, junk list and macros each have a manager class with its
 - The client version shown in game (`TryhideClient.VERSION`) is read from `fabric.mod.json`, which gets `mod_version` from `gradle.properties` at build time.
 - The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `tryhide-client-*.jar`.
 - The launcher skips the download if a file with that name is already installed, so every release needs a new version.
-- Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the client with the version from the tag (overriding `mod_version`) and publishes the jar. The message of an annotated tag becomes the release notes shown in the launcher.
+- Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the client jar and the launcher installer with the version from the tag (overriding `mod_version` and the launcher's `package.json` version) and publishes both. The message of an annotated tag becomes the release notes shown in the launcher.

@@ -1,4 +1,5 @@
-# Baut bei einem Tag wie v1.0.0 den Client und veröffentlicht die Jar als GitHub-Release.
+# Baut bei einem Tag wie v1.0.0 den Client (Jar) und den Launcher (Windows-Installer) und veröffentlicht beide
+# zusammen als GitHub-Release. Schlägt ein Build fehl, entsteht kein Release.
 # Der Text eines annotierten Tags wird zum Release-Text und erscheint im Launcher unter "Neuigkeiten".
 name: Release
 
@@ -8,10 +9,12 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
-  contents: write
+  contents: read
 
+# Die Version kommt überall aus dem Tag, damit jede Datei einen neuen Namen hat
+# (sonst lädt der Launcher die Client-Jar nicht).
 jobs:
-  release:
+  client:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,10 +26,57 @@ jobs:
           java-version: 25
           cache: gradle
 
-      # Die Version kommt aus dem Tag, damit jede Jar einen neuen Namen hat (sonst lädt der Launcher sie nicht).
       - name: Client bauen
         working-directory: TryhideClient
         run: ./gradlew build --console=plain "-Pmod_version=${GITHUB_REF_NAME#v}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client
+          path: TryhideClient/build/libs/tryhide-client-*.jar
+          if-no-files-found: error
+
+  launcher:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: TryhideLauncher
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: TryhideLauncher/package-lock.json
+
+      - run: npm ci
+
+      # Nur bauen, hochgeladen wird unten im Job "release"
+      - name: Installer bauen
+        run: npm run dist -- --publish never "-c.extraMetadata.version=${GITHUB_REF_NAME#v}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: launcher
+          path: TryhideLauncher/dist/Tryhide-Launcher-Setup-*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [client, launcher]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-files
+          merge-multiple: true
 
       - name: Release veröffentlichen
         env:
@@ -39,6 +89,8 @@ jobs:
           else
             notes=--generate-notes
           fi
+          version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "TryhideClient/build/libs/tryhide-client-${GITHUB_REF_NAME#v}.jar" \
-            --title "Tryhide Client $GITHUB_REF_NAME" --verify-tag "$notes"
+            "release-files/tryhide-client-$version.jar" \
+            "release-files/Tryhide-Launcher-Setup-$version.exe" \
+            --title "Tryhide $GITHUB_REF_NAME" --verify-tag "$notes"
