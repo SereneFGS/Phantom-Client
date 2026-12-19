@@ -129,10 +129,9 @@ async function refreshState() {
   $("mcVersion").textContent = state.minecraftVersion;
   $("profileName").textContent = state.profileName;
   $("launcherVersion").textContent = "Launcher " + state.launcherVersion;
-  const version = state.settings.installedClientVersion;
-  $("installedClient").textContent = state.installedClient
-    ? (version && version !== "lokal" ? version : state.installedClient)
-    : "noch nicht";
+  // Version aus dem Dateinamen, damit hier immer steht, was wirklich im Mods-Ordner liegt
+  const version = /^tryhide-client-(.+)\.jar$/i.exec(state.installedClient || "")?.[1];
+  $("installedClient").textContent = !version ? "noch nicht" : /^\d/.test(version) ? `v${version}` : version;
   if (!state.minecraftFound) {
     setStatus("Kein Minecraft-Ordner gefunden. Starte einmal den offiziellen Launcher.", "error");
   }

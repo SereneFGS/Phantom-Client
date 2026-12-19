@@ -7,7 +7,6 @@ const defaults = {
   ramGb: config.defaultRamGb,
   githubRepo: config.defaultGithubRepo,
   launcherPath: "",
-  installedClientVersion: "",
   devMode: false,
 };
 
@@ -39,9 +38,6 @@ function set(changes) {
   }
   if (typeof changes.launcherPath === "string") {
     next.launcherPath = changes.launcherPath;
-  }
-  if (typeof changes.installedClientVersion === "string") {
-    next.installedClientVersion = changes.installedClientVersion;
   }
   if (typeof changes.devMode === "boolean") {
     next.devMode = changes.devMode;

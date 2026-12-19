@@ -77,7 +77,6 @@ function progress(text, percent) {
 async function updateClient(s) {
   const current = await mc.selectClient(modsDir(), s.devMode);
   if (s.devMode && current && mc.isDevJar(current)) {
-    settings.set({ installedClientVersion: "lokal" });
     return `Entwicklermodus: ${current} wird benutzt.`;
   }
   try {
@@ -85,7 +84,6 @@ async function updateClient(s) {
     if (release && release.asset) {
       progress(`Client ${release.version} wird geprüft …`, 55);
       const updated = await mc.installClient(modsDir(), release.asset);
-      settings.set({ installedClientVersion: release.version });
       return updated ? `Client ${release.version} wurde installiert.` : "";
     }
   } catch (error) {
@@ -237,7 +235,6 @@ ipcMain.handle("jar:pick", async () => {
     return { ok: false };
   }
   const name = await mc.installLocalJar(modsDir(), result.filePaths[0]);
-  settings.set({ installedClientVersion: "lokal" });
   const replaced = mc.isDevJar(name) && !settings.get().devMode;
   return { ok: true, name, hint: replaced ? "Ohne Entwicklermodus wird sie beim Spielen durch das Release ersetzt." : "" };
 });
