@@ -82,7 +82,8 @@ Waypoints, block search, junk list and macros each have a manager class with its
 ## Versions and releases
 
 - Minecraft and Fabric Loader versions are set separately in `TryhideClient/gradle.properties`, `fabric.mod.json` (`depends`) and `TryhideLauncher/src/config.js`. Change them together.
-- The client version shown in game (`TryhideClient.VERSION`) is read from `fabric.mod.json`, which gets `mod_version` from `gradle.properties` at build time.
+- The client version shown in game (`TryhideClient.VERSION`) is read from `fabric.mod.json`, which `build.gradle` fills in: `-Pmod_version=...` in the release workflow, otherwise the latest git tag plus `-dev` (e.g. `1.0.3-dev`). There is no version to bump by hand.
 - The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `tryhide-client-*.jar`.
+- Only one client jar may ever be in the mods folder. `selectClient` and `replaceClient` in `src/minecraft.js` enforce this, so go through them when installing a client jar. `-dev` jars survive a play only with the `devMode` setting (off by default).
 - The launcher skips the download if a file with that name is already installed, so every release needs a new version.
-- Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the client jar and the launcher installer with the version from the tag (overriding `mod_version` and the launcher's `package.json` version) and publishes both. The message of an annotated tag becomes the release notes shown in the launcher.
+- Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the client jar and the launcher installer with the version from the tag (overriding the `-dev` version and the launcher's `package.json` version) and publishes both. The message of an annotated tag becomes the release notes shown in the launcher.

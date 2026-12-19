@@ -15,6 +15,8 @@ module.exports = {
   defaultGithubRepo: "SereneFGS/Tryhide-Client",
   // So muss die Jar im Release heißen
   clientJarPattern: /^tryhide-client-[\w.+-]*\.jar$/i,
+  // Lokal gebaute Jars, z. B. tryhide-client-1.0.4-dev.jar. Bleiben nur im Entwicklermodus.
+  devJarPattern: /^tryhide-client-[\w.+-]*-dev\.jar$/i,
 
   // Zusätzliche Mods von Modrinth. Jeder hat unter "setting" einen Schalter in den Einstellungen.
   extraMods: [

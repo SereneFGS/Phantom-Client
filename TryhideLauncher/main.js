@@ -67,6 +67,11 @@ function progress(text, percent) {
 // ---------------------------------------------------------------------------------------------------------------
 
 async function updateClient(s) {
+  const current = await mc.selectClient(modsDir(), s.devMode);
+  if (s.devMode && current && mc.isDevJar(current)) {
+    settings.set({ installedClientVersion: "lokal" });
+    return `Entwicklermodus: ${current} wird benutzt.`;
+  }
   try {
     const release = await github.latestRelease(s.githubRepo);
     if (release && release.asset) {
@@ -76,12 +81,16 @@ async function updateClient(s) {
       return updated ? `Client ${release.version} wurde installiert.` : "";
     }
   } catch (error) {
-    if (await mc.installedClientName(modsDir())) {
+    if (current) {
       return "GitHub ist gerade nicht erreichbar, der installierte Client wird benutzt.";
+    }
+    if (await mc.installedClientName(modsDir())) {
+      throw new Error("Das Release ist gerade nicht ladbar, und im Mods-Ordner liegt nur eine Dev-Jar. "
+        + "Versuch es später noch einmal oder schalte den Entwicklermodus ein.");
     }
     throw error;
   }
-  if (await mc.installedClientName(modsDir())) {
+  if (current) {
     return "";
   }
   throw new Error("Kein Client gefunden. Lege auf GitHub ein Release mit der Jar an "
@@ -246,7 +255,8 @@ ipcMain.handle("jar:pick", async () => {
   }
   const name = await mc.installLocalJar(modsDir(), result.filePaths[0]);
   settings.set({ installedClientVersion: "lokal" });
-  return { ok: true, name };
+  const replaced = mc.isDevJar(name) && !settings.get().devMode;
+  return { ok: true, name, hint: replaced ? "Ohne Entwicklermodus wird sie beim Spielen durch das Release ersetzt." : "" };
 });
 
 ipcMain.handle("launcher:pick", async () => {

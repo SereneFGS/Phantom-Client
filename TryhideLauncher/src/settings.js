@@ -8,6 +8,7 @@ const defaults = {
   githubRepo: config.defaultGithubRepo,
   launcherPath: "",
   installedClientVersion: "",
+  devMode: false,
   // Zusätzliche Mods sind standardmäßig an
   ...Object.fromEntries(config.extraMods.map((mod) => [mod.setting, true])),
 };
@@ -43,6 +44,9 @@ function set(changes) {
   }
   if (typeof changes.installedClientVersion === "string") {
     next.installedClientVersion = changes.installedClientVersion;
+  }
+  if (typeof changes.devMode === "boolean") {
+    next.devMode = changes.devMode;
   }
   for (const { setting } of config.extraMods) {
     if (typeof changes[setting] === "boolean") {

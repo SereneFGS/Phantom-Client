@@ -70,6 +70,16 @@ Für jedes Release eine neue Versionsnummer nehmen, sonst lädt der Launcher die
 Anderer Repo-Name? In den Einstellungen unter „GitHub-Repository“ eintragen.
 Ohne GitHub: Einstellungen → **Jar selbst auswählen …**
 
+## Dev-Jars testen
+
+Lokale Builds heißen `tryhide-client-<version>-dev.jar`. So testest du sie über den Launcher:
+
+1. Einstellungen → **Entwicklermodus** einschalten und speichern
+2. Einstellungen → **Jar selbst auswählen …** und die Jar aus `TryhideClient\build\libs` nehmen
+
+Mit Entwicklermodus benutzt **SPIELEN** die neueste Dev-Jar im Mods-Ordner und entfernt andere Client-Jars. Ohne
+(Standard) ersetzt es Dev-Jars durch das neueste Release. Es liegt immer nur eine Client-Jar im Ordner.
+
 ## Als .exe bauen
 
 ```powershell

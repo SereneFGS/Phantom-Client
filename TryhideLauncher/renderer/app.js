@@ -146,6 +146,7 @@ function showSettings(settings) {
   $("ramValue").textContent = settings.ramGb + " GB";
   $("repoInput").value = settings.githubRepo;
   $("launcherPath").textContent = settings.launcherPath || "Wird automatisch gesucht";
+  $("devMode").checked = settings.devMode;
   for (const mod of extraMods) {
     $("mod-" + mod.setting).checked = settings[mod.setting];
   }
@@ -216,6 +217,7 @@ $("btnSaveSettings").addEventListener("click", async () => {
   const saved = await api.saveSettings({
     ramGb: parseInt($("ramSlider").value, 10),
     githubRepo: $("repoInput").value,
+    devMode: $("devMode").checked,
     ...Object.fromEntries(extraMods.map((mod) => [mod.setting, $("mod-" + mod.setting).checked])),
   });
   showSettings(saved);
@@ -236,7 +238,7 @@ $("btnResetLauncher").addEventListener("click", async () => showSettings(await a
 $("btnPickJar").addEventListener("click", async () => {
   const result = await api.pickJar();
   if (result.ok) {
-    toast("Client übernommen: " + result.name);
+    toast("Client übernommen: " + result.name + (result.hint ? ". " + result.hint : ""));
     await refreshState();
   }
 });

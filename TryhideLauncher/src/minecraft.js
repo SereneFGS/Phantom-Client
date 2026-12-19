@@ -111,11 +111,57 @@ async function installedClientName(modsDir) {
   return (await listDir(modsDir)).find((f) => config.clientJarPattern.test(f)) || null;
 }
 
-async function removeOldClients(modsDir, keep) {
+const isDevJar = (fileName) => config.devJarPattern.test(fileName);
+
+/** Entfernt alle Client-Jars außer keep. Es darf immer nur eine geben, sonst startet Minecraft nicht. */
+async function removeOtherClients(modsDir, keep) {
   for (const f of await listDir(modsDir)) {
     if (f !== keep && (config.clientJarPattern.test(f) || /^nova-client-.*\.jar$/i.test(f))) {
-      await fs.rm(path.join(modsDir, f), { force: true });
+      try {
+        await fs.rm(path.join(modsDir, f), { force: true });
+      } catch (error) {
+        if (["EBUSY", "EPERM", "EACCES"].includes(error.code)) {
+          throw new Error(`${f} wird gerade benutzt. Schließ zuerst Minecraft.`);
+        }
+        throw error;
+      }
     }
+  }
+}
+
+/**
+ * Räumt auf, bis höchstens eine Client-Jar übrig ist: im Entwicklermodus die neueste Dev-Jar, sonst die neueste
+ * Release-Jar. Liegt ohne Entwicklermodus nur eine Dev-Jar da, bleibt sie, bis das Release sie ersetzt.
+ * @returns {Promise<string|null>} Jar, die benutzt werden darf
+ */
+async function selectClient(modsDir, devMode) {
+  const clients = [];
+  for (const name of (await listDir(modsDir)).filter((f) => config.clientJarPattern.test(f))) {
+    clients.push({ name, time: (await fs.stat(path.join(modsDir, name))).mtimeMs });
+  }
+  clients.sort((a, b) => b.time - a.time);
+  const devJar = clients.find((c) => isDevJar(c.name));
+  const releaseJar = clients.find((c) => !isDevJar(c.name));
+  const selected = (devMode && devJar) || releaseJar;
+  if (!selected) {
+    return null;
+  }
+  await removeOtherClients(modsDir, selected.name);
+  return selected.name;
+}
+
+/**
+ * Tauscht die Client-Jar aus. write legt die neue Datei unter einem Zwischennamen ab, den Fabric nicht lädt. Erst
+ * wenn die alten Jars weg sind, bekommt sie ihren richtigen Namen. So liegen nie zwei Client-Jars im Ordner.
+ */
+async function replaceClient(modsDir, name, write) {
+  const temp = path.join(modsDir, name + ".neu");
+  try {
+    await write(temp);
+    await removeOtherClients(modsDir, name);
+    await fs.rename(temp, path.join(modsDir, name));
+  } finally {
+    await fs.rm(temp, { force: true });
   }
 }
 
@@ -129,10 +175,10 @@ async function installClient(modsDir, asset) {
     throw new Error(`Die Jar im Release muss "tryhide-client-<version>.jar" heißen, nicht "${asset.name}".`);
   }
   if (await exists(path.join(modsDir, name))) {
+    await removeOtherClients(modsDir, name);
     return false;
   }
-  await download(asset.url, path.join(modsDir, name));
-  await removeOldClients(modsDir, name);
+  await replaceClient(modsDir, name, (temp) => download(asset.url, temp));
   return true;
 }
 
@@ -141,8 +187,7 @@ async function installLocalJar(modsDir, sourceFile) {
   const name = path.basename(sourceFile);
   const target = config.clientJarPattern.test(name) ? name : "tryhide-client-lokal.jar";
   await fs.mkdir(modsDir, { recursive: true });
-  await fs.copyFile(sourceFile, path.join(modsDir, target));
-  await removeOldClients(modsDir, target);
+  await replaceClient(modsDir, target, (temp) => fs.copyFile(sourceFile, temp));
   return target;
 }
 
@@ -268,7 +313,9 @@ module.exports = {
   installFabricApi,
   installModrinthMod,
   removeMod,
+  isDevJar,
   installedClientName,
+  selectClient,
   installClient,
   installLocalJar,
   javaArgs,
