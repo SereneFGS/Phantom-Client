@@ -12,6 +12,7 @@ const mc = require("./src/minecraft");
 const github = require("./src/github");
 const modrinth = require("./src/modrinth");
 const mods = require("./src/mods");
+const updater = require("./src/updater");
 
 let win = null;
 let busy = false;
@@ -52,6 +53,11 @@ function createWindow() {
 app.whenReady().then(() => {
   settings.load(app.getPath("userData"));
   createWindow();
+  updater.start((version) => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send("update:ready", version);
+    }
+  });
 });
 
 app.on("window-all-closed", () => app.quit());
@@ -241,6 +247,16 @@ ipcMain.handle("mods:remove", (_event, fileName, force) => exclusive(async () =>
   }
   return result;
 }));
+
+ipcMain.handle("update:version", () => updater.ready());
+
+ipcMain.handle("update:install", () => {
+  if (busy) {
+    return { ok: false, error: "Es läuft noch etwas. Versuch es gleich noch einmal." };
+  }
+  updater.installNow();
+  return { ok: true };
+});
 
 ipcMain.handle("settings:save", (_event, changes) => settings.set(changes || {}));
 

@@ -70,6 +70,13 @@ Für jedes Release eine neue Versionsnummer nehmen, sonst lädt der Launcher die
 Anderer Repo-Name? In den Einstellungen unter „GitHub-Repository“ eintragen.
 Ohne GitHub: Einstellungen → **Jar selbst auswählen …**
 
+## Updates des Launchers
+
+Der installierte Launcher sucht bei jedem Start nach einem neueren Release, lädt es im Hintergrund und fragt dann,
+ob er neu starten soll. Mit „Später“ wird das Update beim Schließen installiert. Das läuft über `electron-updater`
+und braucht `latest.yml` und die `.blockmap` am Release, beides lädt die GitHub Action mit hoch. Bei `npm start`
+sind die Updates aus.
+
 ## Dev-Jars testen
 
 Lokale Builds heißen `tryhide-client-<version>-dev.jar`. So testest du sie über den Launcher:
@@ -107,6 +114,7 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/minecraft.js` | Fabric, Mods von Modrinth, Client, Profil, offiziellen Launcher öffnen |
 | `src/modrinth.js` | Modrinth-API: Suche, Projekte, Versionen |
 | `src/mods.js` | Bereich „Mods“: erkennen, installieren, entfernen |
+| `src/updater.js` | automatische Updates des Launchers |
 | `src/github.js` | neuestes Release abfragen |
 | `src/settings.js` | Einstellungen speichern |
 | `renderer/` | Oberfläche (HTML, CSS, JS) |

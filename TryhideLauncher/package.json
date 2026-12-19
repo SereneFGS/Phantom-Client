@@ -19,6 +19,11 @@
   "build": {
     "appId": "dev.tryhide.launcher",
     "productName": "Tryhide Launcher",
+    "publish": {
+      "provider": "github",
+      "owner": "SereneFGS",
+      "repo": "Tryhide-Client"
+    },
     "files": [
       "main.js",
       "preload.js",
@@ -36,5 +41,8 @@
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Tryhide Launcher"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

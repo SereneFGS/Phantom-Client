@@ -243,9 +243,30 @@ $("btnPickJar").addEventListener("click", async () => {
   }
 });
 
+// --- Update des Launchers
+
+function showUpdate(version) {
+  $("updateText").textContent = `Version ${version} des Tryhide Launchers ist geladen. Jetzt neu starten? `
+    + "Mit „Später“ wird sie installiert, sobald du den Launcher schließt.";
+  $("updateModal").classList.remove("hidden");
+}
+
+api.update.onReady(showUpdate);
+$("btnUpdateLater").addEventListener("click", () => $("updateModal").classList.add("hidden"));
+$("btnUpdateNow").addEventListener("click", async () => {
+  const result = await api.update.install();
+  if (!result.ok) {
+    toast(result.error);
+  }
+});
+
 // --- Start
 
 (async () => {
+  const version = await api.update.version(); // falls das Update schon vor der Oberfläche fertig war
+  if (version) {
+    showUpdate(version);
+  }
   await refreshState();
   await loadNews();
 })();
