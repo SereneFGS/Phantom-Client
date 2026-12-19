@@ -104,6 +104,36 @@ async function updateClient(s) {
     + "oder wähle die Jar unter Einstellungen aus.");
 }
 
+/**
+ * Bringt einen schon installierten Client beim Öffnen auf das neueste Release. Alles andere (erste Installation,
+ * selbst gewählte Jars, Umzug des Spielordners) bleibt bei play().
+ * @returns {Promise<{updated?: string, pending?: string}>} pending: Version, die erst beim nächsten SPIELEN kommt
+ */
+async function autoUpdateClient() {
+  const s = settings.get();
+  const current = await mc.installedClientName(modsDir());
+  if (!current || (s.devMode && mc.isDevJar(current))) {
+    return {};
+  }
+  const release = await github.latestRelease(s.githubRepo);
+  if (!release || !release.asset || release.asset.name === current) {
+    return {};
+  }
+  if (!mc.isReleaseJar(current)) {
+    return { pending: release.version };
+  }
+  try {
+    progress(`Client ${release.version} wird geladen …`, 50);
+    await mc.installClient(modsDir(), release.asset);
+    return { updated: release.version };
+  } catch (error) {
+    console.error("Client-Update", error); // z. B. weil Minecraft läuft
+    return { pending: release.version };
+  } finally {
+    progress("Bereit", 0);
+  }
+}
+
 async function play() {
   const s = settings.get();
   if (!(await mc.exists(minecraftDir()))) {
@@ -189,6 +219,8 @@ ipcMain.handle("play", async () => {
   }
   return result;
 });
+
+ipcMain.handle("client:update", () => exclusive(autoUpdateClient));
 
 ipcMain.handle("mods:list", () => mods.list(modsDir()));
 ipcMain.handle("mods:search", (_event, query, offset) => answer(() =>

@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("phantom", {
   state: () => ipcRenderer.invoke("state"),
   release: () => ipcRenderer.invoke("release"),
   play: () => ipcRenderer.invoke("play"),
+  updateClient: () => ipcRenderer.invoke("client:update"),
   saveSettings: (changes) => ipcRenderer.invoke("settings:save", changes),
   pickJar: () => ipcRenderer.invoke("jar:pick"),
   pickLauncher: () => ipcRenderer.invoke("launcher:pick"),

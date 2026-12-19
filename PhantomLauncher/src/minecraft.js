@@ -90,6 +90,7 @@ async function installedClientName(modsDir) {
 }
 
 const isDevJar = (fileName) => config.devJarPattern.test(fileName);
+const isReleaseJar = (fileName) => config.releaseJarPattern.test(fileName);
 
 /** Entfernt alle Client-Jars außer keep. Es darf immer nur eine geben, sonst startet Minecraft nicht. */
 async function removeOtherClients(modsDir, keep) {
@@ -322,6 +323,7 @@ module.exports = {
   installFabric,
   installFabricApi,
   isDevJar,
+  isReleaseJar,
   installedClientName,
   selectClient,
   installClient,

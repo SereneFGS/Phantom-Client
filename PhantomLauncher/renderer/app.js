@@ -137,6 +137,22 @@ async function refreshState() {
   }
 }
 
+/** Aktualisiert den Client oder zeigt an, dass das Update erst beim nächsten SPIELEN kommt. */
+async function updateClient() {
+  $("btnPlay").disabled = true;
+  const result = await api.updateClient();
+  $("btnPlay").disabled = false;
+  if (!result.ok) {
+    return; // ohne Internet steht das schon bei den Neuigkeiten, SPIELEN versucht es wieder
+  }
+  $("clientHint").textContent = result.pending ? `Update auf ${result.pending} beim nächsten SPIELEN` : "";
+  $("clientHint").classList.toggle("hidden", !result.pending);
+  if (result.updated) {
+    toast(`Client ${result.updated} wurde installiert.`);
+    await refreshState();
+  }
+}
+
 // --- Knöpfe
 
 $("btnPlay").addEventListener("click", async () => {
@@ -154,6 +170,7 @@ $("btnPlay").addEventListener("click", async () => {
     toast(result.note);
   }
   $("statusText").classList.add("ok");
+  $("clientHint").classList.add("hidden");
   await refreshState();
 });
 
@@ -164,7 +181,10 @@ api.onProgress(({ text, percent }) => {
   setProgress(percent);
 });
 
-$("btnRefresh").addEventListener("click", loadNews);
+$("btnRefresh").addEventListener("click", async () => {
+  await loadNews();
+  await updateClient();
+});
 $("btnGithub").addEventListener("click", () => releasePage && api.openLink(releasePage));
 $("btnMods").addEventListener("click", () => api.openModsFolder());
 $("btnMinimize").addEventListener("click", () => api.minimize());
@@ -206,6 +226,7 @@ $("btnPickJar").addEventListener("click", async () => {
   if (result.ok) {
     toast("Client übernommen: " + result.name + (result.hint ? ". " + result.hint : ""));
     await refreshState();
+    await updateClient();
   }
 });
 
@@ -234,5 +255,5 @@ $("btnUpdateNow").addEventListener("click", async () => {
     showUpdate(version);
   }
   await refreshState();
-  await loadNews();
+  await Promise.all([loadNews(), updateClient()]);
 })();

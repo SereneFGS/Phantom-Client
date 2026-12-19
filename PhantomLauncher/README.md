@@ -60,6 +60,10 @@ Für jedes Release eine neue Versionsnummer nehmen, sonst lädt der Launcher die
 Anderer Repo-Name? In den Einstellungen unter „GitHub-Repository“ eintragen.
 Ohne GitHub: Einstellungen → **Jar selbst auswählen …**
 
+Ist der Client schon installiert, wird er bereits beim Öffnen des Launchers aktualisiert. Geht das gerade nicht, etwa
+weil Minecraft läuft, steht unter „Installiert“ der Hinweis „Update auf … beim nächsten SPIELEN“. Selbst ausgewählte
+Jars ersetzt erst **SPIELEN**.
+
 ## Updates des Launchers
 
 Der installierte Launcher sucht bei jedem Start nach einem neueren Release, lädt es im Hintergrund und fragt dann,

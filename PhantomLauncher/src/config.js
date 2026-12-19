@@ -27,6 +27,9 @@ module.exports = {
   // Lokal gebaute Jars, z. B. phantom-client-1.0.4-dev.jar. Bleiben nur im Entwicklermodus.
   devJarPattern: /^(?:phantom|tryhide)-client-[\w.+-]*-dev\.jar$/i,
 
+  // Jars aus einem Release, z. B. phantom-client-1.0.4.jar. Nur sie werden schon beim Öffnen aktualisiert.
+  releaseJarPattern: /^(?:phantom|tryhide)-client-\d+\.\d+\.\d+\.jar$/i,
+
   defaultRamGb: 4,
   // Modrinth verlangt einen eindeutigen User-Agent mit Projekt und Kontaktmöglichkeit
   userAgent: `SereneFGS/Tryhide-Client/${version} (https://github.com/SereneFGS/Tryhide-Client)`,
