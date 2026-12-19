@@ -1,0 +1,39 @@
+{
+  "name": "tryhide-launcher",
+  "productName": "Tryhide Launcher",
+  "version": "0.1.0",
+  "description": "Launcher für den Tryhide Client",
+  "main": "main.js",
+  "author": "SereneFGS",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.tryhide.launcher",
+    "productName": "Tryhide Launcher",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "assets/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Tryhide Launcher"
+    }
+  }
+}

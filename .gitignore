@@ -1,0 +1,17 @@
+# Build-Ausgaben und Abhängigkeiten
+build/
+.gradle/
+node_modules/
+dist/
+run/
+
+# Jars nie einchecken (auch keine fremden Mods), nur der Gradle-Wrapper gehört dazu
+*.jar
+!gradle-wrapper.jar
+
+# Lokales
+*.log
+.env
+.idea/
+.vscode/
+.claude/settings.local.json

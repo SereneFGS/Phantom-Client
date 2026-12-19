@@ -1,0 +1,279 @@
+// Alles rund um den offiziellen Minecraft Launcher: Fabric installieren, Mods bereitlegen, Profil anlegen, starten.
+const fs = require("fs/promises");
+const fsSync = require("fs");
+const path = require("path");
+const { spawn, execFile } = require("child_process");
+const config = require("./config");
+const { getJson, download } = require("./net");
+
+const versionId = `fabric-loader-${config.loaderVersion}-${config.minecraftVersion}`;
+
+async function exists(target) {
+  try {
+    await fs.access(target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function listDir(dir) {
+  try {
+    return await fs.readdir(dir);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fabric
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Legt die Fabric-Version im Ordner versions an, genau wie der offizielle Fabric-Installer: Profil-JSON von
+ * meta.fabricmc.net speichern plus eine leere Jar. Vanilla 26.1.2 und die Bibliotheken lädt der Minecraft Launcher
+ * beim ersten Start selbst.
+ * @returns {Promise<boolean>} true, wenn neu installiert
+ */
+async function installFabric(mcDir) {
+  const dir = path.join(mcDir, "versions", versionId);
+  const jsonFile = path.join(dir, versionId + ".json");
+  if (await exists(jsonFile)) {
+    return false;
+  }
+  const url = `https://meta.fabricmc.net/v2/versions/loader/${config.minecraftVersion}/${config.loaderVersion}/profile/json`;
+  const profile = await getJson(url);
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(jsonFile, JSON.stringify(profile, null, 2));
+  await fs.writeFile(path.join(dir, versionId + ".jar"), "");
+  return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Mods von Modrinth
+// ---------------------------------------------------------------------------------------------------------------
+
+async function removeJars(modsDir, pattern, keep) {
+  for (const f of await listDir(modsDir)) {
+    if (f !== keep && pattern.test(f)) {
+      await fs.rm(path.join(modsDir, f), { force: true });
+    }
+  }
+}
+
+/**
+ * Holt die neueste Version eines Mods für die Minecraft-Version von Modrinth. Ältere Jars des Mods werden entfernt.
+ * @param {{slug: string, name: string, jarPattern: RegExp}} mod jarPattern erkennt alle Jars dieses Mods
+ * @returns {Promise<boolean>} true, wenn eine neue Datei geladen wurde
+ */
+async function installModrinthMod(modsDir, mod) {
+  const query = new URLSearchParams({
+    game_versions: JSON.stringify([config.minecraftVersion]),
+    loaders: JSON.stringify(["fabric"]),
+  });
+  const versions = await getJson(`https://api.modrinth.com/v2/project/${mod.slug}/version?${query}`);
+  if (!Array.isArray(versions) || versions.length === 0) {
+    throw new Error(`${mod.name} für Minecraft ${config.minecraftVersion} nicht gefunden.`);
+  }
+  const file = versions[0].files.find((f) => f.primary) || versions[0].files[0];
+  const fileName = path.basename(file.filename);
+  if (!mod.jarPattern.test(fileName)) {
+    // Sonst würden alte Versionen nicht mehr erkannt und blieben doppelt im Ordner liegen
+    throw new Error(`Unerwarteter Dateiname für ${mod.name}: ${fileName}`);
+  }
+  const isNew = !(await exists(path.join(modsDir, fileName)));
+  if (isNew) {
+    await download(file.url, path.join(modsDir, fileName));
+  }
+  await removeJars(modsDir, mod.jarPattern, fileName);
+  return isNew;
+}
+
+function installFabricApi(modsDir) {
+  return installModrinthMod(modsDir, {
+    slug: "fabric-api",
+    name: "Fabric API",
+    jarPattern: /^fabric-api-.*\.jar$/i,
+  });
+}
+
+/** Entfernt einen ausgeschalteten Mod aus dem Mods-Ordner. */
+function removeMod(modsDir, mod) {
+  return removeJars(modsDir, mod.jarPattern, null);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Tryhide Client
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Name der installierten Client-Jar im Mods-Ordner oder null. */
+async function installedClientName(modsDir) {
+  return (await listDir(modsDir)).find((f) => config.clientJarPattern.test(f)) || null;
+}
+
+async function removeOldClients(modsDir, keep) {
+  for (const f of await listDir(modsDir)) {
+    if (f !== keep && (config.clientJarPattern.test(f) || /^nova-client-.*\.jar$/i.test(f))) {
+      await fs.rm(path.join(modsDir, f), { force: true });
+    }
+  }
+}
+
+/**
+ * Lädt die Client-Jar aus einem GitHub-Release, falls sie noch nicht da ist.
+ * @returns {Promise<boolean>} true, wenn eine neue Version geladen wurde
+ */
+async function installClient(modsDir, asset) {
+  const name = path.basename(asset.name);
+  if (!config.clientJarPattern.test(name)) {
+    throw new Error(`Die Jar im Release muss "tryhide-client-<version>.jar" heißen, nicht "${asset.name}".`);
+  }
+  if (await exists(path.join(modsDir, name))) {
+    return false;
+  }
+  await download(asset.url, path.join(modsDir, name));
+  await removeOldClients(modsDir, name);
+  return true;
+}
+
+/** Kopiert eine selbst gebaute Jar in den Mods-Ordner (für die Zeit ohne GitHub-Release). */
+async function installLocalJar(modsDir, sourceFile) {
+  const name = path.basename(sourceFile);
+  const target = config.clientJarPattern.test(name) ? name : "tryhide-client-lokal.jar";
+  await fs.mkdir(modsDir, { recursive: true });
+  await fs.copyFile(sourceFile, path.join(modsDir, target));
+  await removeOldClients(modsDir, target);
+  return target;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Profil im offiziellen Launcher
+// ---------------------------------------------------------------------------------------------------------------
+
+function javaArgs(ramGb) {
+  // Die Standard-Argumente des Minecraft Launchers, nur mit eigenem Arbeitsspeicher
+  return `-Xmx${ramGb}G -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 `
+    + "-XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M";
+}
+
+async function readProfiles(mcDir) {
+  const file = path.join(mcDir, "launcher_profiles.json");
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Muss das Profil neu geschrieben werden (fehlt, andere Version, anderer Arbeitsspeicher ...)? */
+async function profileNeedsUpdate(mcDir, gameDir, ramGb) {
+  const data = await readProfiles(mcDir);
+  const profile = data && data.profiles && data.profiles[config.profileId];
+  return !profile
+    || profile.lastVersionId !== versionId
+    || profile.gameDir !== gameDir
+    || profile.javaArgs !== javaArgs(ramGb)
+    || !profile.icon;
+}
+
+/**
+ * Legt das Profil "Tryhide Client" in launcher_profiles.json an oder aktualisiert es. Vorher wird eine Sicherung
+ * angelegt. Andere Profile bleiben unverändert.
+ */
+async function writeProfile(mcDir, gameDir, ramGb, iconDataUri) {
+  const file = path.join(mcDir, "launcher_profiles.json");
+  let data = await readProfiles(mcDir);
+  if (await exists(file)) {
+    await fs.copyFile(file, file + ".tryhide-backup");
+  }
+  if (!data || typeof data !== "object") {
+    data = { profiles: {}, version: 3 };
+  }
+  if (!data.profiles || typeof data.profiles !== "object") {
+    data.profiles = {};
+  }
+  const now = new Date().toISOString();
+  const previous = data.profiles[config.profileId] || {};
+  data.profiles[config.profileId] = {
+    ...previous,
+    name: config.profileName,
+    type: "custom",
+    created: previous.created || now,
+    lastUsed: now, // zuletzt benutzt = wird im Launcher vorausgewählt
+    lastVersionId: versionId,
+    gameDir,
+    icon: iconDataUri,
+    javaArgs: javaArgs(ramGb),
+  };
+  await fs.mkdir(gameDir, { recursive: true });
+  await fs.writeFile(file, JSON.stringify(data, null, 2));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Offizieller Launcher
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Läuft der offizielle Minecraft Launcher gerade? (Er könnte unser Profil beim Beenden überschreiben.) */
+function officialLauncherRunning() {
+  if (process.platform !== "win32") {
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    execFile("tasklist", ["/FO", "CSV", "/NH"], { windowsHide: true }, (error, stdout) => {
+      resolve(!error && stdout.toLowerCase().includes("minecraftlauncher.exe"));
+    });
+  });
+}
+
+function launcherCandidates() {
+  const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const programFiles = process.env.ProgramFiles || "C:\\Program Files";
+  const localAppData = process.env.LOCALAPPDATA || "";
+  return [
+    path.join(programFilesX86, "Minecraft Launcher", "MinecraftLauncher.exe"),
+    path.join(programFiles, "Minecraft Launcher", "MinecraftLauncher.exe"),
+    path.join(localAppData, "Programs", "Minecraft Launcher", "MinecraftLauncher.exe"),
+  ];
+}
+
+/**
+ * Öffnet den offiziellen Minecraft Launcher: eigener Pfad aus den Einstellungen, dann die üblichen
+ * Installationsorte, zuletzt die Version aus dem Microsoft Store.
+ * @returns {boolean} false, wenn nichts gestartet werden konnte
+ */
+function openOfficialLauncher(customPath) {
+  if (process.platform !== "win32") {
+    return false;
+  }
+  const exe = [customPath, ...launcherCandidates()].find((p) => p && fsSync.existsSync(p));
+  try {
+    if (exe) {
+      spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      spawn("explorer.exe", ["shell:AppsFolder\\Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft"], {
+        detached: true,
+        stdio: "ignore",
+      }).unref();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = {
+  versionId,
+  exists,
+  installFabric,
+  installFabricApi,
+  installModrinthMod,
+  removeMod,
+  installedClientName,
+  installClient,
+  installLocalJar,
+  javaArgs,
+  profileNeedsUpdate,
+  writeProfile,
+  officialLauncherRunning,
+  openOfficialLauncher,
+};

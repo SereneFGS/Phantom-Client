@@ -1,0 +1,85 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Two independent projects, connected only by the client jar and version numbers:
+
+- `TryhideClient/`: Fabric client mod (Java 25, Minecraft 26.1.2) with ClickGUI, HUD and about 100 modules.
+- `TryhideLauncher/`: Electron app that installs Fabric, Fabric API and the client jar, then opens the official Minecraft Launcher.
+
+UI text, setting names, log messages, comments and READMEs are in German; identifiers are in English. Java uses tabs. Keep to this.
+
+## Commands
+
+There are no tests or linters in either project.
+
+Client (in `TryhideClient/`, needs JDK 25 via `JAVA_HOME`; the `java` on PATH may be older):
+
+```powershell
+.\gradlew.bat build      # jar in build\libs\tryhide-client-<version>.jar
+.\gradlew.bat runClient  # Loom dev client, uses run/
+```
+
+The client README describes an `Installer.bat`, which is not in the repository.
+
+Launcher (in `TryhideLauncher/`):
+
+```powershell
+npm install
+npm start       # run in development
+npm run pack    # unpacked build
+npm run dist    # unsigned NSIS installer in dist\
+```
+
+To try a local client jar through the launcher: Einstellungen → "Jar selbst auswählen …".
+
+## Client architecture
+
+`TryhideClient.onInitializeClient` registers everything and drives all modules: `onTick` (end of client tick), `onRender3D` (`LevelRenderEvents.END_MAIN`) and `onRender2D` (through `HudRenderer`). Only enabled modules are called, and a `RuntimeException` in one is logged without stopping the others.
+
+**Modules** (`module/`, `modules/<category>/`) extend `Module`, or one of these:
+- `ActionModule`: runs once when enabled, then turns itself off (meant for key binds).
+- `HudModule`: draggable HUD element; implement `draw` and set `width`/`height` there. Position is stored relative to the screen size.
+
+To add a module, create the class and `register` it in `Modules.init()`. If a mixin or another module needs it, also assign it to a static field there. The ClickGUI and config pick it up automatically. The README also lists every module by category.
+
+**Settings** are fields declared as `add(new BoolSetting(...))`, and likewise for Number, Mode and Color. A new setting type also needs handling in `ClickGuiScreen`, which switches on `instanceof`.
+
+**Config** (`config/tryhideclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values.
+
+**Loading config skips `onEnable`**: it uses `setEnabledSilently`. A module that is restored as enabled must not depend on state set up in `onEnable`; initialise it lazily or override `savesState()` to return false.
+
+**Mixins** (`mixin/`, listed in `tryhideclient.mixins.json`) are thin hooks that delegate to a module through the static fields in `Modules`:
+- Null-check the field, since mixins can run before `Modules.init()`.
+- Prefix added members with `tryhide$`.
+- Prefer MixinExtras (`@WrapOperation`, `@ModifyReturnValue`, `@ModifyExpressionValue`) over redirects.
+- `defaultRequire` is 1, so a target that doesn't match crashes at startup. Some injections set `require = 0` and instead silently stop working, so check those by hand after a Minecraft update.
+- Player mixins must check for the local player, because the integrated server's players go through the same classes.
+
+Every attack, manual or from a module, goes through `MultiPlayerGameMode.attack`. `MultiPlayerGameModeMixin` runs HitSelect, AutoSwap, AutoShieldBreak, WTap and Criticals before it, and the order matters.
+
+`ConnectionMixin` runs on the network thread, so anything it calls (`BackTrack.intercept`, `PopTracker`) must be thread-safe. Packet handlers in `ClientPacketListener` run first on the network thread and again on the game thread; `ClientPacketListenerMixin` only acts on the latter.
+
+Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indigo (an internal class, targeted by name), fluids, lightmap and occlusion.
+
+**Rendering:** `Render3D` takes world coordinates, batches boxes and lines for the frame, and draws them in `flush()`. Its `seeThrough` flag selects the pipeline without a depth test. `TryhideRenderTypes.init()` must run early so the pipelines are registered before the first resource reload.
+
+**Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`.
+
+Waypoints, block search, junk list and macros each have a manager class with its own JSON file and chat commands, outside `Config`.
+
+## Launcher architecture
+
+- `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
+- The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.tryhide`) and the call in `renderer/app.js`.
+- Extra Modrinth mods (Xaero's Minimap and World Map) are listed in `extraMods` in `src/config.js`; the settings switches, links and install step all derive from it. They are all-rights-reserved, so never commit or bundle their jars.
+- `settings.set` only accepts known, validated keys, so new settings must be added to both `defaults` and `set`.
+- The client runs from its own game directory, `.minecraft\tryhide`. The official launcher overwrites `launcher_profiles.json` when it exits, so the profile is only written while it is closed, after making a backup.
+- Login and game start are left to the official launcher ("Stufe 1"). Direct login is planned as "Stufe 2".
+
+## Versions and releases
+
+- Minecraft and Fabric Loader versions are set separately in `TryhideClient/gradle.properties`, `fabric.mod.json` (`depends`) and `TryhideLauncher/src/config.js`. Change them together.
+- The client version shown in game is `TryhideClient.VERSION`, separate from `mod_version` in `gradle.properties`.
+- The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `tryhide-client-*.jar`.
+- The launcher skips the download if a file with that name is already installed, so every release needs a new `mod_version`.

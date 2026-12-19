@@ -1,0 +1,32 @@
+package dev.tryhide.client.mixin;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+
+import dev.tryhide.client.module.Modules;
+
+@Mixin(Gui.class)
+public abstract class GuiMixin {
+	@Inject(
+		method = "extractTextureOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;F)V",
+		at = @At("HEAD"),
+		cancellable = true)
+	private void tryhide$noOverlays(GuiGraphicsExtractor graphics, Identifier texture, float opacity, CallbackInfo ci) {
+		if (texture == null || Modules.NO_RENDER == null) {
+			return;
+		}
+		String path = texture.getPath();
+		if (path.equals("textures/misc/pumpkinblur.png") && Modules.NO_RENDER.hides(Modules.NO_RENDER.pumpkin)) {
+			ci.cancel();
+		} else if (path.equals("textures/misc/powder_snow_outline.png")
+			&& Modules.NO_RENDER.hides(Modules.NO_RENDER.powderSnow)) {
+			ci.cancel();
+		}
+	}
+}

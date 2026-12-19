@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+  <title>Tryhide Launcher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <svg class="logo-small" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
+      <span>Tryhide Launcher</span>
+    </div>
+    <div class="titlebar-buttons">
+      <button id="btnMinimize" class="tb-btn" title="Minimieren">&#8211;</button>
+      <button id="btnClose" class="tb-btn tb-close" title="Schließen">&#10005;</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="hero">
+      <div class="brand">
+        <svg class="logo-big" viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg>
+        <div>
+          <h1>TRYHIDE</h1>
+          <p class="subtitle">Client für Minecraft <span id="mcVersion">26.1.2</span></p>
+        </div>
+      </div>
+
+      <button id="btnPlay" class="play">
+        <span class="play-label">SPIELEN</span>
+      </button>
+
+      <div class="status-box">
+        <div id="statusText" class="status-text">Bereit</div>
+        <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+      </div>
+
+      <div class="facts">
+        <div class="fact"><span class="fact-label">Installiert</span><span id="installedClient">–</span></div>
+        <div class="fact"><span class="fact-label">Profil</span><span id="profileName">Tryhide Client</span></div>
+        <div class="fact"><span class="fact-label">Arbeitsspeicher</span><span id="ramInfo">4 GB</span></div>
+      </div>
+
+      <div class="mods-hint">
+        Zusätzliche Mods, direkt von Modrinth geladen:
+        <span id="modLinks"></span>
+      </div>
+    </section>
+
+    <aside class="news">
+      <div class="news-head">
+        <h2>Neuigkeiten</h2>
+        <button id="btnRefresh" class="icon-btn" title="Neu laden">&#8635;</button>
+      </div>
+      <div id="newsTitle" class="news-title"></div>
+      <div id="newsDate" class="news-date"></div>
+      <div id="newsBody" class="news-body"></div>
+      <button id="btnGithub" class="text-btn hidden">Auf GitHub ansehen</button>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <button id="btnSettings" class="ghost-btn">&#9881; Einstellungen</button>
+    <button id="btnMods" class="ghost-btn">&#128193; Mods-Ordner</button>
+    <span id="launcherVersion" class="footer-version"></span>
+  </footer>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Einstellungen</h2>
+        <button id="btnSettingsClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Arbeitsspeicher: <strong id="ramValue">4 GB</strong></span>
+        <input id="ramSlider" type="range" min="2" max="16" step="1" value="4">
+      </label>
+
+      <label class="field">
+        <span class="field-label">GitHub-Repository mit den Client-Releases</span>
+        <input id="repoInput" type="text" placeholder="SereneFGS/Tryhide-Client" spellcheck="false">
+      </label>
+
+      <div class="field">
+        <span class="field-label">Zusätzliche Mods (werden beim nächsten Spielen geladen oder entfernt)</span>
+        <div id="modSwitches" class="switches"></div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Minecraft Launcher</span>
+        <div id="launcherPath" class="path-box">Wird automatisch gesucht</div>
+        <div class="row">
+          <button id="btnPickLauncher" class="ghost-btn">Auswählen …</button>
+          <button id="btnResetLauncher" class="ghost-btn">Automatisch</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Client ohne GitHub</span>
+        <button id="btnPickJar" class="ghost-btn">Jar selbst auswählen …</button>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btnSaveSettings" class="primary-btn">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#b18cff"/>
+        <stop offset="1" stop-color="#6d3cff"/>
+      </linearGradient>
+      <symbol id="logo" viewBox="0 0 64 64">
+        <path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="url(#logoGradient)"/>
+        <path d="M32 9.5 51.5 20.8v22.4L32 54.5 12.5 43.2V20.8Z" fill="#0f0d18" opacity="0.55"/>
+        <path d="M19 20h26v7H35.5v20h-7V27H19Z" fill="#ffffff"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <script src="app.js"></script>
+</body>
+</html>
