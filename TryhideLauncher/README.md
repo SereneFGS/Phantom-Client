@@ -44,12 +44,16 @@ In den Einstellungen gibt es für jeden Mod einen Schalter. Ausgeschaltete Mods 
 
 ## Client-Updates über GitHub
 
-1. Auf GitHub ein **öffentliches** Repository `Tryhide-Client` anlegen
-2. **Releases → Draft a new release**, Tag z. B. `v1.0.0`
-3. Die gebaute Jar anhängen. Der Dateiname muss mit `tryhide-client-` beginnen
-   und auf `.jar` enden, z. B. `tryhide-client-1.0.0.jar`
-4. Veröffentlichen. Der Release-Text erscheint im Launcher unter „Neuigkeiten“
-   (`## Überschrift`, `- Punkt` und `**fett**` werden dargestellt)
+Ein Tag wie `v1.0.1` reicht. Die GitHub Action `.github/workflows/release.yml` baut dann den Client und
+veröffentlicht `tryhide-client-1.0.1.jar` als Release:
+
+```powershell
+git tag -a v1.0.1 -m "- Was ist neu?"
+git push origin v1.0.1
+```
+
+Der Text des Tags erscheint im Launcher unter „Neuigkeiten“ (`- Punkt` und `**fett**` werden dargestellt).
+Für jedes Release eine neue Versionsnummer nehmen, sonst lädt der Launcher die Jar nicht neu.
 
 Anderer Repo-Name? In den Einstellungen unter „GitHub-Repository“ eintragen.
 Ohne GitHub: Einstellungen → **Jar selbst auswählen …**
