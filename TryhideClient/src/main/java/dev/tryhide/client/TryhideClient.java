@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.loader.api.FabricLoader;
 
 import dev.tryhide.client.blocksearch.BlockSearchList;
 import dev.tryhide.client.blocksearch.JunkList;
@@ -33,7 +34,9 @@ import dev.tryhide.client.waypoints.WaypointManager;
 public class TryhideClient implements ClientModInitializer {
 	public static final String MOD_ID = "tryhideclient";
 	public static final String NAME = "Tryhide";
-	public static final String VERSION = "v1.0";
+	/** Version aus fabric.mod.json (kommt beim Bauen aus mod_version), z. B. "v1.0.0". */
+	public static final String VERSION = "v" + FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow()
+		.getMetadata().getVersion().getFriendlyString();
 	public static final Logger LOGGER = LoggerFactory.getLogger("Tryhide Client");
 
 	private static boolean openGuiRequested;

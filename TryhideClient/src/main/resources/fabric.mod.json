@@ -5,7 +5,7 @@
 	"name": "Tryhide Client",
 	"description": "Utility-Client mit ClickGUI, HUD, ESP, Freecam und Fly.",
 	"authors": [
-		"Philipp"
+		"SereneFGS"
 	],
 	"license": "All-Rights-Reserved",
 	"environment": "client",
