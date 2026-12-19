@@ -84,7 +84,7 @@ public class KillAura extends Module {
 		}
 
 		// Erst schlagen, wenn der Schlag voll aufgeladen ist. Sonst macht er kaum Schaden.
-		if (mc.player.getAttackStrengthScale(0.5f) < 1f) {
+		if (!NoCooldown.isReady(mc.player)) {
 			return;
 		}
 		mc.gameMode.attack(mc.player, target);

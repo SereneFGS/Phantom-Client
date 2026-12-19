@@ -63,7 +63,7 @@ public class AutoClicker extends Module {
 		if (onlyLiving.isOn() && !(target instanceof LivingEntity)) {
 			return;
 		}
-		if (waitCooldown.isOn() && mc.player.getAttackStrengthScale(0.5f) < 1f) {
+		if (waitCooldown.isOn() && !NoCooldown.isReady(mc.player)) {
 			return;
 		}
 

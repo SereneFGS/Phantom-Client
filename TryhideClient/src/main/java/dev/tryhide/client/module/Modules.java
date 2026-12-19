@@ -37,6 +37,7 @@ import dev.tryhide.client.modules.combat.Criticals;
 import dev.tryhide.client.modules.combat.FastAnchor;
 import dev.tryhide.client.modules.combat.FastCrystal;
 import dev.tryhide.client.modules.combat.KillAura;
+import dev.tryhide.client.modules.combat.NoCooldown;
 import dev.tryhide.client.modules.combat.Reach;
 import dev.tryhide.client.modules.combat.Velocity;
 import dev.tryhide.client.modules.hud.ArmorHud;
@@ -153,6 +154,7 @@ public final class Modules {
 	public static BackTrack BACK_TRACK;
 	public static HitBoxes HIT_BOXES;
 	public static HitSelect HIT_SELECT;
+	public static NoCooldown NO_COOLDOWN;
 	public static WTap WTAP;
 	public static AutoSwap AUTO_SWAP;
 	public static Blink BLINK;
@@ -178,6 +180,7 @@ public final class Modules {
 		WTAP = register(new WTap());
 		BACK_TRACK = register(new BackTrack());
 		HIT_SELECT = register(new HitSelect());
+		NO_COOLDOWN = register(new NoCooldown());
 		AUTO_SHIELD_BREAK = register(new AutoShieldBreak());
 		ANTI_BOT = register(new AntiBot());
 

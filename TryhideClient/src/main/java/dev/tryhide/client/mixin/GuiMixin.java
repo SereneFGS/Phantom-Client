@@ -5,6 +5,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -13,6 +16,22 @@ import dev.tryhide.client.module.Modules;
 
 @Mixin(Gui.class)
 public abstract class GuiMixin {
+	/**
+	 * NoCooldown: Anzeige am Fadenkreuz und neben der Hotbar ausblenden. Minecraft vergleicht die Einstellung mit
+	 * CROSSHAIR bzw. HOTBAR. Mit null passt der Vergleich nie, und die Anzeige wird übersprungen.
+	 */
+	@ModifyExpressionValue(method = "extractCrosshair", at = @At(value = "FIELD",
+		target = "Lnet/minecraft/client/AttackIndicatorStatus;CROSSHAIR:Lnet/minecraft/client/AttackIndicatorStatus;"))
+	private AttackIndicatorStatus tryhide$hideCrosshairCooldown(AttackIndicatorStatus original) {
+		return Modules.NO_COOLDOWN != null && Modules.NO_COOLDOWN.hidesIndicator() ? null : original;
+	}
+
+	@ModifyExpressionValue(method = "extractItemHotbar", at = @At(value = "FIELD",
+		target = "Lnet/minecraft/client/AttackIndicatorStatus;HOTBAR:Lnet/minecraft/client/AttackIndicatorStatus;"))
+	private AttackIndicatorStatus tryhide$hideHotbarCooldown(AttackIndicatorStatus original) {
+		return Modules.NO_COOLDOWN != null && Modules.NO_COOLDOWN.hidesIndicator() ? null : original;
+	}
+
 	@Inject(
 		method = "extractTextureOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;F)V",
 		at = @At("HEAD"),

@@ -54,7 +54,7 @@ public class TriggerBot extends Module {
 		if (aimedTicks++ < reaction.getInt()) {
 			return;
 		}
-		if (waitCooldown.isOn() && mc.player.getAttackStrengthScale(0.5f) < 1f) {
+		if (waitCooldown.isOn() && !NoCooldown.isReady(mc.player)) {
 			return;
 		}
 		mc.gameMode.attack(mc.player, target);
