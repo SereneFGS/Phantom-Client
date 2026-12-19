@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'">
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.modrinth.com; connect-src 'none'">
   <title>Tryhide Launcher</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -67,6 +67,7 @@
 
   <footer class="footer">
     <button id="btnSettings" class="ghost-btn">&#9881; Einstellungen</button>
+    <button id="btnModsArea" class="ghost-btn">&#129513; Mods</button>
     <button id="btnMods" class="ghost-btn">&#128193; Mods-Ordner</button>
     <span id="launcherVersion" class="footer-version"></span>
   </footer>
@@ -113,6 +114,37 @@
     </div>
   </div>
 
+  <div id="modsModal" class="modal hidden">
+    <div class="modal-card mods-card">
+      <div class="modal-head">
+        <div class="tabs">
+          <button id="tabDiscover" class="tab active">Entdecken</button>
+          <button id="tabInstalled" class="tab">Installiert</button>
+        </div>
+        <button id="btnModsClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <div id="discoverPane" class="mods-pane">
+        <h3 class="mods-heading">Empfohlen</h3>
+        <div id="recommendedStatus" class="mods-hint"></div>
+        <div id="recommendedList"></div>
+
+        <h3 class="mods-heading">Auf Modrinth suchen</h3>
+        <div class="field">
+          <input id="modSearch" type="text" placeholder="Fabric-Mods durchsuchen …" maxlength="100" spellcheck="false">
+        </div>
+        <div id="searchList"></div>
+        <div id="searchStatus" class="mods-hint"></div>
+        <button id="btnMoreMods" class="ghost-btn hidden">Mehr laden</button>
+      </div>
+
+      <div id="installedPane" class="mods-pane hidden">
+        <div id="installedHint" class="mods-hint"></div>
+        <div id="installedList"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <svg width="0" height="0" class="defs" aria-hidden="true">
@@ -130,5 +162,6 @@
   </svg>
 
   <script src="app.js"></script>
+  <script src="mods.js"></script>
 </body>
 </html>

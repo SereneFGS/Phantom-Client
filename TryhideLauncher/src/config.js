@@ -1,4 +1,6 @@
 // Feste Werte des Launchers. Bei einer neuen Minecraft- oder Fabric-Version nur hier ändern.
+const { version } = require("../package.json");
+
 module.exports = {
   minecraftVersion: "26.1.2",
   loaderVersion: "0.20.1",
@@ -30,6 +32,16 @@ module.exports = {
     },
   ],
 
+  // Liste "Empfohlen" im Bereich Mods. Wird nur auf Klick installiert.
+  recommendedMods: [
+    {
+      slug: "sodium",
+      description: "Deutlich mehr FPS. Xray funktioniert damit voraussichtlich nur im Modus „Boxen“.",
+    },
+    { slug: "lithium", description: "Optimiert die Spiellogik, vor allem im Einzelspieler." },
+  ],
+
   defaultRamGb: 4,
-  userAgent: "TryhideLauncher/0.1 (github.com/SereneFGS)",
+  // Modrinth verlangt einen eindeutigen User-Agent mit Projekt und Kontaktmöglichkeit
+  userAgent: `SereneFGS/Tryhide-Client/${version} (https://github.com/SereneFGS/Tryhide-Client)`,
 };

@@ -535,10 +535,130 @@ h1 {
   justify-content: flex-end;
 }
 
+/* Bereich Mods */
+.mods-card {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100% - 40px));
+  height: calc(100% - 60px);
+  overflow: hidden;
+}
+
+.tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.tab {
+  padding: 4px 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+
+.tab.active {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.mods-pane {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none; /* sonst rutscht die Liste beim Nachladen nach unten */
+  padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.mods-pane .mods-hint:not(:empty) {
+  margin-bottom: 10px;
+}
+
+.mods-heading {
+  margin: 14px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mods-heading:first-child {
+  margin-top: 0;
+}
+
+.mods-pane .field {
+  margin-bottom: 8px;
+}
+
+.mod-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.mod-row .ghost-btn {
+  flex-shrink: 0;
+}
+
+.ghost-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ghost-btn.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.mod-icon {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mod-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.mod-title {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.mod-title:hover {
+  text-decoration: underline;
+}
+
+.mod-info {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mod-badge {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* Kurze Meldung unten */
 .toast {
   position: fixed;
   z-index: 20;
+  max-width: 80%;
   left: 50%;
   bottom: 70px;
   transform: translateX(-50%);

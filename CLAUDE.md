@@ -73,6 +73,8 @@ Waypoints, block search, junk list and macros each have a manager class with its
 - `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
 - The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.tryhide`) and the call in `renderer/app.js`.
 - Extra Modrinth mods (Xaero's Minimap and World Map) are listed in `extraMods` in `src/config.js`; the settings switches, links and install step all derive from it. They are all-rights-reserved, so never commit or bundle their jars.
+- The "Mods" area (`src/mods.js`, `src/modrinth.js`, `renderer/mods.js`) keeps no manifest: installed jars are identified by SHA-512 through Modrinth's `version_files`. Anything that changes the mods folder goes through `exclusive()` in `main.js`. Installing or removing an `extraMods` jar there also flips its settings switch, otherwise the next play would undo it.
+- Modrinth API rules: keep the identifying `userAgent` in `src/config.js`, batch and cache lookups, and stay under 300 requests per minute.
 - `settings.set` only accepts known, validated keys, so new settings must be added to both `defaults` and `set`.
 - The client runs from its own game directory, `.minecraft\tryhide`. The official launcher overwrites `launcher_profiles.json` when it exits, so the profile is only written while it is closed, after making a backup.
 - Login and game start are left to the official launcher ("Stufe 1"). Direct login is planned as "Stufe 2".

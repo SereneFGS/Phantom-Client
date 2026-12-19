@@ -10,6 +10,8 @@ const config = require("./src/config");
 const settings = require("./src/settings");
 const mc = require("./src/minecraft");
 const github = require("./src/github");
+const modrinth = require("./src/modrinth");
+const mods = require("./src/mods");
 
 let win = null;
 let busy = false;
@@ -40,6 +42,7 @@ function createWindow() {
       sandbox: true,
     },
   });
+  win.webContents.setUserAgent(config.userAgent); // für die Mod-Symbole von Modrinth
   win.loadFile(path.join(__dirname, "renderer", "index.html"));
   win.once("ready-to-show", () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -167,20 +170,68 @@ ipcMain.handle("release", async () => {
   }
 });
 
-ipcMain.handle("play", async () => {
+/** Fehler als { ok: false, error } an die Oberfläche geben. */
+async function answer(action) {
+  try {
+    return { ok: true, ...(await action()) };
+  } catch (error) {
+    // fetch meldet ohne Internet nur "fetch failed"
+    return { ok: false, error: error.message === "fetch failed" ? "Keine Verbindung zum Internet." : error.message };
+  }
+}
+
+/** Wie answer, aber nie zwei Aktionen gleichzeitig am Mods-Ordner. */
+async function exclusive(action) {
   if (busy) {
-    return { ok: false, error: "Läuft schon …" };
+    return { ok: false, error: "Es läuft schon etwas, einen Moment …" };
   }
   busy = true;
   try {
-    return await play();
-  } catch (error) {
-    progress("", 0);
-    return { ok: false, error: error.message };
+    return await answer(action);
   } finally {
     busy = false;
   }
+}
+
+ipcMain.handle("play", async () => {
+  const result = await exclusive(play);
+  if (!result.ok) {
+    progress("", 0);
+  }
+  return result;
 });
+
+/** Die Schalter in den Einstellungen mitziehen, sonst macht das nächste Spielen die Änderung rückgängig. */
+function syncExtraMods(fileNames, enabled) {
+  for (const mod of config.extraMods) {
+    if (fileNames.some((name) => mod.jarPattern.test(name))) {
+      settings.set({ [mod.setting]: enabled });
+    }
+  }
+}
+
+ipcMain.handle("mods:list", () => mods.list(modsDir()));
+ipcMain.handle("mods:recommended", () => answer(async () => ({ mods: await mods.recommended() })));
+ipcMain.handle("mods:search", (_event, query, offset) => answer(() =>
+  modrinth.search(String(query || "").slice(0, 100), Number.isInteger(offset) && offset > 0 ? offset : 0)));
+
+ipcMain.handle("mods:install", (_event, projectId) => exclusive(async () => {
+  const { titles, files, external } = await mods.install(modsDir(), String(projectId));
+  syncExtraMods(files, true);
+  const [title, ...others] = titles;
+  return {
+    message: `${title} wurde installiert${others.length > 0 ? `, dazu ${others.join(", ")}` : ""}.`
+      + (external.length > 0 ? ` Fehlt noch, nicht auf Modrinth: ${external.join(", ")}.` : ""),
+  };
+}));
+
+ipcMain.handle("mods:remove", (_event, fileName, force) => exclusive(async () => {
+  const result = await mods.remove(modsDir(), String(fileName), force === true);
+  if (!result.confirm) {
+    syncExtraMods([String(fileName)], false);
+  }
+  return result;
+}));
 
 ipcMain.handle("settings:save", (_event, changes) => settings.set(changes || {}));
 

@@ -9,6 +9,13 @@ contextBridge.exposeInMainWorld("tryhide", {
   pickJar: () => ipcRenderer.invoke("jar:pick"),
   pickLauncher: () => ipcRenderer.invoke("launcher:pick"),
   openModsFolder: () => ipcRenderer.invoke("folder:open"),
+  mods: {
+    list: () => ipcRenderer.invoke("mods:list"),
+    recommended: () => ipcRenderer.invoke("mods:recommended"),
+    search: (query, offset) => ipcRenderer.invoke("mods:search", query, offset),
+    install: (projectId) => ipcRenderer.invoke("mods:install", projectId),
+    remove: (fileName, force) => ipcRenderer.invoke("mods:remove", fileName, force),
+  },
   openLink: (url) => ipcRenderer.invoke("link:open", url),
   minimize: () => ipcRenderer.send("window:minimize"),
   close: () => ipcRenderer.send("window:close"),

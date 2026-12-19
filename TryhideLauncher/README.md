@@ -26,6 +26,18 @@ diesem Repository und dürfen dort auch nicht hinein.
 In den Einstellungen gibt es für jeden Mod einen Schalter. Ausgeschaltete Mods werden beim nächsten Klick auf
 **SPIELEN** aus dem Mods-Ordner entfernt. Ist ein Mod gerade nicht ladbar, geht es trotzdem weiter.
 
+## Bereich „Mods“
+
+Über **Mods** unten im Fenster lassen sich weitere Mods von [Modrinth](https://modrinth.com) verwalten:
+
+- **Empfohlen:** Sodium und Lithium per Klick installieren
+- **Suchen:** nur Fabric-Mods für Minecraft 26.1.2. Pflicht-Abhängigkeiten werden automatisch mitinstalliert
+- **Installiert:** alle Mods im Mods-Ordner anzeigen und entfernen. Fabric API und Tryhide Client verwaltet der
+  Launcher selbst. Brauchen andere Mods den Mod noch, fragt der Launcher vorher nach
+
+Mods aus diesem Bereich aktualisiert der Launcher nicht automatisch: Für eine neue Version entfernen und neu
+installieren. Mit Sodium funktioniert Xray voraussichtlich nur im Modus „Boxen“.
+
 ## Starten (Entwicklung)
 
 1. **Node.js LTS** installieren: https://nodejs.org
@@ -83,6 +95,8 @@ Signatur einfach mit `npm start` arbeiten.
 | `preload.js` | sichere Brücke `window.tryhide` zur Oberfläche |
 | `src/config.js` | Versionen, Repo, Dateinamen, zusätzliche Mods |
 | `src/minecraft.js` | Fabric, Mods von Modrinth, Client, Profil, offiziellen Launcher öffnen |
+| `src/modrinth.js` | Modrinth-API: Suche, Projekte, Versionen |
+| `src/mods.js` | Bereich „Mods“: erkennen, installieren, entfernen |
 | `src/github.js` | neuestes Release abfragen |
 | `src/settings.js` | Einstellungen speichern |
 | `renderer/` | Oberfläche (HTML, CSS, JS) |
