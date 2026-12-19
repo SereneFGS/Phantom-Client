@@ -4,8 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two independent projects, connected only by the client jar and version numbers:
 
-- `TryhideClient/`: Fabric client mod (Java 25, Minecraft 26.1.2) with ClickGUI, HUD and about 100 modules.
-- `TryhideLauncher/`: Electron app that installs Fabric, Fabric API and the client jar, then opens the official Minecraft Launcher.
+- `PhantomClient/`: Fabric client mod (Java 25, Minecraft 26.1.2) with ClickGUI, HUD and about 100 modules.
+- `PhantomLauncher/`: Electron app that installs Fabric, Fabric API and the client jar, then opens the official Minecraft Launcher.
 
 UI text, setting names, log messages, comments and READMEs are in German; identifiers are in English. Java uses tabs. Keep to this.
 
@@ -13,16 +13,16 @@ UI text, setting names, log messages, comments and READMEs are in German; identi
 
 There are no tests or linters in either project.
 
-Client (in `TryhideClient/`, needs JDK 25 via `JAVA_HOME`; the `java` on PATH may be older):
+Client (in `PhantomClient/`, needs JDK 25 via `JAVA_HOME`; the `java` on PATH may be older):
 
 ```powershell
-.\gradlew.bat build      # jar in build\libs\tryhide-client-<version>.jar
+.\gradlew.bat build      # jar in build\libs\phantom-client-<version>.jar
 .\gradlew.bat runClient  # Loom dev client, uses run/
 ```
 
 The client README describes an `Installer.bat`, which is not in the repository.
 
-Launcher (in `TryhideLauncher/`):
+Launcher (in `PhantomLauncher/`):
 
 ```powershell
 npm install
@@ -35,7 +35,7 @@ To try a local client jar through the launcher: Einstellungen → "Jar selbst au
 
 ## Client architecture
 
-`TryhideClient.onInitializeClient` registers everything and drives all modules: `onTick` (end of client tick), `onRender3D` (`LevelRenderEvents.END_MAIN`) and `onRender2D` (through `HudRenderer`). Only enabled modules are called, and a `RuntimeException` in one is logged without stopping the others.
+`PhantomClient.onInitializeClient` registers everything and drives all modules: `onTick` (end of client tick), `onRender3D` (`LevelRenderEvents.END_MAIN`) and `onRender2D` (through `HudRenderer`). Only enabled modules are called, and a `RuntimeException` in one is logged without stopping the others.
 
 **Modules** (`module/`, `modules/<category>/`) extend `Module`, or one of these:
 - `ActionModule`: runs once when enabled, then turns itself off (meant for key binds).
@@ -45,13 +45,13 @@ To add a module, create the class and `register` it in `Modules.init()`. If a mi
 
 **Settings** are fields declared as `add(new BoolSetting(...))`, and likewise for Number, Mode and Color. A new setting type also needs handling in `ClickGuiScreen`, which switches on `instanceof`.
 
-**Config** (`config/tryhideclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values.
+**Config** (`config/phantomclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values.
 
 **Loading config skips `onEnable`**: it uses `setEnabledSilently`. A module that is restored as enabled must not depend on state set up in `onEnable`; initialise it lazily or override `savesState()` to return false.
 
-**Mixins** (`mixin/`, listed in `tryhideclient.mixins.json`) are thin hooks that delegate to a module through the static fields in `Modules`:
+**Mixins** (`mixin/`, listed in `phantomclient.mixins.json`) are thin hooks that delegate to a module through the static fields in `Modules`:
 - Null-check the field, since mixins can run before `Modules.init()`.
-- Prefix added members with `tryhide$`.
+- Prefix added members with `phantom$`.
 - Prefer MixinExtras (`@WrapOperation`, `@ModifyReturnValue`, `@ModifyExpressionValue`) over redirects.
 - `defaultRequire` is 1, so a target that doesn't match crashes at startup. Some injections set `require = 0` and instead silently stop working, so check those by hand after a Minecraft update.
 - Player mixins must check for the local player, because the integrated server's players go through the same classes.
@@ -62,7 +62,7 @@ Every attack, manual or from a module, goes through `MultiPlayerGameMode.attack`
 
 Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indigo (an internal class, targeted by name), fluids, lightmap and occlusion.
 
-**Rendering:** `Render3D` takes world coordinates, batches boxes and lines for the frame, and draws them in `flush()`. Its `seeThrough` flag selects the pipeline without a depth test. `TryhideRenderTypes.init()` must run early so the pipelines are registered before the first resource reload.
+**Rendering:** `Render3D` takes world coordinates, batches boxes and lines for the frame, and draws them in `flush()`. Its `seeThrough` flag selects the pipeline without a depth test. `PhantomRenderTypes.init()` must run early so the pipelines are registered before the first resource reload.
 
 **Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`.
 
@@ -71,19 +71,20 @@ Waypoints, block search, junk list and macros each have a manager class with its
 ## Launcher architecture
 
 - `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
-- The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.tryhide`) and the call in `renderer/app.js`.
+- The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.phantom`) and the call in `renderer/app.js`.
 - The "Mods" area (`src/mods.js`, `src/modrinth.js`, `renderer/mods.js`) treats the mods folder as the truth about what is installed. `src/modlist.js` caches what each jar is (Modrinth IDs, dependencies) in `mods.json` in the user data folder, matched by SHA-512; unknown jars are looked up through Modrinth's `version_files`. Anything that changes the mods folder goes through `exclusive()` in `main.js`. Play may only replace jars matching `fabricApiJarPattern` or `clientJarPattern`; every other mod changes only on a click in the Mods area. Never commit third-party mod jars.
 - Modrinth API rules: keep the identifying `userAgent` in `src/config.js`, batch and cache lookups, and stay under 300 requests per minute.
 - Launcher self-updates (`src/updater.js`, electron-updater) only run in the packaged app. Every release must carry `latest.yml` and the installer's `.blockmap`, and the installer name must not contain spaces (GitHub renames such files, which breaks `latest.yml`). A locally built installer has the `package.json` version, so it updates itself to the latest release.
+- Client and launcher used to be called Tryhide. `config.old`, `currentGameDir`/`writeProfile`, `settings.copyOldFiles`, the jar patterns and the client's `Config.copyOldFiles` migrate old installations, so keep those `tryhide` names. The `appId` `dev.tryhide.launcher` must never change: it is how the installer recognises and replaces an existing installation.
 - `settings.set` only accepts known, validated keys, so new settings must be added to both `defaults` and `set`.
-- The client runs from its own game directory, `.minecraft\tryhide`. The official launcher overwrites `launcher_profiles.json` when it exits, so the profile is only written while it is closed, after making a backup.
+- The client runs from its own game directory, `.minecraft\phantom`. The official launcher overwrites `launcher_profiles.json` when it exits, so the profile is only written while it is closed, after making a backup.
 - Login and game start are left to the official launcher ("Stufe 1"). Direct login is planned as "Stufe 2".
 
 ## Versions and releases
 
-- Minecraft and Fabric Loader versions are set separately in `TryhideClient/gradle.properties`, `fabric.mod.json` (`depends`) and `TryhideLauncher/src/config.js`. Change them together.
-- The client version shown in game (`TryhideClient.VERSION`) is read from `fabric.mod.json`, which `build.gradle` fills in: `-Pmod_version=...` in the release workflow, otherwise the latest git tag plus `-dev` (e.g. `1.0.3-dev`). There is no version to bump by hand.
-- The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `tryhide-client-*.jar`.
+- Minecraft and Fabric Loader versions are set separately in `PhantomClient/gradle.properties`, `fabric.mod.json` (`depends`) and `PhantomLauncher/src/config.js`. Change them together.
+- The client version shown in game (`PhantomClient.VERSION`) is read from `fabric.mod.json`, which `build.gradle` fills in: `-Pmod_version=...` in the release workflow, otherwise the latest git tag plus `-dev` (e.g. `1.0.3-dev`). There is no version to bump by hand.
+- The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `phantom-client-*.jar`.
 - Only one client jar may ever be in the mods folder. `selectClient` and `replaceClient` in `src/minecraft.js` enforce this, so go through them when installing a client jar. `-dev` jars survive a play only with the `devMode` setting (off by default).
 - The launcher skips the download if a file with that name is already installed, so every release needs a new version.
 - Pushing a tag like `v1.0.1` runs `.github/workflows/release.yml`, which builds the client jar and the launcher installer with the version from the tag (overriding the `-dev` version and the launcher's `package.json` version) and publishes both. The message of an annotated tag becomes the release notes shown in the launcher.

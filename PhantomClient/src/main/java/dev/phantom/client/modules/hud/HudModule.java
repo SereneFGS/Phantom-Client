@@ -1,0 +1,65 @@
+package dev.phantom.client.modules.hud;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import dev.phantom.client.module.Category;
+import dev.phantom.client.module.Module;
+import dev.phantom.client.setting.NumberSetting;
+
+/**
+ * HUD-Element, das im ClickGUI per Drag verschoben werden kann.
+ * Position wird relativ zur Bildschirmgröße gespeichert.
+ */
+public abstract class HudModule extends Module {
+	public final NumberSetting posX;
+	public final NumberSetting posY;
+
+	protected int width = 10;
+	protected int height = 10;
+
+	protected HudModule(String name, String description, double defaultX, double defaultY) {
+		super(name, description, Category.HUD);
+		posX = add(new NumberSetting("X", "", defaultX, 0, 1, 0)).visibleWhen(() -> false);
+		posY = add(new NumberSetting("Y", "", defaultY, 0, 1, 0)).visibleWhen(() -> false);
+	}
+
+	/** Zeichnet das Element an (x, y) und setzt width/height. */
+	protected abstract void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks);
+
+	public int getX(int screenW) {
+		return (int) Math.round(Math.clamp(posX.get(), 0, 1) * Math.max(0, screenW - width));
+	}
+
+	public int getY(int screenH) {
+		return (int) Math.round(Math.clamp(posY.get(), 0, 1) * Math.max(0, screenH - height));
+	}
+
+	public int getWidth() {
+		return width;
+	}
+
+	public int getHeight() {
+		return height;
+	}
+
+	public void setPixelPos(int x, int y, int screenW, int screenH) {
+		int maxX = Math.max(1, screenW - width);
+		int maxY = Math.max(1, screenH - height);
+		posX.set(Math.clamp(x / (double) maxX, 0, 1));
+		posY.set(Math.clamp(y / (double) maxY, 0, 1));
+	}
+
+	@Override
+	public void onRender2D(GuiGraphicsExtractor g, float partialTicks) {
+		if (!inGame()) {
+			return;
+		}
+		draw(g, getX(g.guiWidth()), getY(g.guiHeight()), partialTicks);
+	}
+
+	/** Kleines Panel im Client-Stil. */
+	protected static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent) {
+		g.fill(x, y, x + w, y + h, 0xB0101014);
+		g.fill(x, y, x + w, y + 1, accent);
+	}
+}

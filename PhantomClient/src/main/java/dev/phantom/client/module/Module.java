@@ -1,0 +1,130 @@
+package dev.phantom.client.module;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import dev.phantom.client.hud.Notifications;
+import dev.phantom.client.render.Render3D;
+import dev.phantom.client.setting.Setting;
+
+public abstract class Module {
+	protected static final Minecraft mc = Minecraft.getInstance();
+
+	private final String name;
+	private final String description;
+	private final Category category;
+	private final List<Setting<?>> settings = new ArrayList<>();
+
+	/** volatile: BackTrack fragt den Zustand auch im Netzwerk-Thread ab. */
+	private volatile boolean enabled;
+	private int key = -1;
+
+	protected Module(String name, String description, Category category) {
+		this.name = name;
+		this.description = description;
+		this.category = category;
+	}
+
+	protected <S extends Setting<?>> S add(S setting) {
+		settings.add(setting);
+		return setting;
+	}
+
+	public void toggle() {
+		setEnabled(!enabled);
+	}
+
+	public void setEnabled(boolean state) {
+		if (state == enabled) {
+			return;
+		}
+		enabled = state;
+		if (state) {
+			onEnable();
+		} else {
+			onDisable();
+		}
+		if (showsNotifications()) {
+			Notifications.push(name, state);
+		}
+	}
+
+	/** Setzt den Zustand ohne Hooks (für das Laden der Konfiguration). */
+	public void setEnabledSilently(boolean state) {
+		enabled = state;
+	}
+
+	public boolean isEnabled() {
+		return enabled;
+	}
+
+	public String getName() {
+		return name;
+	}
+
+	public String getDescription() {
+		return description;
+	}
+
+	public Category getCategory() {
+		return category;
+	}
+
+	public List<Setting<?>> getSettings() {
+		return Collections.unmodifiableList(settings);
+	}
+
+	public int getKey() {
+		return key;
+	}
+
+	public void setKey(int key) {
+		this.key = key;
+	}
+
+	/** Zusatztext im ArrayList, z. B. der aktuelle Modus. */
+	public String getSuffix() {
+		return null;
+	}
+
+	/** Modul ist nur aktiv, solange die Taste gehalten wird. */
+	public boolean isHoldKey() {
+		return false;
+	}
+
+	/** Ob der Aktiv-Zustand in der Konfiguration gespeichert wird. */
+	public boolean savesState() {
+		return true;
+	}
+
+	public boolean showsInArrayList() {
+		return category != Category.HUD && category != Category.CLIENT;
+	}
+
+	protected boolean showsNotifications() {
+		return category != Category.HUD && category != Category.CLIENT;
+	}
+
+	protected boolean inGame() {
+		return mc.player != null && mc.level != null;
+	}
+
+	protected void onEnable() {
+	}
+
+	protected void onDisable() {
+	}
+
+	public void onTick() {
+	}
+
+	public void onRender3D(Render3D render) {
+	}
+
+	public void onRender2D(GuiGraphicsExtractor graphics, float partialTicks) {
+	}
+}

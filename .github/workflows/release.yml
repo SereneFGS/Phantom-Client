@@ -27,13 +27,13 @@ jobs:
           cache: gradle
 
       - name: Client bauen
-        working-directory: TryhideClient
+        working-directory: PhantomClient
         run: ./gradlew build --console=plain "-Pmod_version=${GITHUB_REF_NAME#v}"
 
       - uses: actions/upload-artifact@v7
         with:
           name: client
-          path: TryhideClient/build/libs/tryhide-client-*.jar
+          path: PhantomClient/build/libs/phantom-client-*.jar
           if-no-files-found: error
 
   launcher:
@@ -42,7 +42,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: TryhideLauncher
+        working-directory: PhantomLauncher
     steps:
       - uses: actions/checkout@v7
 
@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: TryhideLauncher/package-lock.json
+          cache-dependency-path: PhantomLauncher/package-lock.json
 
       - run: npm ci
 
@@ -63,9 +63,9 @@ jobs:
           name: launcher
           # latest.yml und .blockmap braucht der Launcher für seine automatischen Updates
           path: |
-            TryhideLauncher/dist/Tryhide-Launcher-Setup-*.exe
-            TryhideLauncher/dist/Tryhide-Launcher-Setup-*.exe.blockmap
-            TryhideLauncher/dist/latest.yml
+            PhantomLauncher/dist/Phantom-Launcher-Setup-*.exe
+            PhantomLauncher/dist/Phantom-Launcher-Setup-*.exe.blockmap
+            PhantomLauncher/dist/latest.yml
           if-no-files-found: error
 
   release:
@@ -95,8 +95,8 @@ jobs:
           fi
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
-            "release-files/tryhide-client-$version.jar" \
-            "release-files/Tryhide-Launcher-Setup-$version.exe" \
-            "release-files/Tryhide-Launcher-Setup-$version.exe.blockmap" \
+            "release-files/phantom-client-$version.jar" \
+            "release-files/Phantom-Launcher-Setup-$version.exe" \
+            "release-files/Phantom-Launcher-Setup-$version.exe.blockmap" \
             "release-files/latest.yml" \
-            --title "Tryhide $GITHUB_REF_NAME" --verify-tag "$notes"
+            --title "Phantom $GITHUB_REF_NAME" --verify-tag "$notes"

@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "phantomclient",
+	"version": "${version}",
+	"name": "Phantom Client",
+	"description": "Utility-Client mit ClickGUI, HUD, ESP, Freecam und Fly.",
+	"authors": [
+		"SereneFGS"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.phantom.client.PhantomClient"
+		]
+	},
+	"mixins": [
+		"phantomclient.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.1.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"breaks": {
+		"tryhideclient": "*"
+	}
+}
