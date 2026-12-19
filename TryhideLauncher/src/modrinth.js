@@ -70,6 +70,32 @@ async function latestVersion(projectId) {
   return versions.find((v) => v.version_type === "release") || versions[0] || null;
 }
 
+/**
+ * Neueste passende Version zu mehreren installierten Dateien, mit einer gemeinsamen Anfrage.
+ * @param {{sha512: string, projectId: string}[]} files
+ * @returns {Promise<Map>} SHA-512 → Version
+ */
+async function latestVersions(files) {
+  if (files.length === 0) {
+    return new Map();
+  }
+  const found = await postJson(`${API}/version_files/update`, {
+    hashes: files.map((f) => f.sha512),
+    algorithm: "sha512",
+    loaders: ["fabric"],
+    game_versions: [config.minecraftVersion],
+  });
+  const result = new Map();
+  for (const { sha512, projectId } of files) {
+    const version = found[sha512];
+    if (version) {
+      // Ist die neueste eine Beta, stattdessen die neueste fertige Version nehmen
+      result.set(sha512, version.version_type === "release" ? version : await latestVersion(projectId));
+    }
+  }
+  return result;
+}
+
 function getVersion(versionId) {
   return getJson(`${API}/version/${encodeURIComponent(versionId)}`);
 }
@@ -86,4 +112,4 @@ async function versionsFromHashes(hashes) {
   return new Map(hashes.filter((hash) => versionsByHash.get(hash)).map((hash) => [hash, versionsByHash.get(hash)]));
 }
 
-module.exports = { search, getProjects, latestVersion, getVersion, versionsFromHashes };
+module.exports = { search, getProjects, latestVersion, latestVersions, getVersion, versionsFromHashes };

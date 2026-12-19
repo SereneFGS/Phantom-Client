@@ -1,10 +1,10 @@
-// Bereich "Mods": Empfohlen, Suche auf Modrinth und installierte Mods. Nutzt api, $, toast und refreshState aus app.js.
+// Bereich "Mods": Suche auf Modrinth und installierte Mods. Nutzt api, $ und toast aus app.js.
 "use strict";
 
 (() => {
   let installed = [];
   let installedIds = new Set();
-  let recommendedMods = [];
+  let updates = new Map(); // Dateiname → neuere Version
   let foundMods = [];
   let nextOffset = 0;
   let searchRun = 0; // verwirft Antworten zu alten Suchen
@@ -58,11 +58,20 @@
     button.classList.toggle("danger", confirming);
     button.disabled = working;
     button.addEventListener("click", () => remove(mod));
-    return row(mod, mod.version || "Nicht von Modrinth erkannt", button);
+    const newer = updates.get(mod.fileName);
+    const info = mod.version || "Nicht von Modrinth erkannt";
+    if (!newer) {
+      return row(mod, info, button);
+    }
+    const updateButton = element("button", "ghost-btn", "Aktualisieren");
+    updateButton.disabled = working;
+    updateButton.addEventListener("click", () => update(mod, newer));
+    const actions = element("div", "row");
+    actions.append(updateButton, button);
+    return row(mod, `${info} → ${newer.version}`, actions);
   }
 
   function render() {
-    $("recommendedList").replaceChildren(...recommendedMods.map(installRow));
     $("searchList").replaceChildren(...foundMods.map(installRow));
     $("installedList").replaceChildren(...installed.map(installedRow));
     $("tabInstalled").textContent = `Installiert (${installed.length})`;
@@ -73,18 +82,14 @@
     installed = result.mods;
     installedIds = new Set(installed.map((mod) => mod.id).filter(Boolean));
     $("installedHint").textContent = result.offline
-      ? "Modrinth ist nicht erreichbar, deshalb stehen hier nur Dateinamen."
+      ? "Modrinth ist nicht erreichbar. Neue Dateien im Mods-Ordner stehen hier deshalb nur mit Dateinamen."
       : "Änderungen gelten ab dem nächsten Start von Minecraft.";
     render();
   }
 
-  async function loadRecommended() {
-    if (recommendedMods.length > 0) {
-      return;
-    }
-    const result = await api.mods.recommended();
-    $("recommendedStatus").textContent = result.ok ? "" : result.error;
-    recommendedMods = result.ok ? result.mods : [];
+  async function loadUpdates() {
+    const result = await api.mods.updates();
+    updates = new Map(result.ok ? result.updates.map((u) => [u.fileName, u]) : []);
     render();
   }
 
@@ -116,7 +121,18 @@
     const result = await api.mods.install(mod.id);
     working = false;
     toast(result.ok ? result.message : result.error);
-    await afterChange();
+    await loadInstalled();
+  }
+
+  async function update(mod, newer) {
+    working = true;
+    render();
+    toast(`${mod.title} wird aktualisiert …`);
+    const result = await api.mods.update(mod.fileName, newer.versionId);
+    working = false;
+    toast(result.ok ? result.message : result.error);
+    await loadInstalled();
+    await loadUpdates();
   }
 
   async function remove(mod) {
@@ -127,12 +143,7 @@
     working = false;
     confirmFile = result.ok && result.confirm ? mod.fileName : null;
     toast(!result.ok ? result.error : result.confirm || `${mod.title} wurde entfernt.`);
-    await afterChange();
-  }
-
-  async function afterChange() {
     await loadInstalled();
-    await refreshState(); // Schalter in den Einstellungen können sich mitgeändert haben
   }
 
   function showTab(name) {
@@ -147,8 +158,7 @@
   $("btnModsArea").addEventListener("click", () => {
     $("modsModal").classList.remove("hidden");
     showTab("discover");
-    loadInstalled();
-    loadRecommended();
+    loadInstalled().then(loadUpdates);
     if (foundMods.length === 0) {
       search(false);
     }

@@ -11,6 +11,7 @@ const settings = require("./src/settings");
 const mc = require("./src/minecraft");
 const github = require("./src/github");
 const modrinth = require("./src/modrinth");
+const modlist = require("./src/modlist");
 const mods = require("./src/mods");
 const updater = require("./src/updater");
 
@@ -52,6 +53,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   settings.load(app.getPath("userData"));
+  modlist.load(app.getPath("userData"));
   createWindow();
   updater.start((version) => {
     if (win && !win.isDestroyed()) {
@@ -103,25 +105,6 @@ async function updateClient(s) {
     + "oder wähle die Jar unter Einstellungen aus.");
 }
 
-/** Lädt die eingeschalteten Zusatz-Mods und entfernt die ausgeschalteten. Fehler verhindern das Spielen nicht. */
-async function updateExtraMods(s) {
-  const failed = [];
-  for (const mod of config.extraMods) {
-    try {
-      if (s[mod.setting]) {
-        progress(`${mod.name} wird geprüft …`, 40);
-        await mc.installModrinthMod(modsDir(), mod);
-      } else {
-        await mc.removeMod(modsDir(), mod);
-      }
-    } catch (error) {
-      console.error(mod.name, error);
-      failed.push(mod.name);
-    }
-  }
-  return failed.length > 0 ? `Nicht aktualisiert: ${failed.join(", ")}.` : "";
-}
-
 async function play() {
   const s = settings.get();
   if (!(await mc.exists(minecraftDir()))) {
@@ -136,11 +119,8 @@ async function play() {
   progress("Fabric API wird geprüft …", 30);
   await mc.installFabricApi(modsDir());
 
-  const modsNote = await updateExtraMods(s);
-
   progress("Neueste Client-Version wird gesucht …", 50);
-  const clientNote = await updateClient(s);
-  const note = [modsNote, clientNote].filter(Boolean).join(" ");
+  const note = await updateClient(s);
 
   progress("Profil im Minecraft Launcher wird geprüft …", 80);
   if (await mc.profileNeedsUpdate(minecraftDir(), gameDir(), s.ramGb)) {
@@ -168,11 +148,6 @@ ipcMain.handle("state", async () => ({
   launcherVersion: app.getVersion(),
   minecraftVersion: config.minecraftVersion,
   profileName: config.profileName,
-  extraMods: config.extraMods.map((mod) => ({
-    setting: mod.setting,
-    name: mod.name,
-    url: `https://modrinth.com/mod/${mod.slug}`,
-  })),
   minecraftFound: await mc.exists(minecraftDir()),
   installedClient: await mc.installedClientName(modsDir()),
 }));
@@ -216,23 +191,12 @@ ipcMain.handle("play", async () => {
   return result;
 });
 
-/** Die Schalter in den Einstellungen mitziehen, sonst macht das nächste Spielen die Änderung rückgängig. */
-function syncExtraMods(fileNames, enabled) {
-  for (const mod of config.extraMods) {
-    if (fileNames.some((name) => mod.jarPattern.test(name))) {
-      settings.set({ [mod.setting]: enabled });
-    }
-  }
-}
-
 ipcMain.handle("mods:list", () => mods.list(modsDir()));
-ipcMain.handle("mods:recommended", () => answer(async () => ({ mods: await mods.recommended() })));
 ipcMain.handle("mods:search", (_event, query, offset) => answer(() =>
   modrinth.search(String(query || "").slice(0, 100), Number.isInteger(offset) && offset > 0 ? offset : 0)));
 
 ipcMain.handle("mods:install", (_event, projectId) => exclusive(async () => {
-  const { titles, files, external } = await mods.install(modsDir(), String(projectId));
-  syncExtraMods(files, true);
+  const { titles, external } = await mods.install(modsDir(), String(projectId));
   const [title, ...others] = titles;
   return {
     message: `${title} wurde installiert${others.length > 0 ? `, dazu ${others.join(", ")}` : ""}.`
@@ -240,13 +204,16 @@ ipcMain.handle("mods:install", (_event, projectId) => exclusive(async () => {
   };
 }));
 
-ipcMain.handle("mods:remove", (_event, fileName, force) => exclusive(async () => {
-  const result = await mods.remove(modsDir(), String(fileName), force === true);
-  if (!result.confirm) {
-    syncExtraMods([String(fileName)], false);
-  }
-  return result;
+ipcMain.handle("mods:updates", () => answer(async () => ({ updates: await mods.updates(modsDir()) })));
+
+ipcMain.handle("mods:update", (_event, fileName, versionId) => exclusive(async () => {
+  const { titles } = await mods.update(modsDir(), String(fileName), String(versionId));
+  const [title, ...others] = titles;
+  return { message: `${title} wurde aktualisiert${others.length > 0 ? `, neu dazu ${others.join(", ")}` : ""}.` };
 }));
+
+ipcMain.handle("mods:remove", (_event, fileName, force) =>
+  exclusive(() => mods.remove(modsDir(), String(fileName), force === true)));
 
 ipcMain.handle("update:version", () => updater.ready());
 

@@ -50,56 +50,34 @@ async function installFabric(mcDir) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Mods von Modrinth
+// Fabric API
 // ---------------------------------------------------------------------------------------------------------------
 
-async function removeJars(modsDir, pattern, keep) {
-  for (const f of await listDir(modsDir)) {
-    if (f !== keep && pattern.test(f)) {
-      await fs.rm(path.join(modsDir, f), { force: true });
-    }
-  }
-}
-
 /**
- * Holt die neueste Version eines Mods für die Minecraft-Version von Modrinth. Ältere Jars des Mods werden entfernt.
- * @param {{slug: string, name: string, jarPattern: RegExp}} mod jarPattern erkennt alle Jars dieses Mods
+ * Holt die neueste Fabric API für die Minecraft-Version von Modrinth. Ältere Fabric-API-Jars werden entfernt.
  * @returns {Promise<boolean>} true, wenn eine neue Datei geladen wurde
  */
-async function installModrinthMod(modsDir, mod) {
+async function installFabricApi(modsDir) {
   const query = new URLSearchParams({
     game_versions: JSON.stringify([config.minecraftVersion]),
     loaders: JSON.stringify(["fabric"]),
   });
-  const versions = await getJson(`https://api.modrinth.com/v2/project/${mod.slug}/version?${query}`);
+  const versions = await getJson(`https://api.modrinth.com/v2/project/fabric-api/version?${query}`);
   if (!Array.isArray(versions) || versions.length === 0) {
-    throw new Error(`${mod.name} für Minecraft ${config.minecraftVersion} nicht gefunden.`);
+    throw new Error(`Keine Fabric API für Minecraft ${config.minecraftVersion} gefunden.`);
   }
   const file = versions[0].files.find((f) => f.primary) || versions[0].files[0];
   const fileName = path.basename(file.filename);
-  if (!mod.jarPattern.test(fileName)) {
-    // Sonst würden alte Versionen nicht mehr erkannt und blieben doppelt im Ordner liegen
-    throw new Error(`Unerwarteter Dateiname für ${mod.name}: ${fileName}`);
-  }
   const isNew = !(await exists(path.join(modsDir, fileName)));
   if (isNew) {
     await download(file.url, path.join(modsDir, fileName));
   }
-  await removeJars(modsDir, mod.jarPattern, fileName);
+  for (const old of await listDir(modsDir)) {
+    if (old !== fileName && config.fabricApiJarPattern.test(old)) {
+      await fs.rm(path.join(modsDir, old), { force: true });
+    }
+  }
   return isNew;
-}
-
-function installFabricApi(modsDir) {
-  return installModrinthMod(modsDir, {
-    slug: "fabric-api",
-    name: "Fabric API",
-    jarPattern: /^fabric-api-.*\.jar$/i,
-  });
-}
-
-/** Entfernt einen ausgeschalteten Mod aus dem Mods-Ordner. */
-function removeMod(modsDir, mod) {
-  return removeJars(modsDir, mod.jarPattern, null);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -116,7 +94,7 @@ const isDevJar = (fileName) => config.devJarPattern.test(fileName);
 /** Entfernt alle Client-Jars außer keep. Es darf immer nur eine geben, sonst startet Minecraft nicht. */
 async function removeOtherClients(modsDir, keep) {
   for (const f of await listDir(modsDir)) {
-    if (f !== keep && (config.clientJarPattern.test(f) || /^nova-client-.*\.jar$/i.test(f))) {
+    if (f !== keep && config.clientJarPattern.test(f)) {
       try {
         await fs.rm(path.join(modsDir, f), { force: true });
       } catch (error) {
@@ -311,8 +289,6 @@ module.exports = {
   exists,
   installFabric,
   installFabricApi,
-  installModrinthMod,
-  removeMod,
   isDevJar,
   installedClientName,
   selectClient,

@@ -9,8 +9,6 @@ const defaults = {
   launcherPath: "",
   installedClientVersion: "",
   devMode: false,
-  // Zusätzliche Mods sind standardmäßig an
-  ...Object.fromEntries(config.extraMods.map((mod) => [mod.setting, true])),
 };
 
 let file = null;
@@ -47,11 +45,6 @@ function set(changes) {
   }
   if (typeof changes.devMode === "boolean") {
     next.devMode = changes.devMode;
-  }
-  for (const { setting } of config.extraMods) {
-    if (typeof changes[setting] === "boolean") {
-      next[setting] = changes[setting];
-    }
   }
   current = next;
   if (file) {

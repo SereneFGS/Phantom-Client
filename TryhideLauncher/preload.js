@@ -16,9 +16,10 @@ contextBridge.exposeInMainWorld("tryhide", {
   },
   mods: {
     list: () => ipcRenderer.invoke("mods:list"),
-    recommended: () => ipcRenderer.invoke("mods:recommended"),
     search: (query, offset) => ipcRenderer.invoke("mods:search", query, offset),
     install: (projectId) => ipcRenderer.invoke("mods:install", projectId),
+    updates: () => ipcRenderer.invoke("mods:updates"),
+    update: (fileName, versionId) => ipcRenderer.invoke("mods:update", fileName, versionId),
     remove: (fileName, force) => ipcRenderer.invoke("mods:remove", fileName, force),
   },
   openLink: (url) => ipcRenderer.invoke("link:open", url),

@@ -5,7 +5,6 @@ const api = window.tryhide;
 const $ = (id) => document.getElementById(id);
 
 let currentSettings = null;
-let extraMods = [];
 let releasePage = null;
 let toastTimer = null;
 
@@ -112,31 +111,6 @@ async function loadNews() {
   $("btnGithub").classList.remove("hidden");
 }
 
-// --- Zusätzliche Mods: Links auf der Startseite und Schalter in den Einstellungen
-
-function renderExtraMods(mods) {
-  extraMods = mods;
-  $("modLinks").replaceChildren(...mods.map((mod) => {
-    const link = document.createElement("button");
-    link.className = "link-btn";
-    link.textContent = mod.name;
-    link.title = mod.url;
-    link.addEventListener("click", () => api.openLink(mod.url));
-    return link;
-  }));
-  $("modSwitches").replaceChildren(...mods.map((mod) => {
-    const label = document.createElement("label");
-    label.className = "switch";
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.id = "mod-" + mod.setting;
-    const name = document.createElement("span");
-    name.textContent = mod.name;
-    label.append(name, input);
-    return label;
-  }));
-}
-
 // --- Zustand
 
 function showSettings(settings) {
@@ -147,16 +121,10 @@ function showSettings(settings) {
   $("repoInput").value = settings.githubRepo;
   $("launcherPath").textContent = settings.launcherPath || "Wird automatisch gesucht";
   $("devMode").checked = settings.devMode;
-  for (const mod of extraMods) {
-    $("mod-" + mod.setting).checked = settings[mod.setting];
-  }
 }
 
 async function refreshState() {
   const state = await api.state();
-  if (extraMods.length === 0) {
-    renderExtraMods(state.extraMods);
-  }
   showSettings(state.settings);
   $("mcVersion").textContent = state.minecraftVersion;
   $("profileName").textContent = state.profileName;
@@ -218,7 +186,6 @@ $("btnSaveSettings").addEventListener("click", async () => {
     ramGb: parseInt($("ramSlider").value, 10),
     githubRepo: $("repoInput").value,
     devMode: $("devMode").checked,
-    ...Object.fromEntries(extraMods.map((mod) => [mod.setting, $("mod-" + mod.setting).checked])),
   });
   showSettings(saved);
   $("settingsModal").classList.add("hidden");

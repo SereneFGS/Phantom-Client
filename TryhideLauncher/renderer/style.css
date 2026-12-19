@@ -261,17 +261,6 @@ h1 {
   color: var(--muted);
 }
 
-.link-btn {
-  padding: 0;
-  margin-left: 8px;
-  color: #c9b6ff;
-  text-decoration: underline;
-}
-
-.link-btn:hover {
-  color: #fff;
-}
-
 /* Neuigkeiten */
 .news {
   display: flex;
@@ -463,12 +452,6 @@ h1 {
 
 .field input[type="range"] {
   accent-color: var(--accent);
-}
-
-.switches {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .switch {

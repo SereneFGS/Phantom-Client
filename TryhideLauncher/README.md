@@ -5,38 +5,28 @@ Eigenes Launcher-Fenster für den Tryhide Client. Beim Klick auf **SPIELEN**:
 1. prüft er, ob Minecraft installiert ist (`%APPDATA%\.minecraft`)
 2. installiert Fabric Loader 0.20.1 für Minecraft 26.1.2 (nur beim ersten Mal)
 3. lädt die passende Fabric API von Modrinth
-4. lädt Xaero's Minimap und Xaero's World Map von Modrinth (abschaltbar, siehe unten)
-5. lädt die neueste Client-Jar aus deinen GitHub-Releases (nur wenn es eine neue gibt)
-6. legt im offiziellen Minecraft Launcher das Profil **„Tryhide Client“** an
-7. öffnet den offiziellen Launcher – dort nur noch auf **Spielen** drücken
+4. lädt die neueste Client-Jar aus deinen GitHub-Releases (nur wenn es eine neue gibt)
+5. legt im offiziellen Minecraft Launcher das Profil **„Tryhide Client“** an
+6. öffnet den offiziellen Launcher – dort nur noch auf **Spielen** drücken
 
 Der Client landet in `.minecraft\tryhide\mods`, getrennt von deinen anderen Mods.
 Der Login läuft weiter über den offiziellen Launcher (Stufe 2 macht das später selbst).
-
-## Zusätzliche Mods
-
-Der Launcher lädt diese beiden Mods direkt von Modrinth in den Mods-Ordner und ersetzt dabei alte Versionen:
-
-- **Xaero's Minimap**: https://modrinth.com/mod/xaeros-minimap
-- **Xaero's World Map**: https://modrinth.com/mod/xaeros-world-map
-
-Beide gehören nicht zum Tryhide Client, alle Rechte liegen bei ihren Entwicklern. Die Jars liegen deshalb nicht in
-diesem Repository und dürfen dort auch nicht hinein.
-
-In den Einstellungen gibt es für jeden Mod einen Schalter. Ausgeschaltete Mods werden beim nächsten Klick auf
-**SPIELEN** aus dem Mods-Ordner entfernt. Ist ein Mod gerade nicht ladbar, geht es trotzdem weiter.
 
 ## Bereich „Mods“
 
 Über **Mods** unten im Fenster lassen sich weitere Mods von [Modrinth](https://modrinth.com) verwalten:
 
-- **Empfohlen:** Sodium und Lithium per Klick installieren
 - **Suchen:** nur Fabric-Mods für Minecraft 26.1.2. Pflicht-Abhängigkeiten werden automatisch mitinstalliert
 - **Installiert:** alle Mods im Mods-Ordner anzeigen und entfernen. Fabric API und Tryhide Client verwaltet der
   Launcher selbst. Brauchen andere Mods den Mod noch, fragt der Launcher vorher nach
+- **Aktualisieren:** Gibt es für einen Mod eine neuere Version, erscheint der Knopf unter „Installiert“
 
-Mods aus diesem Bereich aktualisiert der Launcher nicht automatisch: Für eine neue Version entfernen und neu
-installieren. Mit Sodium funktioniert Xray voraussichtlich nur im Modus „Boxen“.
+Mods bleiben, bis du sie hier entfernst. **SPIELEN** ersetzt nur alte Versionen von Fabric API und Tryhide Client. Die
+Liste mit den Modrinth-IDs steht in `%APPDATA%\Tryhide Launcher\mods.json` und übersteht Updates des Launchers.
+
+Mit Sodium funktioniert Xray voraussichtlich nur im Modus „Boxen“.
+
+Die Mods gehören ihren Entwicklern. Ihre Jars gehören deshalb nicht in dieses Repository.
 
 ## Starten (Entwicklung)
 
@@ -110,10 +100,11 @@ Signatur einfach mit `npm start` arbeiten.
 |---|---|
 | `main.js` | Fenster, Ablauf beim Spielen, Kommunikation mit der Oberfläche |
 | `preload.js` | sichere Brücke `window.tryhide` zur Oberfläche |
-| `src/config.js` | Versionen, Repo, Dateinamen, zusätzliche Mods |
-| `src/minecraft.js` | Fabric, Mods von Modrinth, Client, Profil, offiziellen Launcher öffnen |
+| `src/config.js` | Versionen, Repo, Dateinamen |
+| `src/minecraft.js` | Fabric, Fabric API, Client, Profil, offiziellen Launcher öffnen |
 | `src/modrinth.js` | Modrinth-API: Suche, Projekte, Versionen |
-| `src/mods.js` | Bereich „Mods“: erkennen, installieren, entfernen |
+| `src/mods.js` | Bereich „Mods“: erkennen, installieren, aktualisieren, entfernen |
+| `src/modlist.js` | Liste der Mods mit Modrinth-IDs (`mods.json`) |
 | `src/updater.js` | automatische Updates des Launchers |
 | `src/github.js` | neuestes Release abfragen |
 | `src/settings.js` | Einstellungen speichern |
