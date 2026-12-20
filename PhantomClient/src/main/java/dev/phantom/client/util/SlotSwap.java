@@ -8,6 +8,7 @@ import net.minecraft.world.entity.player.Inventory;
 public final class SlotSwap {
 	private LocalPlayer player;
 	private int oldSlot = -1;
+	private int chosenSlot = -1;
 	private boolean spoofing;
 
 	/** Slot auswählen. Mit spoof sieht ihn nur der Server. */
@@ -17,7 +18,7 @@ public final class SlotSwap {
 			return;
 		}
 		if (player != current) {
-			// Neue Welt: der alte Slot gehört zu einem anderen Inventar
+			// Neue Welt oder Respawn: der alte Slot gehört zu einem anderen Inventar
 			player = current;
 			oldSlot = -1;
 		}
@@ -34,6 +35,12 @@ public final class SlotSwap {
 			}
 			inv.setSelectedSlot(slot);
 		}
+		chosenSlot = slot;
+	}
+
+	/** Ist gerade ein anderer Slot als vorher gewählt? */
+	public boolean isActive() {
+		return oldSlot >= 0;
 	}
 
 	private void stopSpoof() {
@@ -43,11 +50,12 @@ public final class SlotSwap {
 		}
 	}
 
-	/** Fertig. restore = wieder den Slot von vorher auswählen. */
+	/** Fertig. restore = wieder den Slot von vorher auswählen, außer du hast inzwischen selbst gewechselt. */
 	public void release(boolean restore) {
 		stopSpoof();
 		LocalPlayer current = Minecraft.getInstance().player;
-		if (restore && oldSlot >= 0 && current != null && current == player) {
+		if (restore && oldSlot >= 0 && current != null && current == player
+			&& current.getInventory().getSelectedSlot() == chosenSlot) {
 			current.getInventory().setSelectedSlot(oldSlot);
 		}
 		oldSlot = -1;

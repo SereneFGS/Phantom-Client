@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
@@ -18,6 +19,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.gui.Draw;
 
 /** Warnt, kurz bevor ein Trank-Effekt abläuft und wenn er abgelaufen ist. Trinken musst du selbst. */
 public class EffectWarning extends Module {
@@ -36,6 +38,7 @@ public class EffectWarning extends Module {
 	private Map<String, String> lastActive = new HashMap<>();
 	private String message;
 	private long messageTime;
+	private LocalPlayer owner;
 
 	public EffectWarning() {
 		super("Effekt-Warnung", "Warnt, kurz bevor Stärke, Speed oder Feuerresistenz abläuft.", Category.UTILITY);
@@ -74,8 +77,11 @@ public class EffectWarning extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame()) {
+		if (!inGame() || !mc.player.isAlive() || owner != mc.player) {
+			// Beim Tod verschwinden alle Effekte, das ist kein Ablaufen
+			owner = inGame() ? mc.player : null;
 			lastActive = new HashMap<>();
+			warned.clear();
 			return;
 		}
 		Map<String, String> active = new HashMap<>();
@@ -127,8 +133,7 @@ public class EffectWarning extends Module {
 		int w = font.width(message) + 12;
 		int x = g.guiWidth() / 2 - w / 2;
 		int y = g.guiHeight() / 2 - 60;
-		g.fill(x, y, x + w, y + 16, 0xC0101014);
-		g.fill(x, y, x + w, y + 1, 0xFFFFC107);
+		Draw.box(g, x, y, w, 16);
 		g.text(font, message, x + 6, y + 4, 0xFFFFE082, true);
 	}
 }

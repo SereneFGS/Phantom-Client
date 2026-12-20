@@ -110,7 +110,7 @@ public class BowAimbot extends Module {
 		aim = solve(player, target);
 		if (aim != null) {
 			Rotations.aim(mode.is("Legit") ? Rotations.Mode.CAMERA : Rotations.Mode.SILENT, aim.yaw(), aim.pitch(),
-				speed.getFloat(), 0.3f, PRIORITY);
+				speed.getFloat(), Math.min(0.3f, 4f / player.distanceTo(target)), PRIORITY);
 			Rotations.follow();
 		}
 	}

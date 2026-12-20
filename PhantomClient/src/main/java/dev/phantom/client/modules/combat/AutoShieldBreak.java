@@ -10,6 +10,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
+import dev.phantom.client.util.SlotSwap;
 
 /**
  * Bricht Schilde: Blockt ein Gegner, wird vor dem Schlag auf die Axt gewechselt. Ein Axt-Treffer schaltet das Schild
@@ -21,7 +22,7 @@ public class AutoShieldBreak extends Module {
 	public final BoolSetting swapBack = add(new BoolSetting("Zurückwechseln",
 		"Danach wieder die vorherige Waffe auswählen.", true));
 
-	private int oldSlot = -1;
+	private final SlotSwap slots = new SlotSwap();
 	private int restoreTicks;
 	private int hitCooldown;
 
@@ -31,7 +32,7 @@ public class AutoShieldBreak extends Module {
 
 	@Override
 	protected void onDisable() {
-		oldSlot = -1;
+		slots.release(swapBack.isOn());
 	}
 
 	/** Vom Mixin direkt vor jedem Schlag. */
@@ -43,32 +44,21 @@ public class AutoShieldBreak extends Module {
 		if (axe < 0) {
 			return;
 		}
-		Inventory inv = mc.player.getInventory();
-		if (inv.getSelectedSlot() != axe) {
-			if (oldSlot < 0) {
-				oldSlot = inv.getSelectedSlot();
-			}
-			inv.setSelectedSlot(axe);
-		}
+		slots.select(axe, false);
 		restoreTicks = 3;
 	}
 
 	@Override
 	public void onTick() {
 		if (!inGame()) {
-			oldSlot = -1;
 			return;
 		}
 		if (hitCooldown > 0) {
 			hitCooldown--;
 		}
-		if (oldSlot >= 0 && --restoreTicks <= 0) {
-			if (swapBack.isOn()) {
-				mc.player.getInventory().setSelectedSlot(oldSlot);
-			}
-			oldSlot = -1;
+		if (slots.isActive() && --restoreTicks <= 0) {
+			slots.release(swapBack.isOn());
 		}
-
 		if (!autoHit.isOn() || hitCooldown > 0 || mc.screen != null || mc.gameMode == null || mc.player.isUsingItem()) {
 			return;
 		}

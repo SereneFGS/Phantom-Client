@@ -4,13 +4,13 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Rotations;
 
 /** Pferde, Esel, Schweine, Strider, Kamele und optional Boote schneller machen. */
 public class EntitySpeed extends Module {
@@ -39,24 +39,20 @@ public class EntitySpeed extends Module {
 				return;
 			}
 		}
-		Vec2 move = p.input.getMoveVector();
-		if (move.length() <= 1.0E-4f) {
+		Vec3 direction = Rotations.moveDirection();
+		if (direction == null) {
 			return;
 		}
-		double rad = Math.toRadians(isBoat ? vehicle.getYRot() : p.getYRot());
-		double sin = Math.sin(rad);
-		double cos = Math.cos(rad);
-		// Boote: nur vorwärts/rückwärts, gelenkt wird mit A/D wie normal
-		double mx = isBoat ? 0 : move.x;
-		double my = move.y;
-		double dx = mx * cos - my * sin;
-		double dz = mx * sin + my * cos;
-		double len = Math.sqrt(dx * dx + dz * dz);
-		if (len < 1.0E-4) {
-			return;
+		if (isBoat) {
+			// Boote: nur vorwärts/rückwärts, gelenkt wird mit A/D wie normal
+			boolean up = mc.options.keyUp.isDown();
+			if (up == mc.options.keyDown.isDown()) {
+				return;
+			}
+			direction = Rotations.direction(vehicle.getYRot(), 0).scale(up ? 1 : -1);
 		}
 		double s = speed.get();
 		Vec3 v = vehicle.getDeltaMovement();
-		vehicle.setDeltaMovement(dx / len * s, v.y, dz / len * s);
+		vehicle.setDeltaMovement(direction.x * s, v.y, direction.z * s);
 	}
 }

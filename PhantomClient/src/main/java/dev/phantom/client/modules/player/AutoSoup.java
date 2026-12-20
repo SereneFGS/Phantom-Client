@@ -35,7 +35,7 @@ public class AutoSoup extends Module {
 			cooldown--;
 			return;
 		}
-		if (!inGame() || mc.screen != null || mc.gameMode == null) {
+		if (!inGame() || !mc.player.isAlive() || mc.screen != null || mc.gameMode == null) {
 			return;
 		}
 

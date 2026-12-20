@@ -11,4 +11,7 @@ import net.minecraft.client.KeyMapping;
 public interface KeyMappingAccessor {
 	@Accessor("key")
 	InputConstants.Key phantom$getKey();
+
+	@Accessor("isDown")
+	void phantom$setHeld(boolean down);
 }

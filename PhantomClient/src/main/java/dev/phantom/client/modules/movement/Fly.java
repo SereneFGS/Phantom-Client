@@ -1,9 +1,7 @@
 package dev.phantom.client.modules.movement;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Abilities;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import dev.phantom.client.module.Category;
@@ -11,6 +9,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Rotations;
 
 public class Fly extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Modus",
@@ -65,22 +64,10 @@ public class Fly extends Module {
 		// Schweben
 		abilities.flying = false;
 		abilities.setFlyingSpeed(0.05f);
-		Vec2 move = player.input.getMoveVector();
-		double rad = player.getYRot() * Mth.DEG_TO_RAD;
-		double sin = Math.sin(rad);
-		double cos = Math.cos(rad);
-		double dx = move.x * cos - move.y * sin;
-		double dz = move.x * sin + move.y * cos;
-		double len = Math.sqrt(dx * dx + dz * dz);
-		double h = speed.get() * 0.4;
-		if (len > 1.0E-4) {
-			dx = dx / len * h;
-			dz = dz / len * h;
-		} else {
-			dx = 0;
-			dz = 0;
-		}
-
+		Vec3 direction = Rotations.moveDirection();
+		double h = direction == null ? 0 : speed.get() * 0.4;
+		double dx = direction == null ? 0 : direction.x * h;
+		double dz = direction == null ? 0 : direction.z * h;
 		double dy = 0;
 		if (mc.options.keyJump.isDown()) {
 			dy += verticalSpeed.get();

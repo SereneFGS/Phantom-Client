@@ -18,6 +18,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.util.Placement;
 
 /**
  * Hält automatisch ein Totem in der Nebenhand.
@@ -133,7 +134,7 @@ public class AutoTotem extends Module {
 		}
 
 		if (totemSlot >= 0) {
-			swapIntoOffhand(connection, inv.getSelectedSlot(), totemSlot);
+			swapIntoOffhand(connection, Placement.serverSlot(inv.getSelectedSlot()), totemSlot);
 		} else if (!pullFromInventory(inventorySlot)) {
 			return;
 		}

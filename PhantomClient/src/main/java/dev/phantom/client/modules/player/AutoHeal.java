@@ -36,7 +36,7 @@ public class AutoHeal extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame() || mc.screen != null || mc.gameMode == null) {
+		if (!inGame() || !mc.player.isAlive() || mc.screen != null || mc.gameMode == null) {
 			eater.stop();
 			return;
 		}

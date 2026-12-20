@@ -30,7 +30,7 @@ public class AutoPot extends Module {
 			cooldown--;
 			return;
 		}
-		if (!inGame() || mc.screen != null || mc.gameMode == null || mc.player.getHealth() >= health.get()) {
+		if (!inGame() || !mc.player.isAlive() || mc.screen != null || mc.gameMode == null || mc.player.getHealth() >= health.get()) {
 			return;
 		}
 		int slot = Hotbar.find(Hotbar::isHealingSplash);

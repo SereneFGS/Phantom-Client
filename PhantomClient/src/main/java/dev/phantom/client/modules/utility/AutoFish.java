@@ -1,5 +1,6 @@
 package dev.phantom.client.modules.utility;
 
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.item.FishingRodItem;
@@ -23,6 +24,10 @@ public class AutoFish extends Module {
 
 	private boolean hooked;
 	private int timer;
+	private LocalPlayer owner;
+	/** Angel ist ausgeworfen, aber seit so vielen Ticks beißt nichts. */
+	private int waited;
+	private static final int MAX_WAIT = 20 * 90;
 
 	public AutoFish() {
 		super("AutoFish", "Angelt automatisch.", Category.UTILITY);
@@ -43,6 +48,12 @@ public class AutoFish extends Module {
 	public void onTick() {
 		if (!inGame() || mc.gameMode == null || mc.screen != null) {
 			return;
+		}
+		if (owner != mc.player) {
+			// Frisch in der Welt: nicht im ersten Tick losangeln
+			owner = mc.player;
+			hooked = false;
+			timer = 20;
 		}
 		if (!(mc.player.getMainHandItem().getItem() instanceof FishingRodItem)) {
 			if (!switchRod.isOn()) {
@@ -67,6 +78,7 @@ public class AutoFish extends Module {
 		if (hook == null) {
 			// Neu auswerfen
 			hooked = false;
+			waited = 0;
 			useRod();
 			timer = castDelay.getInt();
 			return;
@@ -80,7 +92,9 @@ public class AutoFish extends Module {
 			return;
 		}
 
-		if (((FishingHookAccessor) hook).phantom$isBiting()) {
+		if (++waited > MAX_WAIT) {
+			hooked = true; // liegt wohl an Land oder hängt fest: neu auswerfen
+		} else if (((FishingHookAccessor) hook).phantom$isBiting()) {
 			hooked = true;
 			timer = reelDelay.getInt();
 		}

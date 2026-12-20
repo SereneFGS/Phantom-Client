@@ -23,6 +23,18 @@ public class AutoLogout extends Module {
 	public final BoolSetting disableAfter = add(new BoolSetting("Danach ausschalten",
 		"Nach dem Trennen ausschalten, damit du beim nächsten Beitreten nicht sofort wieder rausfliegst.", true));
 
+	private static boolean triggered;
+
+	/** Für AutoReconnect: Hat AutoLogout die letzte Verbindung getrennt? Dann nicht gleich wieder verbinden. */
+	public static boolean wasTriggered() {
+		return triggered;
+	}
+
+	/** Wieder auf einem Server: von vorn. */
+	public static void clearTriggered() {
+		triggered = false;
+	}
+
 	public AutoLogout() {
 		super("AutoLogout", "Trennt die Verbindung bei wenig Leben oder wenn Spieler kommen.", Category.UTILITY);
 	}
@@ -50,6 +62,7 @@ public class AutoLogout extends Module {
 		if (disableAfter.isOn()) {
 			setEnabled(false);
 		}
+		triggered = true;
 		mc.getConnection().getConnection().disconnect(Component.literal("[Phantom Client] AutoLogout: " + reason));
 	}
 }

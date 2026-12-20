@@ -3,13 +3,11 @@ package dev.phantom.client.modules.player;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -21,6 +19,8 @@ import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Blocks;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.util.Placement;
+import dev.phantom.client.util.SlotSwap;
 
 /** Baut einfache Formen aus dem Block in deiner Hand (oder dem ersten Block in der Hotbar). */
 public class AutoBuild extends Module {
@@ -31,7 +31,9 @@ public class AutoBuild extends Module {
 		.visibleWhen(() -> template.is("Säule"));
 
 	private final List<BlockPos> plan = new ArrayList<>();
+	private final SlotSwap slots = new SlotSwap();
 	private int idleTicks;
+	private ClientLevel world;
 
 	public AutoBuild() {
 		super("AutoBuild", "Baut einfache Formen (Plattform, Wand, Säule, Treppe, Ring) aus dem Block in deiner Hand.",
@@ -49,8 +51,14 @@ public class AutoBuild extends Module {
 	}
 
 	@Override
+	protected void onDisable() {
+		slots.release(true);
+	}
+
+	@Override
 	protected void onEnable() {
 		plan.clear();
+		world = mc.level;
 		idleTicks = 0;
 		if (!inGame()) {
 			return;
@@ -97,23 +105,16 @@ public class AutoBuild extends Module {
 		}
 	}
 
-	private boolean isFree(BlockPos pos) {
-		BlockState state = mc.level.getBlockState(pos);
-		return state.isAir() || state.canBeReplaced();
-	}
-
+	/** Was du in der Hand hast, sonst ein passender Baublock aus der Hotbar (keine Truhen, kein Sand …). */
 	private boolean selectBlock() {
-		Inventory inv = mc.player.getInventory();
 		if (mc.player.getMainHandItem().getItem() instanceof BlockItem) {
 			return true;
 		}
-		for (int i = 0; i < 9; i++) {
-			if (inv.getItem(i).getItem() instanceof BlockItem) {
-				inv.setSelectedSlot(i);
-				return true;
-			}
+		int slot = Placement.findSlot(Blocks::isBuildingBlock);
+		if (slot >= 0) {
+			slots.select(slot, false);
 		}
-		return false;
+		return slot >= 0;
 	}
 
 	/** Trefferpunkt auf einem festen Nachbarblock oder null. */
@@ -121,12 +122,7 @@ public class AutoBuild extends Module {
 		Vec3 eyes = mc.player.getEyePosition();
 		for (Direction dir : Direction.values()) {
 			BlockPos neighbor = pos.relative(dir);
-			BlockState state = mc.level.getBlockState(neighbor);
-			if (state.isAir() || state.canBeReplaced() || state.getShape(mc.level, neighbor).isEmpty()) {
-				continue;
-			}
-			if (mc.level.getBlockEntity(neighbor) != null
-				|| Blocks.INTERACTIVE.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath())) {
+			if (!Blocks.isSupport(neighbor)) {
 				continue;
 			}
 			Direction face = dir.getOpposite();
@@ -148,7 +144,11 @@ public class AutoBuild extends Module {
 		if (!inGame() || mc.gameMode == null || mc.screen != null) {
 			return;
 		}
-		plan.removeIf(pos -> !isFree(pos));
+		if (world != mc.level) {
+			setEnabled(false); // der Plan gehört zu einer anderen Welt
+			return;
+		}
+		plan.removeIf(pos -> !Blocks.isFree(pos));
 		if (plan.isEmpty()) {
 			Chat.info("AutoBuild fertig.");
 			setEnabled(false);

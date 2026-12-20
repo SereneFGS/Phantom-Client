@@ -15,6 +15,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.gui.Draw;
 
 /** Warnt, wenn Rüstung oder das Item in der Hand fast kaputt ist. */
 public class DurabilityWarning extends Module {
@@ -94,8 +95,7 @@ public class DurabilityWarning extends Module {
 		int w = font.width(message) + 12;
 		int x = g.guiWidth() / 2 - w / 2;
 		int y = g.guiHeight() / 2 - 40;
-		g.fill(x, y, x + w, y + 16, 0xC0101014);
-		g.fill(x, y, x + w, y + 1, 0xFFFF5252);
+		Draw.box(g, x, y, w, 16);
 		g.text(font, message, x + 6, y + 4, 0xFFFF8A80, true);
 	}
 }

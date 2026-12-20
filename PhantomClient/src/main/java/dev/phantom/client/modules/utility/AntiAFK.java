@@ -9,6 +9,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Keys;
+import dev.phantom.client.util.Rotations;
 
 /** Bewegt dich ab und zu ein bisschen, damit du nicht wegen AFK gekickt wirst. */
 public class AntiAFK extends Module {
@@ -20,6 +21,8 @@ public class AntiAFK extends Module {
 	private final Random random = new Random();
 	private int timer;
 	private int jumpTicks;
+	private int turnTicks;
+	private float turnYaw;
 
 	public AntiAFK() {
 		super("AntiAFK", "Bewegt dich ab und zu, damit du nicht wegen AFK gekickt wirst.", Category.UTILITY);
@@ -28,6 +31,7 @@ public class AntiAFK extends Module {
 	@Override
 	protected void onEnable() {
 		timer = 0;
+		turnTicks = 0;
 	}
 
 	@Override
@@ -46,16 +50,21 @@ public class AntiAFK extends Module {
 		if (jumpTicks > 0 && --jumpTicks == 0) {
 			Keys.reset(mc.options.keyJump);
 		}
+		if (turnTicks > 0) {
+			turnTicks--;
+			Rotations.aim(Rotations.Mode.CAMERA, turnYaw, mc.player.getXRot(), 60f, 1f, 1);
+		}
 		if (++timer < interval.getInt() * 20) {
 			return;
 		}
 		timer = 0;
 		if (jump.isOn() && mc.screen == null) {
-			mc.options.keyJump.setDown(true);
+			Keys.hold(mc.options.keyJump, true);
 			jumpTicks = 2;
 		}
 		if (rotate.isOn()) {
-			mc.player.setYRot(mc.player.getYRot() + (random.nextFloat() * 40f - 20f));
+			turnYaw = mc.player.getYRot() + (random.nextFloat() * 40f - 20f);
+			turnTicks = 20;
 		}
 		if (swing.isOn()) {
 			mc.player.swing(InteractionHand.MAIN_HAND);

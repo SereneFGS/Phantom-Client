@@ -3,29 +3,36 @@ package dev.phantom.client.util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
-/**
- * Isst ein Item aus der Hotbar komplett auf (z. B. einen Goldapfel), so wie AutoEat: Slot wählen und die
- * Rechtsklick-Taste festhalten, bis Minecraft mit dem Essen fertig ist. Danach zurück zum alten Slot.
- */
+/** Isst ein Item aus der Hotbar: Slot wechseln, Rechtsklick halten, danach alles zurücksetzen. */
 public final class Eater {
-	private int oldSlot = -1;
+	/** Wer gerade isst. Es kann immer nur ein Modul gleichzeitig essen. */
+	private static Eater active;
+
+	private final SlotSwap slots = new SlotSwap();
+	private LocalPlayer player;
+	private int slot;
 	private int ticks;
 
+	/** Isst gerade irgendein Modul etwas Wichtiges (z. B. einen Goldapfel)? */
+	public static boolean isBusy() {
+		return active != null && active.player == Minecraft.getInstance().player;
+	}
+
 	public boolean isEating() {
-		return oldSlot != -1;
+		return active == this;
 	}
 
 	public void start(int slot) {
-		LocalPlayer player = Minecraft.getInstance().player;
-		if (player == null || slot < 0 || slot > 8) {
+		LocalPlayer current = Minecraft.getInstance().player;
+		if (current == null || slot < 0 || slot > 8 || isBusy()) {
 			return;
 		}
-		if (!isEating()) {
-			oldSlot = player.getInventory().getSelectedSlot();
-		}
-		player.getInventory().setSelectedSlot(slot);
-		Minecraft.getInstance().options.keyUse.setDown(true);
+		active = this;
+		player = current;
+		this.slot = slot;
 		ticks = 0;
+		slots.select(slot, false);
+		Keys.hold(Minecraft.getInstance().options.keyUse, true);
 	}
 
 	/** Jeden Tick aufrufen, solange gegessen wird. Gibt false zurück, sobald das Essen vorbei ist. */
@@ -33,14 +40,15 @@ public final class Eater {
 		if (!isEating()) {
 			return false;
 		}
-		LocalPlayer player = Minecraft.getInstance().player;
 		ticks++;
+		LocalPlayer current = Minecraft.getInstance().player;
 		// Nach ein paar Ticks muss Minecraft "am Benutzen" sein. Hört das auf, ist das Item gegessen.
-		if (player == null || (ticks > 5 && !player.isUsingItem()) || ticks > 80) {
+		if (current == null || current != player || !current.isAlive() || ticks > 5 && !current.isUsingItem() || ticks > 80
+			|| current.getInventory().getSelectedSlot() != slot) {
 			stop();
 			return false;
 		}
-		Minecraft.getInstance().options.keyUse.setDown(true);
+		Keys.hold(Minecraft.getInstance().options.keyUse, true);
 		return true;
 	}
 
@@ -48,11 +56,9 @@ public final class Eater {
 		if (!isEating()) {
 			return;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		mc.options.keyUse.setDown(false);
-		if (mc.player != null) {
-			mc.player.getInventory().setSelectedSlot(oldSlot);
-		}
-		oldSlot = -1;
+		active = null;
+		player = null;
+		Keys.reset(Minecraft.getInstance().options.keyUse);
+		slots.release(true);
 	}
 }

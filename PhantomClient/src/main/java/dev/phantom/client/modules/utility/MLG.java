@@ -2,24 +2,33 @@ package dev.phantom.client.modules.utility;
 
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Hotbar;
 
-/** Wassereimer-MLG: setzt kurz vor dem Aufprall Wasser unter dich und nimmt es danach wieder auf. */
+/**
+ * Wasser-MLG: Setzt kurz vor dem Aufprall einen Wassereimer unter dich und sammelt das Wasser danach wieder ein.
+ *
+ * Slot und Blick werden nur für den einen Klick gewechselt, deine Kamera bleibt also ruhig.
+ */
 public class MLG extends Module {
-	public final NumberSetting minFall = add(new NumberSetting("Ab Fallhöhe", "Erst ab dieser Fallhöhe auslösen.", 5, 3, 30, 1).suffix("m"));
-	public final BoolSetting pickup = add(new BoolSetting("Wieder aufnehmen", "Wasser nach der Landung wieder einsammeln.", true));
+	/** So weit unter den Füßen reicht der Klick gerade noch (4,5 Blöcke ab Augenhöhe). */
+	private static final double CLICK_REACH = 2.8;
 
-	private int placedTicks = -1;
-	private int previousSlot = -1;
-	private float previousPitch;
+	public final NumberSetting minFall = add(
+		new NumberSetting("Ab Fallhöhe", "Erst ab dieser Fallhöhe auslösen.", 5, 3, 30, 1).suffix("m"));
+	public final BoolSetting pickup = add(
+		new BoolSetting("Wieder aufnehmen", "Wasser nach der Landung wieder einsammeln.", true));
+
+	private LocalPlayer owner;
+	private int placedSlot = -1;
+	private int placedTicks;
 
 	public MLG() {
 		super("MLG", "Setzt kurz vor dem Aufprall automatisch einen Wassereimer (muss in der Hotbar sein).",
@@ -28,41 +37,18 @@ public class MLG extends Module {
 
 	@Override
 	protected void onDisable() {
-		if (placedTicks >= 0 && inGame()) {
-			restore();
-		}
-		placedTicks = -1;
+		placedSlot = -1;
 	}
 
-	private void restore() {
-		LocalPlayer p = mc.player;
-		if (previousSlot >= 0) {
-			p.getInventory().setSelectedSlot(previousSlot);
-		}
-		p.setXRot(previousPitch);
-		placedTicks = -1;
-		previousSlot = -1;
-	}
-
-	/** Abstand der Füße zum nächsten festen Block darunter, oder -1. */
-	private double groundDistance(LocalPlayer p, int maxBlocks) {
-		int x = (int) Math.floor(p.getX());
-		int z = (int) Math.floor(p.getZ());
-		int startY = (int) Math.floor(p.getY() - 0.01);
-		for (int i = 0; i <= maxBlocks; i++) {
-			BlockPos pos = new BlockPos(x, startY - i, z);
-			BlockState state = mc.level.getBlockState(pos);
-			if (!state.getCollisionShape(mc.level, pos).isEmpty()) {
-				return p.getY() - (pos.getY() + 1);
+	/** Abstand der Füße zum nächsten Boden, auf dem du landen würdest, oder -1. */
+	private double groundDistance(LocalPlayer player) {
+		AABB body = player.getBoundingBox();
+		for (double d = 0.1; d <= CLICK_REACH; d += 0.1) {
+			if (!mc.level.noCollision(player, body.move(0, -d, 0))) {
+				return d;
 			}
-		}
-		return -1;
-	}
-
-	private static int findHotbar(Inventory inv, net.minecraft.world.item.Item item) {
-		for (int i = 0; i < 9; i++) {
-			if (inv.getItem(i).is(item)) {
-				return i;
+			if (!mc.level.getFluidState(BlockPos.containing(player.getX(), player.getY() - d, player.getZ())).isEmpty()) {
+				return -1; // dort ist schon Wasser
 			}
 		}
 		return -1;
@@ -70,41 +56,40 @@ public class MLG extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame() || mc.gameMode == null) {
+		if (!inGame() || mc.gameMode == null || !mc.player.isAlive()) {
+			placedSlot = -1;
 			return;
 		}
-		LocalPlayer p = mc.player;
-		if (placedTicks >= 0) {
+		LocalPlayer player = mc.player;
+		if (owner != player) {
+			owner = player;
+			placedSlot = -1;
+		}
+		if (placedSlot >= 0) {
 			placedTicks++;
-			if (placedTicks >= 3 && (p.onGround() || p.isInWater())) {
-				if (pickup.isOn() && p.getMainHandItem().is(Items.BUCKET)) {
-					p.setXRot(90f);
-					mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
+			if (placedTicks >= 3 && (player.onGround() || player.isInWater())) {
+				if (pickup.isOn() && player.getInventory().getItem(placedSlot).is(Items.BUCKET)) {
+					Hotbar.useFromSlot(placedSlot, 90f);
 				}
-				restore();
+				placedSlot = -1;
 			} else if (placedTicks > 40) {
-				restore();
+				placedSlot = -1;
 			}
 			return;
 		}
-		if (p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.getAbilities().flying
-			|| p.isCreative() || p.fallDistance < minFall.get() || p.getDeltaMovement().y > -0.4) {
+		if (player.onGround() || player.isInWater() || player.isInLava() || player.isFallFlying()
+			|| player.getAbilities().flying || player.isCreative() || player.fallDistance < minFall.get()
+			|| player.getDeltaMovement().y > -0.4 || Level.NETHER.equals(mc.level.dimension())) {
+			return; // im Nether verdampft das Wasser sofort
+		}
+		if (groundDistance(player) < 0) {
 			return;
 		}
-		double dist = groundDistance(p, 6);
-		if (dist < 0 || dist > 2.8) {
-			return;
+		int slot = Hotbar.find(stack -> stack.is(Items.WATER_BUCKET));
+		if (slot >= 0) {
+			Hotbar.useFromSlot(slot, 90f);
+			placedSlot = slot;
+			placedTicks = 0;
 		}
-		Inventory inv = p.getInventory();
-		int slot = findHotbar(inv, Items.WATER_BUCKET);
-		if (slot < 0) {
-			return;
-		}
-		previousSlot = inv.getSelectedSlot();
-		previousPitch = p.getXRot();
-		inv.setSelectedSlot(slot);
-		p.setXRot(90f);
-		mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
-		placedTicks = 0;
 	}
 }

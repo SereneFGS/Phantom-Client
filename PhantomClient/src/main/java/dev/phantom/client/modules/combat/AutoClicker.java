@@ -36,12 +36,6 @@ public class AutoClicker extends Module {
 	}
 
 	@Override
-	protected void onEnable() {
-		credit = 0;
-		currentCps = rollCps();
-	}
-
-	@Override
 	public String getSuffix() {
 		int lo = Math.min(minCps.getInt(), maxCps.getInt());
 		int hi = Math.max(minCps.getInt(), maxCps.getInt());
@@ -49,7 +43,7 @@ public class AutoClicker extends Module {
 	}
 
 	@Override
-	public void onTick() {
+	public void onInteract() {
 		if (!inGame() || mc.screen != null || mc.gameMode == null || !mc.options.keyAttack.isDown()
 			|| mc.player.isUsingItem()) {
 			credit = 0;
@@ -68,7 +62,6 @@ public class AutoClicker extends Module {
 		}
 
 		if (currentCps <= 0) {
-			// Beim Laden der Konfiguration läuft onEnable nicht, dann hier auswürfeln.
 			currentCps = rollCps();
 		}
 		credit = Math.min(credit + currentCps / 20.0, 1.0);

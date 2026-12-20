@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
+import dev.phantom.client.util.SlotSwap;
 
 /**
  * Wechselt beim Schlagen automatisch auf die beste Waffe in der Hotbar.
@@ -23,7 +24,7 @@ public class AutoSwap extends Module {
 	public final BoolSetting swapBack = add(new BoolSetting("Zurückwechseln",
 		"Nach dem Kampf wieder den vorherigen Slot auswählen.", true));
 
-	private int oldSlot = -1;
+	private final SlotSwap slots = new SlotSwap();
 	private int idleTicks;
 
 	public AutoSwap() {
@@ -32,7 +33,7 @@ public class AutoSwap extends Module {
 
 	@Override
 	protected void onDisable() {
-		oldSlot = -1;
+		slots.release(swapBack.isOn());
 	}
 
 	/** Vom Mixin direkt vor jedem Schlag aufgerufen. */
@@ -51,23 +52,16 @@ public class AutoSwap extends Module {
 			}
 		}
 		if (best >= 0) {
-			if (oldSlot < 0) {
-				oldSlot = inv.getSelectedSlot();
-			}
-			inv.setSelectedSlot(best);
+			slots.select(best, false);
 		}
 		idleTicks = 0;
 	}
 
 	@Override
 	public void onTick() {
-		if (oldSlot < 0 || ++idleTicks <= 20) {
-			return;
+		if (slots.isActive() && ++idleTicks > 20) {
+			slots.release(swapBack.isOn());
 		}
-		if (swapBack.isOn() && inGame()) {
-			mc.player.getInventory().setSelectedSlot(oldSlot);
-		}
-		oldSlot = -1;
 	}
 
 	/** Grobe Bewertung nach Schaden: Schwert/Axt und Material. Keine Waffe = 0. */

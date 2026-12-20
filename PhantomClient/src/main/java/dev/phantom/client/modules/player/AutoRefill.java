@@ -2,6 +2,7 @@ package dev.phantom.client.modules.player;
 
 import java.util.Set;
 
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -30,6 +31,7 @@ public class AutoRefill extends Module {
 	public final NumberSetting delay = add(new NumberSetting("Pause", "Ticks zwischen zwei Aktionen.", 2, 0, 10, 1));
 
 	private final Item[] lastItems = new Item[9];
+	private LocalPlayer owner;
 	private int cooldown;
 
 	public AutoRefill() {
@@ -38,9 +40,7 @@ public class AutoRefill extends Module {
 
 	@Override
 	protected void onEnable() {
-		for (int i = 0; i < 9; i++) {
-			lastItems[i] = null;
-		}
+		owner = null; // beim nächsten Tick neu merken
 		cooldown = 0;
 	}
 
@@ -50,7 +50,16 @@ public class AutoRefill extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame() || mc.screen != null || mc.gameMode == null) {
+		if (!inGame() || mc.gameMode == null) {
+			return;
+		}
+		if (mc.screen != null || owner != mc.player) {
+			// Was du selbst im Inventar umräumst, soll nicht wieder zurückgeholt werden
+			owner = mc.player;
+			for (int i = 0; i < 9; i++) {
+				ItemStack stack = owner.getInventory().getItem(i);
+				lastItems[i] = stack.isEmpty() ? null : stack.getItem();
+			}
 			return;
 		}
 		AbstractContainerMenu menu = mc.player.inventoryMenu;

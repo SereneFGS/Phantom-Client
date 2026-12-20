@@ -20,8 +20,6 @@ Client (in `PhantomClient/`, needs JDK 25 via `JAVA_HOME`; the `java` on PATH ma
 .\gradlew.bat runClient  # Loom dev client, uses run/
 ```
 
-The client README describes an `Installer.bat`, which is not in the repository.
-
 Launcher (in `PhantomLauncher/`):
 
 ```powershell
@@ -43,7 +41,7 @@ To try a local client jar through the launcher: Einstellungen → "Jar selbst au
 
 To add a module, create the class and `register` it in `Modules.init()`. If a mixin or another module needs it, also assign it to a static field there. The ClickGUI and config pick it up automatically. The README also lists every module by category.
 
-**Settings** are fields declared as `add(new BoolSetting(...))`, and likewise for Number, Mode and Color. A new setting type also needs handling in `ClickGuiScreen`, which switches on `instanceof`.
+**Settings** are fields declared as `add(new BoolSetting(...))`, and likewise for Number, Mode, Color and List. A new setting type also needs handling in `ClickGuiScreen`, which switches on `instanceof`.
 
 **Config** (`config/phantomclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values.
 
@@ -63,6 +61,8 @@ Every attack, manual or from a module, goes through `MultiPlayerGameMode.attack`
 Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indigo (an internal class, targeted by name), fluids, lightmap and occlusion.
 
 **Rendering:** `Render3D` takes world coordinates, batches boxes and lines for the frame, and draws them in `flush()`. Its `seeThrough` flag selects the pipeline without a depth test. `PhantomRenderTypes.init()` must run early so the pipelines are registered before the first resource reload.
+
+**Rotations and clicks:** never set the player's yaw/pitch directly. Call `Rotations.aim(...)` every tick from `onTick`; it smooths the turn, resolves conflicts by priority and keeps the walking direction (`CAMERA_FREE`, `SILENT`). Attack, place and release items in `onInteract`, which runs where vanilla handles clicks, so the action matches the rotation the server already has. For movement use `Rotations.moveDirection()`, not the player's yaw. `util/Targets` holds the shared target rules, `util/Placement` finds and clicks block faces, `util/SlotSwap` switches and restores hotbar slots, and `util/Keys.hold` presses keys (`setDown` breaks with the "toggle" options).
 
 **Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`.
 

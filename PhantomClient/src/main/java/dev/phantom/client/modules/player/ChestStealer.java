@@ -2,6 +2,7 @@ package dev.phantom.client.modules.player;
 
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
@@ -19,6 +20,9 @@ public class ChestStealer extends Module {
 		new NumberSetting("Verzögerung", "Ticks zwischen zwei Stacks (20 Ticks = 1 Sekunde).", 2, 0, 20, 1));
 	public final BoolSetting autoClose = add(new BoolSetting("Schließen", "Kiste schließen, wenn sie leer ist.", true));
 	public final BoolSetting shulkers = add(new BoolSetting("Shulker", "Auch Shulkerkisten leeren.", true));
+
+	public final BoolSetting skipMenus = add(new BoolSetting("Nur echte Kisten",
+		"Server-Menüs (z. B. Spielauswahl) und umbenannte Kisten in Ruhe lassen.", true));
 
 	private int timer;
 	private int lastContainer = -1;
@@ -45,6 +49,9 @@ public class ChestStealer extends Module {
 			return;
 		}
 
+		if (skipMenus.isOn() && !(mc.screen.getTitle().getContents() instanceof TranslatableContents)) {
+			return;
+		}
 		AbstractContainerMenu menu = mc.player.containerMenu;
 		if (menu.containerId != lastContainer) {
 			lastContainer = menu.containerId;

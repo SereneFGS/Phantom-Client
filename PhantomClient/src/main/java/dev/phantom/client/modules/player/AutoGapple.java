@@ -31,7 +31,7 @@ public class AutoGapple extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame() || mc.screen != null) {
+		if (!inGame() || !mc.player.isAlive() || mc.screen != null) {
 			eater.stop();
 			return;
 		}

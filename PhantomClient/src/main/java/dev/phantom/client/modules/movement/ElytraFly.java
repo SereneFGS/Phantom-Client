@@ -1,7 +1,6 @@
 package dev.phantom.client.modules.movement;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import dev.phantom.client.module.Category;
@@ -10,6 +9,7 @@ import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Rotations;
 
 /**
  * Elytra ohne Raketen steuern. Mit der Elytra in der Luft Leertaste drücken, um wie normal zu gleiten, dann übernimmt
@@ -42,7 +42,7 @@ public class ElytraFly extends Module {
 		if (!p.isFallFlying()) {
 			return;
 		}
-		Vec2 move = p.input.getMoveVector();
+		Vec3 direction = Rotations.moveDirection();
 		boolean up = mc.options.keyJump.isDown();
 		boolean down = mc.options.keyShift.isDown();
 		double s = speed.get();
@@ -50,29 +50,25 @@ public class ElytraFly extends Module {
 		double yaw = Math.toRadians(p.getYRot());
 		double sin = Math.sin(yaw);
 		double cos = Math.cos(yaw);
-		double dx = move.x * cos - move.y * sin;
-		double dz = move.x * sin + move.y * cos;
-		double len = Math.sqrt(dx * dx + dz * dz);
-
 		double vx = 0;
 		double vy = 0;
 		double vz = 0;
 
 		if (mode.is("Blickrichtung")) {
-			if (move.y > 0) {
+			if (mc.options.keyUp.isDown()) {
 				double pitch = Math.toRadians(p.getXRot());
 				double h = Math.cos(pitch);
 				vx = -sin * h * s;
 				vz = cos * h * s;
 				vy = -Math.sin(pitch) * s;
-			} else if (len > 1.0E-4) {
-				vx = dx / len * s;
-				vz = dz / len * s;
+			} else if (direction != null) {
+				vx = direction.x * s;
+				vz = direction.z * s;
 			}
 		} else {
-			if (len > 1.0E-4) {
-				vx = dx / len * s;
-				vz = dz / len * s;
+			if (direction != null) {
+				vx = direction.x * s;
+				vz = direction.z * s;
 			}
 			if (up) {
 				vy = verticalSpeed.get();
@@ -81,7 +77,7 @@ public class ElytraFly extends Module {
 			}
 		}
 
-		boolean anyInput = len > 1.0E-4 || up || down;
+		boolean anyInput = direction != null || up || down;
 		if (!anyInput && !hover.isOn()) {
 			return;
 		}

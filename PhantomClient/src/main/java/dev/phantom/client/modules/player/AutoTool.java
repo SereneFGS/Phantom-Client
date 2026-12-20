@@ -11,6 +11,7 @@ import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.SlotSwap;
 
 public class AutoTool extends Module {
 	public final BoolSetting switchBack = add(
@@ -18,7 +19,7 @@ public class AutoTool extends Module {
 	public final NumberSetting protect = add(new NumberSetting("Schutz",
 		"Werkzeuge mit so wenig Resthaltbarkeit nicht mehr nehmen (0 = aus).", 5, 0, 100, 1));
 
-	private int previousSlot = -1;
+	private final SlotSwap slots = new SlotSwap();
 
 	public AutoTool() {
 		super("AutoTool", "Nimmt beim Abbauen automatisch das beste Werkzeug aus der Hotbar.", Category.PLAYER);
@@ -26,7 +27,7 @@ public class AutoTool extends Module {
 
 	@Override
 	protected void onDisable() {
-		previousSlot = -1;
+		slots.release(switchBack.isOn());
 	}
 
 	private boolean tooDamaged(ItemStack stack) {
@@ -46,11 +47,8 @@ public class AutoTool extends Module {
 			&& hit.getType() == HitResult.Type.BLOCK;
 
 		if (!mining) {
-			if (previousSlot != -1 && !mc.options.keyAttack.isDown()) {
-				if (switchBack.isOn()) {
-					inv.setSelectedSlot(previousSlot);
-				}
-				previousSlot = -1;
+			if (slots.isActive() && !mc.options.keyAttack.isDown()) {
+				slots.release(switchBack.isOn());
 			}
 			return;
 		}
@@ -77,10 +75,7 @@ public class AutoTool extends Module {
 			}
 		}
 		if (bestSlot != -1) {
-			if (previousSlot == -1) {
-				previousSlot = current;
-			}
-			inv.setSelectedSlot(bestSlot);
+			slots.select(bestSlot, false);
 		}
 	}
 }

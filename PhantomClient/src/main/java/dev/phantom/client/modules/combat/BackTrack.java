@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.Entity;
@@ -20,7 +21,7 @@ import dev.phantom.client.setting.NumberSetting;
 /**
  * Zeigt Gegner ein paar Millisekunden "in der Vergangenheit", damit du sie dort noch treffen kannst.
  *
- * Bewegungs-Pakete anderer Wesen (Move/Teleport) werden beim Empfang zurückgehalten ({@code ConnectionMixin}) und
+ * Bewegungs-Pakete anderer Wesen (Move/Teleport/PositionSync) werden beim Empfang zurückgehalten ({@code ConnectionMixin}) und
  * erst nach der eingestellten Zeit angewendet. Solange steht der Gegner bei dir noch an seiner alten Position,
  * und deine Schläge zielen dorthin.
  *
@@ -41,6 +42,8 @@ public class BackTrack extends Module {
 
 	private final Queue<Delayed> queue = new ConcurrentLinkedQueue<>();
 	private volatile long combatUntil;
+	/** Dein Boot oder Pferd. Das darf nie verzögert werden. */
+	private volatile int ownVehicle = -1;
 	private ClientLevel lastLevel;
 
 	public BackTrack() {
@@ -59,7 +62,7 @@ public class BackTrack extends Module {
 
 	/** Vom Mixin, im Netzwerk-Thread: true = Paket wird zurückgehalten. */
 	public boolean intercept(Packet<?> packet) {
-		if (!isEnabled() || !(packet instanceof ClientboundMoveEntityPacket || packet instanceof ClientboundTeleportEntityPacket)) {
+		if (!isEnabled() || !isMovement(packet)) {
 			return false;
 		}
 		long now = System.currentTimeMillis();
@@ -69,6 +72,15 @@ public class BackTrack extends Module {
 		}
 		queue.add(new Delayed(packet, fighting ? now + delay.getInt() : now));
 		return true;
+	}
+
+	private boolean isMovement(Packet<?> packet) {
+		return switch (packet) {
+			case ClientboundMoveEntityPacket move -> true;
+			case ClientboundTeleportEntityPacket teleport -> teleport.id() != ownVehicle;
+			case ClientboundEntityPositionSyncPacket sync -> sync.id() != ownVehicle;
+			default -> false;
+		};
 	}
 
 	/** Vom Mixin nach jedem Schlag. */
@@ -85,6 +97,7 @@ public class BackTrack extends Module {
 			queue.clear();
 			lastLevel = mc.level;
 		}
+		ownVehicle = inGame() && mc.player.getVehicle() != null ? mc.player.getVehicle().getId() : -1;
 		flush(false);
 	}
 

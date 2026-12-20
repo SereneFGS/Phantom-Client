@@ -4,6 +4,8 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +35,9 @@ public class AutoFarm extends Module {
 	/** Ackerland/Seelensand-Position → Samen-Item (Pfad), das dort wieder hin soll. */
 	private final Map<BlockPos, String> toReplant = new HashMap<>();
 
+	private ClientLevel world;
+	private int pause;
+
 	public AutoFarm() {
 		super("AutoFarm", "Erntet reife Pflanzen und pflanzt sie neu (Samen in der Hotbar).", Category.PLAYER);
 	}
@@ -60,16 +65,12 @@ public class AutoFarm extends Module {
 
 	private boolean isMature(BlockPos pos, BlockState state) {
 		if (state.getBlock() instanceof CropBlock crop) {
-			return seedFor(path(state)) != null && crop.isMaxAge(state);
+			return crop.isMaxAge(state) && seedFor(path(state)) != null;
 		}
-		String p = path(state);
-		if (netherWart.isOn() && p.equals("nether_wart")) {
+		if (netherWart.isOn() && state.is(Blocks.NETHER_WART)) {
 			return state.getValue(NetherWartBlock.AGE) >= NetherWartBlock.MAX_AGE;
 		}
-		if (sugarCane.isOn() && p.equals("sugar_cane")) {
-			return path(mc.level.getBlockState(pos.below())).equals("sugar_cane");
-		}
-		return false;
+		return sugarCane.isOn() && state.is(Blocks.SUGAR_CANE) && mc.level.getBlockState(pos.below()).is(Blocks.SUGAR_CANE);
 	}
 
 	private int findSeed(Inventory inv, String seed) {
@@ -120,6 +121,14 @@ public class AutoFarm extends Module {
 		if (!inGame() || mc.gameMode == null || mc.screen != null) {
 			return;
 		}
+		if (world != mc.level) {
+			world = mc.level;
+			toReplant.clear();
+		}
+		if (pause > 0) {
+			pause--;
+			return;
+		}
 		int actions = perTick.getInt();
 		Inventory inv = mc.player.getInventory();
 
@@ -150,6 +159,7 @@ public class AutoFarm extends Module {
 		}
 
 		// 2. Ernten und leere Felder bepflanzen
+		int before = actions;
 		int r = (int) Math.ceil(range.get());
 		BlockPos center = mc.player.blockPosition();
 		for (int dx = -r; dx <= r && actions > 0; dx++) {
@@ -171,9 +181,9 @@ public class AutoFarm extends Module {
 						continue;
 					}
 					if (emptyFields.isOn() && state.isAir()) {
-						String ground = path(mc.level.getBlockState(pos.below()));
-						boolean farmland = ground.equals("farmland");
-						boolean soulSand = ground.equals("soul_sand") && netherWart.isOn();
+						BlockState ground = mc.level.getBlockState(pos.below());
+						boolean farmland = ground.is(Blocks.FARMLAND);
+						boolean soulSand = ground.is(Blocks.SOUL_SAND) && netherWart.isOn();
 						if (!farmland && !soulSand) {
 							continue;
 						}
@@ -185,6 +195,9 @@ public class AutoFarm extends Module {
 					}
 				}
 			}
+		}
+		if (actions == before && toReplant.isEmpty()) {
+			pause = 4; // nichts zu tun, nicht in jedem Tick alles durchsuchen
 		}
 	}
 }

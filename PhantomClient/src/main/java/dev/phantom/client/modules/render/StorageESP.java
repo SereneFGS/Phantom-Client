@@ -239,7 +239,7 @@ public class StorageESP extends Module {
 				r.outlineBox(hit.box(), (oa << 24) | rgb, width, seeThrough);
 			}
 			if (tracers.isOn()) {
-				r.tracer(hit.box().getCenter(), (oa << 24) | rgb, 1.5f);
+				r.tracer(hit.box().getCenter(), rgb);
 			}
 		}
 	}

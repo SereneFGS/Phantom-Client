@@ -6,6 +6,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -76,10 +77,13 @@ public final class Config {
 		root.add(PANELS_KEY, ClickGuiScreen.savePanels());
 
 		try {
+			// Erst in eine zweite Datei schreiben. Stürzt das Spiel dabei ab, bleibt die alte heil
 			Files.createDirectories(file().getParent());
-			try (Writer w = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
+			Path temp = file().resolveSibling(file().getFileName() + ".tmp");
+			try (Writer w = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
 				GSON.toJson(root, w);
 			}
+			Files.move(temp, file(), StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException e) {
 			PhantomClient.LOGGER.warn("Konnte Konfiguration nicht speichern", e);
 		}
@@ -102,22 +106,11 @@ public final class Config {
 					if (!modules.has(m.getName()) || !modules.get(m.getName()).isJsonObject()) {
 						continue;
 					}
-					JsonObject obj = modules.getAsJsonObject(m.getName());
-					if (obj.has("settings") && obj.get("settings").isJsonObject()) {
-						JsonObject settings = obj.getAsJsonObject("settings");
-						for (Setting<?> s : m.getSettings()) {
-							if (settings.has(s.getName())) {
-								s.fromJson(settings.get(s.getName()));
-							}
-						}
-						m.migrate(settings);
-					}
-					if (obj.has("key")) {
-						m.setKey(obj.get("key").getAsInt());
-					}
-					m.setFavorite(obj.has("favorite") && obj.get("favorite").getAsBoolean());
-					if (m.savesState() && obj.has("enabled")) {
-						m.setEnabledSilently(obj.get("enabled").getAsBoolean());
+					try {
+						loadModule(m, modules.getAsJsonObject(m.getName()));
+					} catch (RuntimeException e) {
+						// Ein kaputter Wert darf nicht alle anderen Module mitreißen
+						PhantomClient.LOGGER.warn("Konnte Einstellungen von {} nicht laden", m.getName(), e);
 					}
 				}
 			}
@@ -126,6 +119,35 @@ public final class Config {
 			}
 		} catch (Exception e) {
 			PhantomClient.LOGGER.warn("Konnte Konfiguration nicht laden", e);
+			keepBroken(path);
+		}
+	}
+
+	/** Unlesbare Datei aufheben, sonst würde sie beim nächsten Speichern überschrieben. */
+	private static void keepBroken(Path path) {
+		try {
+			Files.copy(path, path.resolveSibling(path.getFileName() + ".defekt"), StandardCopyOption.REPLACE_EXISTING);
+		} catch (IOException e) {
+			PhantomClient.LOGGER.warn("Konnte {} nicht sichern", path.getFileName(), e);
+		}
+	}
+
+	private static void loadModule(Module m, JsonObject obj) {
+		if (obj.has("settings") && obj.get("settings").isJsonObject()) {
+			JsonObject settings = obj.getAsJsonObject("settings");
+			for (Setting<?> s : m.getSettings()) {
+				if (settings.has(s.getName())) {
+					s.fromJson(settings.get(s.getName()));
+				}
+			}
+			m.migrate(settings);
+		}
+		if (obj.has("key")) {
+			m.setKey(obj.get("key").getAsInt());
+		}
+		m.setFavorite(obj.has("favorite") && obj.get("favorite").getAsBoolean());
+		if (m.savesState() && obj.has("enabled")) {
+			m.setEnabledSilently(obj.get("enabled").getAsBoolean());
 		}
 	}
 }

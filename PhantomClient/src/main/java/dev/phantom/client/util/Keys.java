@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 
 import dev.phantom.client.mixin.KeyMappingAccessor;
 
-/** Hilfen für Tastenbelegungen. */
+/** Tasten für den Spieler drücken und wieder loslassen. */
 public final class Keys {
 	private Keys() {
 	}
@@ -29,8 +29,16 @@ public final class Keys {
 		return InputConstants.isKeyDown(window, code);
 	}
 
+	/**
+	 * Taste halten oder loslassen. Absichtlich nicht mit setDown: Ist in den Optionen "Umschalten" statt "Halten"
+	 * eingestellt, würde setDown(true) in jedem Tick zwischen an und aus wechseln.
+	 */
+	public static void hold(KeyMapping mapping, boolean down) {
+		((KeyMappingAccessor) mapping).phantom$setHeld(down);
+	}
+
 	/** Setzt die Taste auf ihren echten Zustand zurück. */
 	public static void reset(KeyMapping mapping) {
-		mapping.setDown(isPhysicallyDown(mapping));
+		hold(mapping, isPhysicallyDown(mapping));
 	}
 }

@@ -3,15 +3,13 @@ package dev.phantom.client.modules.combat;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Targets;
 
 /**
  * Schlägt automatisch zu, sobald dein Fadenkreuz auf einem Ziel liegt. Zielen musst du selbst.
@@ -36,13 +34,13 @@ public class TriggerBot extends Module {
 	}
 
 	@Override
-	public void onTick() {
+	public void onInteract() {
 		if (!inGame() || mc.screen != null || mc.gameMode == null || mc.player.isUsingItem()) {
 			aimedTicks = 0;
 			return;
 		}
 		if (!(mc.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity target)
-			|| !target.isAlive() || !isWanted(target)) {
+			|| !Targets.isWanted(target, players.isOn(), monsters.isOn(), animals.isOn())) {
 			lastTarget = null;
 			aimedTicks = 0;
 			return;
@@ -59,18 +57,5 @@ public class TriggerBot extends Module {
 		}
 		mc.gameMode.attack(mc.player, target);
 		mc.player.swing(InteractionHand.MAIN_HAND);
-	}
-
-	private boolean isWanted(LivingEntity entity) {
-		if (entity instanceof Player player) {
-			return players.isOn() && !player.isSpectator() && !AntiBot.isBot(player);
-		}
-		if (entity instanceof Enemy) {
-			return monsters.isOn();
-		}
-		if (entity instanceof Animal) {
-			return animals.isOn();
-		}
-		return false;
 	}
 }

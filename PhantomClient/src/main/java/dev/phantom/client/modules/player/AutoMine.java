@@ -35,7 +35,7 @@ public class AutoMine extends Module {
 		}
 		if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
 			&& !mc.level.getBlockState(hit.getBlockPos()).isAir()) {
-			mc.options.keyAttack.setDown(true);
+			Keys.hold(mc.options.keyAttack, true);
 			holding = true;
 		} else {
 			release();

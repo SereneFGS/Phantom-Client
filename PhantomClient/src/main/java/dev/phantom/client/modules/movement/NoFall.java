@@ -13,6 +13,10 @@ public class NoFall extends Module {
 		new NumberSetting("Ab Fallhöhe", "Erst ab dieser Fallhöhe eingreifen.", 2.0, 0.5, 10.0, 0.5).suffix("m"));
 	public final BoolSetting elytra = add(new BoolSetting("Mit Elytra", "Auch beim Gleiten mit Elytra.", false));
 
+	/** Unter 3 Blöcken gibt es nie Fallschaden. */
+	private static final double RESEND_AFTER = 1.5;
+	private double sentAt;
+
 	public NoFall() {
 		super("NoFall", "Kein Fallschaden.", Category.MOVEMENT);
 	}
@@ -30,8 +34,17 @@ public class NoFall extends Module {
 			return;
 		}
 		if (p.fallDistance <= minFall.get()) {
+			sentAt = 0;
 			return;
 		}
+		// Der Server zählt nach jedem Paket wieder ab 0. Erst wieder senden, wenn neue Fallhöhe zusammenkommt
+		if (p.fallDistance < sentAt) {
+			sentAt = 0;
+		}
+		if (sentAt > 0 && p.fallDistance - sentAt < RESEND_AFTER) {
+			return;
+		}
+		sentAt = p.fallDistance;
 		p.connection.send(new ServerboundMovePlayerPacket.StatusOnly(true, p.horizontalCollision));
 	}
 }

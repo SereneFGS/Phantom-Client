@@ -8,6 +8,8 @@ import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
+import dev.phantom.client.module.Modules;
+
 /**
  * Weiche Drehungen für alle Module, die irgendwohin zielen.
  *
@@ -184,8 +186,16 @@ public final class Rotations {
 		return (float) -Math.toDegrees(Math.atan2(to.y - from.y, Math.sqrt(dx * dx + dz * dz)));
 	}
 
+	/** Waagerechte Laufrichtung (Länge 1) oder null, wenn keine Lauftaste gedrückt ist. */
+	public static Vec3 moveDirection() {
+		return isMoving() ? direction(moveYaw(), 0) : null;
+	}
+
 	/** Wird gerade eine Lauftaste gedrückt? */
 	public static boolean isMoving() {
+		if (Modules.FREECAM.isActive()) {
+			return false; // die Tasten steuern gerade nur die Kamera
+		}
 		Options options = Minecraft.getInstance().options;
 		return options.keyUp.isDown() != options.keyDown.isDown() || options.keyLeft.isDown() != options.keyRight.isDown();
 	}

@@ -1,7 +1,6 @@
 package dev.phantom.client.modules.movement;
 
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 import dev.phantom.client.module.Category;
@@ -10,6 +9,7 @@ import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Rotations;
 
 public class Speed extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Modus",
@@ -36,32 +36,23 @@ public class Speed extends Module {
 		if (player.isShiftKeyDown() || player.isInWater() || player.isInLava() || player.isFallFlying()) {
 			return;
 		}
-		Vec2 move = player.input.getMoveVector();
-		if (move.length() <= 1.0E-4f) {
+		Vec3 direction = Rotations.moveDirection();
+		if (direction == null) {
 			return;
 		}
-		if (autoSprint.isOn() && move.y > 0 && !player.horizontalCollision) {
+		if (autoSprint.isOn() && mc.options.keyUp.isDown() && !player.horizontalCollision) {
 			player.setSprinting(true);
 		}
 		if (!player.onGround()) {
 			return;
 		}
 
-		double rad = Math.toRadians(player.getYRot());
-		double sin = Math.sin(rad);
-		double cos = Math.cos(rad);
-		double dx = move.x * cos - move.y * sin;
-		double dz = move.x * sin + move.y * cos;
-		double len = Math.sqrt(dx * dx + dz * dz);
-		if (len < 1.0E-4) {
-			return;
-		}
 		double s = speed.get();
 		Vec3 v = player.getDeltaMovement();
 		double vy = v.y;
 		if (mode.is("Hüpfen")) {
 			vy = 0.42;
 		}
-		player.setDeltaMovement(new Vec3(dx / len * s, vy, dz / len * s));
+		player.setDeltaMovement(new Vec3(direction.x * s, vy, direction.z * s));
 	}
 }

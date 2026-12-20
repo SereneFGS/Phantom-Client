@@ -35,10 +35,11 @@ public class AutoReconnect extends Module {
 		ServerData current = mc.getCurrentServer();
 		if (current != null && mc.player != null) {
 			lastServer = current;
+			AutoLogout.clearTriggered();
 			countdown = -1;
 			return;
 		}
-		if (!(mc.screen instanceof DisconnectedScreen) || lastServer == null) {
+		if (!(mc.screen instanceof DisconnectedScreen) || lastServer == null || AutoLogout.wasTriggered()) {
 			countdown = -1;
 			return;
 		}

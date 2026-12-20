@@ -25,6 +25,8 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.gui.Draw;
+import dev.phantom.client.module.Modules;
 
 public class ESP extends Module {
 	private static final int NEAR_COLOR = 0xFFFF3B3B;
@@ -194,7 +196,7 @@ public class ESP extends Module {
 				}
 			}
 			if (tracer) {
-				r.tracer(bb.getCenter(), (200 << 24) | (color & 0xFFFFFF), 1.5f);
+				r.tracer(bb.getCenter(), color);
 			}
 		}
 	}
@@ -277,7 +279,8 @@ public class ESP extends Module {
 				drawHealthBar(g, living, x1, y1, y2);
 			}
 
-			if (nametags.isOn()) {
+			// Spieler bekommen schon ein Schild vom Modul NameTags
+			if (nametags.isOn() && !(Modules.NAME_TAGS.isEnabled() && t.entity() instanceof Player)) {
 				drawNametag(g, font, t, (x1 + x2) / 2, y1);
 			}
 		}
@@ -320,31 +323,18 @@ public class ESP extends Module {
 
 	private void drawNametag(GuiGraphicsExtractor g, Font font, Target t, int centerX, int top) {
 		Entity entity = t.entity();
-		StringBuilder text = new StringBuilder(entity.getName().getString());
+		StringBuilder text = new StringBuilder();
 		if (nametagHealth.isOn() && entity instanceof LivingEntity living) {
 			float hp = living.getHealth() + living.getAbsorptionAmount();
 			float ratio = healthRatio(living);
 			String code = ratio > 0.66f ? "§a" : ratio > 0.33f ? "§e" : "§c";
-			text.append(' ').append(code).append(String.format(Locale.ROOT, "%.1f", hp)).append("❤");
+			text.append(code).append(String.format(Locale.ROOT, "%.1f", hp)).append("❤");
 		}
 		if (nametagDistance.isOn()) {
 			double dist = Math.sqrt(entity.distanceToSqr(mc.player));
-			text.append(" §7").append(Math.round(dist)).append('m');
+			text.append(text.isEmpty() ? "" : " ").append("§7").append(Math.round(dist)).append('m');
 		}
-		String s = text.toString();
-
-		float scale = nametagScale.getFloat();
-		int tw = font.width(s);
-		int bw = tw + 6;
-		int bh = 12;
-
-		g.pose().pushMatrix();
-		g.pose().translate(centerX, top - 3 - bh * scale);
-		g.pose().scale(scale);
-		int left = -bw / 2;
-		g.fill(left, 0, left + bw, bh, 0xB0101014);
-		g.fill(left, bh - 1, left + bw, bh, t.color());
-		g.text(font, s, left + 3, 2, 0xFFFFFFFF, true);
-		g.pose().popMatrix();
+		Draw.label(g, font, centerX, top - 3, nametagScale.getFloat(), t.color() & 0xFFFFFF, entity.getName().getString(),
+			text.toString());
 	}
 }

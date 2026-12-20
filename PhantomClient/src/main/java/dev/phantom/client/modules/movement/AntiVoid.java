@@ -1,5 +1,6 @@
 package dev.phantom.client.modules.movement;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,6 +22,7 @@ public class AntiVoid extends Module {
 
 	private Vec3 lastSafe;
 	private int cooldown;
+	private ClientLevel world;
 
 	public AntiVoid() {
 		super("AntiVoid", "Rettet dich, bevor du ins Void fällst (z. B. im End).", Category.MOVEMENT);
@@ -58,6 +60,10 @@ public class AntiVoid extends Module {
 			return;
 		}
 		LocalPlayer p = mc.player;
+		if (world != mc.level) {
+			world = mc.level;
+			lastSafe = null; // gehört zu einer anderen Welt
+		}
 		if (cooldown > 0) {
 			cooldown--;
 		}

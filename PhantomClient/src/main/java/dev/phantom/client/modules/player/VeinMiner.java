@@ -194,7 +194,7 @@ public class VeinMiner extends Module {
 		}
 		boolean onTarget = mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
 			&& hit.getBlockPos().equals(current);
-		mc.options.keyAttack.setDown(onTarget);
+		Keys.hold(mc.options.keyAttack, onTarget);
 		holding = true;
 	}
 

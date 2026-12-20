@@ -3,6 +3,7 @@ package dev.phantom.client.modules.movement;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -32,6 +33,7 @@ public class Blink extends Module {
 	private volatile boolean releasing;
 	private AABB startBox;
 	private long startMillis;
+	private ClientLevel world;
 
 	public Blink() {
 		super("Blink", "Für den Server stehst du still, bis du Blink ausschaltest.", Category.MOVEMENT);
@@ -50,6 +52,7 @@ public class Blink extends Module {
 	@Override
 	protected void onEnable() {
 		queue.clear();
+		world = mc.level;
 		startBox = inGame() ? mc.player.getBoundingBox() : null;
 		startMillis = System.currentTimeMillis();
 	}
@@ -71,8 +74,12 @@ public class Blink extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame()) {
+		if (!inGame() || world != mc.level) {
+			// Alte Positionen gehören nicht in die neue Welt
 			queue.clear();
+			world = mc.level;
+			startBox = inGame() ? mc.player.getBoundingBox() : null;
+			startMillis = System.currentTimeMillis();
 			return;
 		}
 		if (autoSend.getInt() > 0 && System.currentTimeMillis() - startMillis >= autoSend.getInt() * 1000L) {
