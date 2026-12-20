@@ -1,26 +1,15 @@
 // Bereich "Mods": installierte Mods erkennen, Mods mit Pflicht-Abhängigkeiten installieren, aktualisieren und entfernen.
 // Nur was hier auf Klick passiert, ändert fremde Mods. SPIELEN fasst sie nie an.
-const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const config = require("./config");
+const hash = require("./hash");
 const jarinfo = require("./jarinfo");
 const modlist = require("./modlist");
 const modrinth = require("./modrinth");
 const { isLocked } = require("./errors");
 const { download } = require("./net");
 const { t } = require("./lang");
-
-const hashCache = new Map(); // Pfad + Größe + Änderungszeit → SHA-512
-
-async function hashFile(file) {
-  const stat = await fs.stat(file);
-  const key = `${file}|${stat.size}|${stat.mtimeMs}`;
-  if (!hashCache.has(key)) {
-    hashCache.set(key, crypto.createHash("sha512").update(await fs.readFile(file)).digest("hex"));
-  }
-  return hashCache.get(key);
-}
 
 async function listJars(modsDir) {
   try {
@@ -66,7 +55,7 @@ async function scan(modsDir) {
   modlist.keepOnly(fileNames);
   const jars = [];
   for (const fileName of fileNames) {
-    const sha512 = await hashFile(path.join(modsDir, fileName));
+    const sha512 = await hash.sha512(path.join(modsDir, fileName));
     jars.push({ fileName, sha512, entry: modlist.find(fileName, sha512) });
   }
   const unknown = jars.filter((jar) => !jar.entry);

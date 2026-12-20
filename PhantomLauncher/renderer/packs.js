@@ -17,6 +17,8 @@
   let working = false;
   let loadRun = 0; // verwirft Antworten zu einem Tab, den man schon verlassen hat
   let last = { packs: [] };
+  let store = false; // Ansicht "Herunterladen", siehe packstore.js
+  let known = []; // Packs von Modrinth in diesem Ordner, mit Updates
 
   function element(tag, className, text) {
     const el = document.createElement(tag);
@@ -72,6 +74,13 @@
 
   function packRow(pack, index, enabledCount) {
     const actions = [];
+    const fromStore = known.find((k) => k.fileName === pack.name);
+    if (fromStore && fromStore.update) {
+      actions.push(button(t("Aktualisieren"), t("Update verfügbar: %s", fromStore.update.number), () => {
+        toast(t("%s wird aktualisiert …", pack.name));
+        run(() => api.packs.install(kind, world, fromStore.projectId, fromStore.update.versionId, false));
+      }));
+    }
     if (pack.enabled && kind !== "shader" && enabledCount > 1) {
       const up = button("▲", t("Nach oben"), () => run(() => api.packs.move(kind, world, pack.name, -1)));
       const down = button("▼", t("Nach unten"), () => run(() => api.packs.move(kind, world, pack.name, 1)));
@@ -100,6 +109,16 @@
       [button(t("Hinzufügen"), t("In diese Welt kopieren"), () => run(() => api.packs.addFromLibrary(world, pack.name)))])));
     for (const id of ["btnPackZip", "btnPackFolder", "btnImport", "irisSwitch", "sodiumSwitch"]) {
       $(id).disabled = working;
+    }
+    document.dispatchEvent(new CustomEvent("phantom:packs", { detail: { kind, world, installed: known, working, store } }));
+  }
+
+  /** Welche Packs sind von Modrinth, und gibt es Updates? Das fragt im Netz nach, die Liste steht schon vorher da. */
+  async function loadKnown(current) {
+    const result = await api.packs.installed(kind, world);
+    if (current === loadRun) {
+      known = result.ok ? result.installed : [];
+      render();
     }
   }
 
@@ -143,6 +162,7 @@
     $("packHint").textContent = !result.ok ? result.error
       : kind === "data" && world === LIBRARY ? t(LIBRARY_HINT) : t(HINTS[kind]);
     render();
+    await loadKnown(current);
   }
 
   /** Führt eine Änderung aus, meldet das Ergebnis und lädt die Liste neu. */
@@ -163,6 +183,7 @@
   function showTab(name) {
     kind = name;
     last = { packs: [] };
+    known = [];
     for (const tab of document.querySelectorAll("#packTabs .tab")) {
       tab.classList.toggle("active", tab.dataset.kind === name);
     }
@@ -170,6 +191,30 @@
     $("shaderRow").classList.toggle("hidden", name !== "shader");
     load();
   }
+
+  function showStore(on) {
+    store = on;
+    $("btnPacksOwn").classList.toggle("active", !on);
+    $("btnPacksStore").classList.toggle("active", on);
+    $("packsOwn").classList.toggle("hidden", on);
+    $("packsStore").classList.toggle("hidden", !on);
+    render();
+  }
+
+  $("btnPacksOwn").addEventListener("click", () => showStore(false));
+  $("btnPacksStore").addEventListener("click", () => showStore(true));
+  $("btnEmptyStore").addEventListener("click", () => showStore(true));
+  document.addEventListener("phantom:pack-install", (event) => { // Klick auf "Installieren" in packstore.js
+    const { projectId, title, versionId, on } = event.detail;
+    toast(t("%s wird installiert …", title));
+    run(async () => {
+      const result = await api.packs.install(kind, world, projectId, versionId, on);
+      if (result.ok && kind === "shader" && !$("irisSwitch").checked) {
+        result.message += " " + t("Schalte oben noch Iris ein, sonst siehst du den Shader nicht.");
+      }
+      return result;
+    });
+  });
 
   $("btnPacks").addEventListener("click", () => {
     $("packsModal").classList.remove("hidden");
@@ -181,6 +226,7 @@
   }
   $("worldSelect").addEventListener("change", () => {
     world = $("worldSelect").value;
+    known = [];
     load();
   });
   $("irisSwitch").addEventListener("change", () => {
@@ -232,6 +278,7 @@
       return;
     }
     if (openArea() === "packs") {
+      showStore(false);
       run(() => api.packs.add(kind, world, paths));
     } else if (openArea() === "mods") {
       document.dispatchEvent(new CustomEvent("phantom:mods-dropped", { detail: paths }));

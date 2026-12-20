@@ -11,20 +11,22 @@ const versionsByHash = new Map(); // SHA-512 → Version oder null (nicht von Mo
 
 const pageUrl = (slug) => `https://modrinth.com/mod/${slug}`;
 
+/** Rohe Suche. facets: Liste von Oder-Gruppen, die alle zutreffen müssen. */
+async function searchProjects({ query, facets, index, offset }) {
+  const params = new URLSearchParams({
+    query, facets: JSON.stringify(facets), index, offset: String(offset), limit: String(PAGE_SIZE),
+  });
+  return getJson(`${API}/search?${params}`);
+}
+
 /** Sucht Fabric-Mods für die Minecraft-Version. */
 async function search(query, offset) {
-  const params = new URLSearchParams({
+  const result = await searchProjects({
     query,
-    facets: JSON.stringify([
-      ["project_type:mod"],
-      ["categories:fabric"],
-      [`versions:${config.minecraftVersion}`],
-    ]),
+    facets: [["project_type:mod"], ["categories:fabric"], [`versions:${config.minecraftVersion}`]],
     index: query ? "relevance" : "downloads",
-    offset: String(offset),
-    limit: String(PAGE_SIZE),
+    offset,
   });
-  const result = await getJson(`${API}/search?${params}`);
   return {
     total: result.total_hits,
     nextOffset: offset + result.hits.length,
@@ -60,14 +62,25 @@ async function getProjects(ids) {
   return new Map(ids.filter((id) => projects.has(id)).map((id) => [id, projects.get(id)]));
 }
 
-/** Neueste Version eines Mods für Fabric und die Minecraft-Version, fertige Versionen vor Betas. Sonst null. */
-async function latestVersion(projectId) {
+/** Alle Angaben zu einem Projekt, auch die Bildergalerie. */
+function getProject(projectId) {
+  return getJson(`${API}/project/${encodeURIComponent(projectId)}`);
+}
+
+/** Alle Versionen eines Projekts für die Minecraft-Version. Der Loader ist bei Packs "minecraft", "iris" oder "datapack". */
+function versions(projectId, loader) {
   const params = new URLSearchParams({
     game_versions: JSON.stringify([config.minecraftVersion]),
-    loaders: JSON.stringify(["fabric"]),
+    loaders: JSON.stringify([loader]),
+    include_changelog: "false",
   });
-  const versions = await getJson(`${API}/project/${encodeURIComponent(projectId)}/version?${params}`);
-  return versions.find((v) => v.version_type === "release") || versions[0] || null;
+  return getJson(`${API}/project/${encodeURIComponent(projectId)}/version?${params}`);
+}
+
+/** Neueste Version für die Minecraft-Version, fertige Versionen vor Betas. Sonst null. */
+async function latestVersion(projectId, loader = "fabric") {
+  const list = await versions(projectId, loader);
+  return list.find((v) => v.version_type === "release") || list[0] || null;
 }
 
 /**
@@ -75,14 +88,14 @@ async function latestVersion(projectId) {
  * @param {{sha512: string, projectId: string}[]} files
  * @returns {Promise<Map>} SHA-512 → Version
  */
-async function latestVersions(files) {
+async function latestVersions(files, loader = "fabric") {
   if (files.length === 0) {
     return new Map();
   }
   const found = await postJson(`${API}/version_files/update`, {
     hashes: files.map((f) => f.sha512),
     algorithm: "sha512",
-    loaders: ["fabric"],
+    loaders: [loader],
     game_versions: [config.minecraftVersion],
   });
   const result = new Map();
@@ -90,7 +103,7 @@ async function latestVersions(files) {
     const version = found[sha512];
     if (version) {
       // Ist die neueste eine Beta, stattdessen die neueste fertige Version nehmen
-      result.set(sha512, version.version_type === "release" ? version : await latestVersion(projectId));
+      result.set(sha512, version.version_type === "release" ? version : await latestVersion(projectId, loader));
     }
   }
   return result;
@@ -112,4 +125,6 @@ async function versionsFromHashes(hashes) {
   return new Map(hashes.filter((hash) => versionsByHash.get(hash)).map((hash) => [hash, versionsByHash.get(hash)]));
 }
 
-module.exports = { search, getProjects, latestVersion, latestVersions, getVersion, versionsFromHashes };
+module.exports = {
+  search, searchProjects, getProject, getProjects, versions, latestVersion, latestVersions, getVersion, versionsFromHashes,
+};

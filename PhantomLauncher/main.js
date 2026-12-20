@@ -22,6 +22,7 @@ const modlist = require("./src/modlist");
 const mods = require("./src/mods");
 const updater = require("./src/updater");
 const packs = require("./src/packs");
+const packstore = require("./src/packstore");
 const shadermods = require("./src/shadermods");
 const importer = require("./src/importer");
 
@@ -354,6 +355,13 @@ ipcMain.handle("packs:from-library", (_event, world, name) =>
 ipcMain.handle("packs:add", (_event, kind, world, files) =>
   exclusive(() => packs.add(gameDir(), kind, worldOf(world), pathList(files))));
 
+ipcMain.handle("packs:search", (_event, kind, options) => answer(() => packstore.search(kind, options || {})));
+ipcMain.handle("packs:details", (_event, kind, projectId) => answer(() => packstore.details(kind, String(projectId))));
+ipcMain.handle("packs:installed", (_event, kind, world) =>
+  answer(async () => ({ installed: await packstore.installed(gameDir(), kind, worldOf(world)) })));
+ipcMain.handle("packs:install", (_event, kind, world, projectId, versionId, on) => exclusive(() =>
+  packstore.install(gameDir(), kind, worldOf(world), String(projectId), versionId ? String(versionId) : null, on === true)));
+
 ipcMain.handle("packs:pick", async (_event, kind, world, folders) => {
   const files = await pickFiles(t("Packs hinzufügen"), folders === true,
     folders === true ? [] : [{ name: "Pack", extensions: ["zip"] }]);
@@ -430,7 +438,8 @@ ipcMain.handle("launcher:pick", async () => {
 ipcMain.handle("folder:open", () => answer(() => openFolder(modsDir())));
 
 ipcMain.handle("link:open", (_event, url) => {
-  const allowed = ["https://github.com/", "https://modrinth.com/mod/"];
+  const allowed = ["https://github.com/", "https://modrinth.com/mod/", "https://modrinth.com/resourcepack/",
+    "https://modrinth.com/shader/", "https://modrinth.com/datapack/"];
   if (typeof url === "string" && allowed.some((prefix) => url.startsWith(prefix))) {
     return shell.openExternal(url);
   }

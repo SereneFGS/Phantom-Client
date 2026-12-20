@@ -301,10 +301,13 @@ async function list(gameDir, kind, world) {
   return { packs: packs.map((p) => ({ ...p, auto: auto.includes(p.name) })), library: others };
 }
 
-/** Speichert, welche Packs an sind. names: das oberste zuerst, nur Packs aus dem Ordner. */
-async function saveEnabled(gameDir, kind, world, names, files) {
+/**
+ * Speichert, welche Packs an sind. names: das oberste zuerst, nur Packs aus dem Ordner.
+ * gone: gerade gelöschte Packs, deren Einträge mit verschwinden sollen
+ */
+async function saveEnabled(gameDir, kind, world, names, files, gone = []) {
   const bottomFirst = [...names].reverse().map(idOf);
-  const own = new Set(files.flatMap((f) => [f, idOf(f)]));
+  const own = new Set([...files, ...gone].flatMap((f) => [f, idOf(f)]));
   if (isResource(kind)) {
     const options = await readOptions(gameDir);
     options.selected = [...options.selected.filter((id) => !own.has(id)), ...bottomFirst];
@@ -433,6 +436,98 @@ async function add(gameDir, kind, world, sources) {
   return { message: [t("Hinzugefügt: %s.", added.join(", ")), ...problems].join(" ") };
 }
 
+/**
+ * Legt ein heruntergeladenes Pack in den Ordner. Alte Versionen werden ersetzt, das neue Pack behält dann deren Platz
+ * und bleibt an oder aus.
+ * @param {string[]} oldNames Dateien, die es ersetzt
+ * @param {boolean} on ein neues Pack gleich einschalten
+ * @param {(file: string) => Promise<void>} load lädt das Pack in die angegebene Datei
+ * @returns {Promise<string>} Hinweis für den Nutzer oder ""
+ */
+async function install(gameDir, kind, world, name, oldNames, on, load) {
+  const dir = folder(gameDir, kind, world);
+  const files = await listFiles(dir);
+  if (files.includes(checkName(name)) && !oldNames.includes(name)) {
+    throw new Error(t("Ein Pack mit diesem Namen gibt es dort schon."));
+  }
+  if (oldNames.length > 0) {
+    await requireChangeable(gameDir, kind, world);
+  }
+  const enabled = await enabledNames(gameDir, kind, world, files);
+  await fs.mkdir(dir, { recursive: true });
+  const temp = path.join(dir, name + ".neu"); // so erkennt Minecraft es noch nicht als Pack
+  let kinds;
+  try {
+    await load(temp);
+    ({ kinds } = await packinfo.info(temp));
+    // Leer heißt: alles liegt in Overlay-Ordnern. Welche Art es ist, weiß Modrinth dann trotzdem
+    const fits = kinds.length === 0 ? kind !== "shader" : kinds.includes(kind) || (isResource(kind) && kinds.some(isResource));
+    if (!fits) {
+      throw new Error(t("Darin ist kein passendes Pack zu erkennen."));
+    }
+    await replaceFiles(dir, oldNames, temp, name);
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
+
+  const gone = oldNames.filter((n) => n !== name);
+  const present = await listFiles(dir);
+  if (oldNames.length > 0) {
+    const first = enabled.find((n) => oldNames.includes(n));
+    const names = enabled.filter((n) => n === first || !oldNames.includes(n)).map((n) => (n === first ? name : n));
+    await saveEnabled(gameDir, kind, world, names, present, gone);
+    return "";
+  }
+  const note = await activate(gameDir, kind, world, name, enabled, present, on);
+  return [otherTab(kind, kinds), note].filter(Boolean).join(" ");
+}
+
+/** Schaltet ein gerade installiertes Pack ein, oder ein Data Pack ausdrücklich aus. Gibt einen Hinweis zurück. */
+async function activate(gameDir, kind, world, name, enabled, files, on) {
+  // Minecraft schaltet neue Data Packs in einer Welt von selbst ein
+  const startsOn = kind === "data" && world !== LIBRARY;
+  if (!on && !startsOn) {
+    return "";
+  }
+  try {
+    await requireChangeable(gameDir, kind, world);
+  } catch (error) {
+    console.error("Pack einschalten", error.message);
+    return startsOn
+      ? t("Die Welt ist gerade offen, das Pack gilt ab dem nächsten Laden.")
+      : t("Minecraft läuft gerade. Schalte das Pack im Spiel ein (Rechts-Shift → Packs).");
+  }
+  const others = kind === "shader" ? [] : enabled;
+  await saveEnabled(gameDir, kind, world, on ? [name, ...others] : others, files);
+  return on ? t("Es ist eingeschaltet.") : "";
+}
+
+/** Texture und Resource Packs teilen sich einen Ordner. Welcher Tab es ist, entscheidet der Inhalt. */
+function otherTab(kind, kinds) {
+  const real = kinds.includes("texture") ? "texture" : "resource";
+  return isResource(kind) && real !== kind ? t("Es steht unter %s.", KIND_NAMES[real]) : "";
+}
+
+/** Tauscht Dateien aus. Klappt etwas nicht, liegen die alten wieder da. */
+async function replaceFiles(dir, oldNames, temp, name) {
+  const moved = [];
+  try {
+    for (const old of oldNames) {
+      await fs.rename(path.join(dir, old), path.join(dir, old + ".alt"));
+      moved.push(old);
+    }
+    await fs.rename(temp, path.join(dir, name));
+  } catch (error) {
+    for (const old of moved) {
+      await fs.rename(path.join(dir, old + ".alt"), path.join(dir, old));
+    }
+    throw error;
+  }
+  for (const old of moved) {
+    await fs.rm(path.join(dir, old + ".alt"), { force: true });
+  }
+}
+
 /** Kopiert ein Data Pack aus der Sammlung in eine Welt. */
 async function addFromLibrary(gameDir, world, name) {
   checkName(world);
@@ -476,6 +571,6 @@ async function remove(gameDir, kind, world, name, trash) {
 }
 
 module.exports = {
-  LIBRARY, folder, worlds, list, setEnabled, move, add, addFromLibrary, setAuto, remove, listFiles, copyPack, exists,
+  LIBRARY, folder, worlds, list, setEnabled, move, add, install, addFromLibrary, setAuto, remove, listFiles, copyPack, exists,
   writeSafely, readOptions, keepSelected,
 };

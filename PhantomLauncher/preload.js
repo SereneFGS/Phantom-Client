@@ -40,6 +40,11 @@ contextBridge.exposeInMainWorld("phantom", {
     addFromLibrary: (world, name) => ipcRenderer.invoke("packs:from-library", world, name),
     add: (kind, world, files) => ipcRenderer.invoke("packs:add", kind, world, files),
     pick: (kind, world, folders) => ipcRenderer.invoke("packs:pick", kind, world, folders),
+    search: (kind, options) => ipcRenderer.invoke("packs:search", kind, options),
+    details: (kind, projectId) => ipcRenderer.invoke("packs:details", kind, projectId),
+    installed: (kind, world) => ipcRenderer.invoke("packs:installed", kind, world),
+    install: (kind, world, projectId, versionId, on) =>
+      ipcRenderer.invoke("packs:install", kind, world, projectId, versionId, on),
     openFolder: (kind, world) => ipcRenderer.invoke("packs:folder", kind, world),
   },
   shaderMods: {

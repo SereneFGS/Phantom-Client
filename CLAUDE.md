@@ -83,6 +83,7 @@ Waypoints, block search, junk list and macros each have a manager class with its
 ## Launcher architecture
 
 - `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
+- Packs: `src/packs.js` owns files, order and on/off state; `src/packstore.js` finds, installs and updates packs from Modrinth and recognises installed ones by file hash, so there is no list to keep. Whether a pack is a texture or resource pack is decided by its content (`src/packinfo.js`, same rules in the client's `packs/PackFile`).
 - Texts go through `t("German text", values...)` (`src/lang.js`, in the window `renderer/lang.js`) and are translated by `src/lang_en.json`; fixed texts in `index.html` are looked up there too. The launcher passes `-Dphantom.language=en` as the client's default for its first start.
 - Throw `Error` with a readable text for expected problems. `src/errors.js` turns technical errors into readable ones, `src/log.js` copies every `console.error` to `launcher.log` in the user data folder. Downloads (`src/net.js`) report their progress to the window by themselves.
 - The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.phantom`) and the call in `renderer/app.js`.

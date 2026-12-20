@@ -40,6 +40,9 @@ ausschalten, entfernen und den Ordner öffnen. Vorschaubild und Beschreibung kom
 Pack-Version erscheint eine Warnung. Änderungen gehen nur, solange das Spiel geschlossen ist. Im Spiel gibt es
 dafür den Knopf „Packs“ im ClickGUI.
 
+- **Herunterladen:** In jedem Tab gibt es neben „Meine Packs“ die Suche auf Modrinth, mit Filtern, Bildern und allen
+  Versionen für die Minecraft-Version. „Installieren“ legt das Pack in den richtigen Ordner und schaltet es auf Wunsch
+  gleich ein. Data Packs kommen in die oben gewählte Welt oder in die Sammlung. Updates werden angezeigt
 - **Texture Packs / Resource Packs:** Beide liegen in `resourcepacks`. Nur Texturen = Texture Pack, mit Sounds, Modellen
   oder Sprachen = Resource Pack
 - **Data Packs:** pro Welt. Mit „Automatisch in neue Welten übernehmen“ kommen sie in jede neu erstellte Welt
@@ -155,6 +158,7 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/importer.js` | Import aus der normalen `.minecraft` |
 | `src/game.js` | erkennt, ob das Spiel läuft |
 | `src/zip.js`, `src/nbt.js` | Zip- und NBT-Dateien (`level.dat`) lesen und schreiben |
+| `src/packstore.js` | Packs von Modrinth suchen, installieren, aktualisieren |
 | `src/defaults.js` | mitgelieferte Mods einmalig installieren |
 | `src/check.js` | „Installation prüfen“ |
 | `src/errors.js`, `src/log.js` | verständliche Fehlermeldungen, `launcher.log` |

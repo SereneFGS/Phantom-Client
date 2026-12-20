@@ -810,3 +810,178 @@ button.mod-title:hover {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* Packs: "Meine Packs" oder "Herunterladen" */
+.view-switch {
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.view-btn {
+  padding: 6px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.view-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.store {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.store-tools {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.store-tools input {
+  flex: 2;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: #221e33;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.store-tools select {
+  min-width: 0;
+}
+
+.store-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.store-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+
+.store-card:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.store-picture {
+  position: relative;
+}
+
+.store-image {
+  display: block;
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.store-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: #1f6b48;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.store-badge.update {
+  background: var(--accent);
+}
+
+.store-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.store-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+.store-head h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.store-head button {
+  flex-shrink: 0;
+}
+
+.store-description {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.store-big {
+  display: block;
+  width: 100%;
+  height: 300px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.store-strip {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.store-thumb {
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  overflow: hidden;
+}
+
+.store-thumb.active {
+  border-color: var(--accent);
+}
+
+.store-thumb img {
+  display: block;
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+}
+
+.store-activate {
+  justify-content: flex-start;
+  padding-top: 12px;
+}
+
+.pack-empty .ghost-btn {
+  margin-top: 14px;
+}

@@ -26,7 +26,7 @@ public record PackFile(Kind kind, byte[] icon) {
 
 	/** Sounds, Modelle oder Sprachen: mehr als ein reines Texture Pack. */
 	private static final Pattern RESOURCE_CONTENT = Pattern.compile(
-		"(?:[^/]+/)?assets/[^/]+/(?:(?:sounds|models|blockstates|items|lang)/.+|sounds\\.json)");
+		"(?:[^/]+/)?assets/[^/]+/(?:(?:sounds|models|blockstates|items|lang|optifine/cem)/.+|sounds\\.json)");
 	private static final int MAX_FILES = 100_000;
 	private static final int MAX_ICON = 2 * 1024 * 1024;
 	private static final Map<Path, Known> CACHE = new HashMap<>();
@@ -72,9 +72,13 @@ public record PackFile(Kind kind, byte[] icon) {
 	}
 
 	private static Kind kindOf(List<String> names) {
+		// Manche Shader haben auch eine pack.mcmeta, aber nie assets oder data
+		if (names.stream().noneMatch(name -> name.startsWith("assets/") || name.startsWith("data/"))
+				&& names.stream().anyMatch(name -> name.startsWith("shaders/") || name.contains("/shaders/"))) {
+			return Kind.SHADER;
+		}
 		if (!names.contains("pack.mcmeta")) {
-			return names.stream().anyMatch(name -> name.startsWith("shaders/") || name.contains("/shaders/"))
-				? Kind.SHADER : Kind.NONE;
+			return Kind.NONE;
 		}
 		if (names.stream().anyMatch(name -> name.startsWith("assets/"))) {
 			return names.stream().anyMatch(name -> RESOURCE_CONTENT.matcher(name).matches()) ? Kind.RESOURCE : Kind.TEXTURE;

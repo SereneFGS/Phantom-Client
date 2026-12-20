@@ -188,6 +188,11 @@
         <button id="btnPacksClose" class="icon-btn" title="Schließen">&#10005;</button>
       </div>
 
+      <div class="row view-switch">
+        <button id="btnPacksOwn" class="view-btn active">Meine Packs</button>
+        <button id="btnPacksStore" class="view-btn">Herunterladen</button>
+      </div>
+
       <div id="worldRow" class="row pack-tools hidden">
         <label class="mods-hint" for="worldSelect">Welt</label>
         <select id="worldSelect"></select>
@@ -197,19 +202,59 @@
         <label class="switch pack-switch"><span>Sodium <small id="sodiumVersion"></small></span><input id="sodiumSwitch" type="checkbox"></label>
       </div>
 
-      <div class="mods-pane">
-        <div id="packHint" class="mods-hint"></div>
-        <div id="packList"></div>
-        <div id="packEmpty" class="pack-empty hidden">Noch keine Packs. Zieh eine ZIP-Datei oder einen Ordner hierher.</div>
-        <h3 id="libraryHeading" class="mods-heading hidden">Aus der Sammlung</h3>
-        <div id="libraryList"></div>
+      <div id="packsStore" class="store hidden">
+        <div id="storeSearch" class="mods-pane">
+          <div class="row pack-tools store-tools">
+            <input id="packSearch" type="text" placeholder="Auf Modrinth suchen …" maxlength="100" spellcheck="false">
+            <select id="packCategory" title="Kategorie"></select>
+            <select id="packExtra" title="Auflösung oder Leistung"></select>
+            <select id="packSort" title="Sortierung">
+              <option value="relevance">Beste Treffer</option>
+              <option value="downloads">Beliebteste</option>
+              <option value="newest">Neueste</option>
+              <option value="updated">Zuletzt aktualisiert</option>
+            </select>
+          </div>
+          <div id="storeList" class="store-grid"></div>
+          <div id="storeSearchStatus" class="mods-hint"></div>
+          <button id="btnMorePacks" class="ghost-btn hidden">Mehr laden</button>
+        </div>
+        <div id="storeDetail" class="mods-pane hidden">
+          <button id="btnStoreBack" class="text-btn">← Zurück zur Suche</button>
+          <div class="store-head">
+            <div id="storeIcon"></div>
+            <div class="mod-text">
+              <h2 id="storeTitle"></h2>
+              <div id="storeInfo" class="mods-hint"></div>
+            </div>
+            <button id="btnStorePage" class="ghost-btn hidden">Auf Modrinth ansehen</button>
+            <div id="storeAction"></div>
+          </div>
+          <p id="storeText" class="store-description"></p>
+          <div id="storeGallery"></div>
+          <div id="storeStatus" class="mods-hint"></div>
+          <h3 class="mods-heading">Passende Versionen</h3>
+          <div id="storeVersions"></div>
+        </div>
+        <label class="switch pack-switch store-activate"><input id="packActivate" type="checkbox" checked><span>Nach dem Installieren gleich einschalten</span></label>
       </div>
 
-      <div class="row pack-foot">
-        <button id="btnPackZip" class="ghost-btn">ZIP hinzufügen …</button>
-        <button id="btnPackFolder" class="ghost-btn">Ordner hinzufügen …</button>
-        <button id="btnPackOpen" class="ghost-btn">Ordner öffnen</button>
-        <button id="btnImport" class="ghost-btn pack-import">Aus .minecraft importieren …</button>
+      <div id="packsOwn" class="store">
+        <div class="mods-pane">
+          <div id="packHint" class="mods-hint"></div>
+          <div id="packList"></div>
+          <div id="packEmpty" class="pack-empty hidden">Noch keine Packs. Zieh eine ZIP-Datei oder einen Ordner hierher.
+            <div><button id="btnEmptyStore" class="ghost-btn">Packs herunterladen</button></div></div>
+          <h3 id="libraryHeading" class="mods-heading hidden">Aus der Sammlung</h3>
+          <div id="libraryList"></div>
+        </div>
+
+        <div class="row pack-foot">
+          <button id="btnPackZip" class="ghost-btn">ZIP hinzufügen …</button>
+          <button id="btnPackFolder" class="ghost-btn">Ordner hinzufügen …</button>
+          <button id="btnPackOpen" class="ghost-btn">Ordner öffnen</button>
+          <button id="btnImport" class="ghost-btn pack-import">Aus .minecraft importieren …</button>
+        </div>
       </div>
     </div>
   </div>
@@ -266,6 +311,7 @@
   <script src="lang.js"></script>
   <script src="app.js"></script>
   <script src="mods.js"></script>
+  <script src="packstore.js"></script>
   <script src="packs.js"></script>
 </body>
 </html>

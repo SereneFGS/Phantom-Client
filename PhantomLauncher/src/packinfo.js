@@ -97,13 +97,14 @@ function versionWarning(meta, isData) {
 // --- Art des Packs
 
 /** Mehr als Texturen: Sounds, Modelle oder Sprachen. */
-const RESOURCE_CONTENT = /^(?:[^/]+\/)?assets\/[^/]+\/(?:sounds\/|sounds\.json$|models\/|blockstates\/|items\/|lang\/)./;
+const RESOURCE_CONTENT = /^(?:[^/]+\/)?assets\/[^/]+\/(?:sounds\/|sounds\.json$|models\/|blockstates\/|items\/|lang\/|optifine\/cem\/)./;
 const SOUNDS_FILE = /^(?:[^/]+\/)?assets\/[^/]+\/sounds\.json$/;
 
 /** @returns {Set<string>} alles, was das Pack sein kann: "texture" oder "resource", "data", "shader" */
 function detectKinds(names) {
   const kinds = new Set();
-  if (!names.includes("pack.mcmeta") && names.some((n) => /(?:^|\/)shaders\//.test(n))) {
+  // Manche Shader haben auch eine pack.mcmeta, aber nie assets oder data
+  if (!names.some((n) => /^(?:assets|data)\//.test(n)) && names.some((n) => /(?:^|\/)shaders\//.test(n))) {
     return kinds.add("shader");
   }
   if (names.some((n) => /^assets\//.test(n))) {
