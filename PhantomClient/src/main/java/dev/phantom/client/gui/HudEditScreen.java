@@ -21,7 +21,7 @@ import dev.phantom.client.modules.hud.HudModule;
  * an der Mitte ein. Die Elemente selbst zeichnet weiter der HudRenderer, hier kommen nur die Rahmen dazu.
  *
  * Auch ausgeschaltete Elemente sind zu sehen (abgedunkelt) und lassen sich mit Rechtsklick einschalten. Die Panels der
- * ClickGUI verschiebt man über den Knopf "Menü-Panels".
+ * ClickGUI (Combat, Utility usw.) lassen sich hier genauso ziehen, von ihnen ist nur die Kopfzeile zu sehen.
  */
 public class HudEditScreen extends Screen {
 	/** So nah (in GUI-Pixeln) muss ein Element an einer Kante sein, damit es einrastet. */
@@ -37,6 +37,8 @@ public class HudEditScreen extends Screen {
 	}
 
 	private final Screen parent;
+	/** Zeichnet und verschiebt die Panels, wird selbst nie geöffnet. */
+	private final ClickGuiScreen panels = new ClickGuiScreen();
 	private HudModule dragging;
 	private int dragOffX;
 	private int dragOffY;
@@ -47,6 +49,11 @@ public class HudEditScreen extends Screen {
 	public HudEditScreen(Screen parent) {
 		super(Component.literal("HUD bearbeiten"));
 		this.parent = parent;
+	}
+
+	@Override
+	protected void init() {
+		panels.init(width, height);
 	}
 
 	@Override
@@ -78,7 +85,7 @@ public class HudEditScreen extends Screen {
 	}
 
 	private int buttonsX() {
-		return (width - BUTTON_W * 3 - 12) / 2;
+		return (width - BUTTON_W * 2 - 6) / 2;
 	}
 
 	private int buttonsY() {
@@ -110,7 +117,7 @@ public class HudEditScreen extends Screen {
 
 		List<Box> boxes = boxes();
 		Box hovered = dragging == null && !overButton(0, mouseX, mouseY) && !overButton(1, mouseX, mouseY)
-			&& !overButton(2, mouseX, mouseY) ? topBox(boxes, mouseX, mouseY) : null;
+			&& !panels.isMovingPanel() && !panels.isOverPanel(mouseX, mouseY) ? topBox(boxes, mouseX, mouseY) : null;
 		for (Box box : boxes) {
 			boolean active = box == hovered || box.hud() == dragging;
 			boolean on = box.hud().isEnabled();
@@ -130,13 +137,14 @@ public class HudEditScreen extends Screen {
 			}
 		}
 
-		if (dragging == null) {
+		panels.drawMovable(g, mouseX, mouseY);
+
+		if (dragging == null && !panels.isMovingPanel()) {
 			int y = buttonsY();
 			Draw.centered(g, font, "HUD bearbeiten", width / 2, y - 30, Theme.TEXT);
 			Draw.centered(g, font, "Ziehen: verschieben  •  Rechtsklick: ein/aus  •  Esc: fertig", width / 2, y - 17, Theme.TEXT_DIM);
 			button(g, 0, Draw.Icon.CHECK, "Fertig", mouseX, mouseY);
 			button(g, 1, Draw.Icon.RESET, "Zurücksetzen", mouseX, mouseY);
-			button(g, 2, Draw.Icon.EDIT, "Menü-Panels", mouseX, mouseY);
 		}
 	}
 
@@ -195,7 +203,8 @@ public class HudEditScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 			Box box = topBox(boxes(), event.x(), event.y());
-			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && box != null && dragging == null) {
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && box != null && dragging == null
+				&& !panels.isOverPanel(event.x(), event.y())) {
 				box.hud().toggle();
 			}
 			return true;
@@ -210,11 +219,10 @@ public class HudEditScreen extends Screen {
 					hud.resetPosition();
 				}
 			}
+			panels.resetPanels();
 			return true;
 		}
-		if (overButton(2, event.x(), event.y())) {
-			Config.save();
-			minecraft.setScreen(new ClickGuiScreen(true));
+		if (panels.grabPanel(event.x(), event.y())) {
 			return true;
 		}
 		Box box = topBox(boxes(), event.x(), event.y());
@@ -229,6 +237,7 @@ public class HudEditScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
+		panels.releasePanel();
 		guideX = -1;
 		guideY = -1;
 		return true;

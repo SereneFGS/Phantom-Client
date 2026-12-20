@@ -24,7 +24,7 @@ Im ClickGUI:
 - **Regler**: ziehen, Rechtsklick = Standardwert
 - **Farben**: anklicken → Farbton, Sättigung, Helligkeit, Deckkraft
 - **Stern** neben einem Modul: als Favorit markieren, es erscheint dann im Panel „Favoriten“
-- **HUD bearbeiten**: HUD-Elemente ziehen, Rechtsklick schaltet sie ein oder aus. Über „Menü-Panels“ verschiebst du die Panels. Außerhalb dieses Modus ist nichts verschiebbar
+- **HUD bearbeiten**: HUD-Elemente und Panels (Combat, Utility usw.) ziehen, Rechtsklick schaltet ein HUD-Element ein oder aus. Außerhalb dieses Modus ist nichts verschiebbar
 - **Listen** (Block-Suche, Struktur-Suche): anklicken = auswählen, Stern = Favorit, steht dann oben
 - Einfach lostippen = Suche
 

@@ -297,7 +297,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, RESET_PANELS, DONE
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -324,8 +324,6 @@ public class ClickGuiScreen extends Screen {
 	private final Map<Object, Float> hoverAnim = new HashMap<>();
 	private final Map<BoolSetting, Float> switchAnim = new HashMap<>();
 
-	/** Modus "HUD bearbeiten": Panels lassen sich ziehen, dafür schaltet ein Klick nichts um. */
-	private final boolean movePanels;
 	private Panel dragging;
 	private int dragOffX;
 	private int dragOffY;
@@ -351,12 +349,7 @@ public class ClickGuiScreen extends Screen {
 	private String tooltip;
 
 	public ClickGuiScreen() {
-		this(false);
-	}
-
-	public ClickGuiScreen(boolean movePanels) {
 		super(Component.literal("Phantom Client"));
-		this.movePanels = movePanels;
 		ensurePanels();
 	}
 
@@ -394,11 +387,7 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public void onClose() {
 		Config.save();
-		if (movePanels) {
-			minecraft.setScreen(new ClickGuiScreen());
-		} else {
-			super.onClose();
-		}
+		super.onClose();
 	}
 
 	// ---------------------------------------------------------------- Rendern
@@ -432,9 +421,6 @@ public class ClickGuiScreen extends Screen {
 			p.open = Draw.approach(p.open, p.collapsed ? 0f : 1f, dt, 14f);
 			p.shownScroll = Draw.approach(p.shownScroll, p.scroll, dt, 20f);
 			drawPanel(g, p, mx, my, slide, speed);
-			if (movePanels) {
-				g.outline(p.x, p.y, W, Math.max(HEADER_H, p.visibleBottom - p.y), p == dragging ? Theme.accent() : 0x80FFFFFF);
-			}
 			g.guiRenderState.up();
 		}
 
@@ -860,18 +846,6 @@ public class ClickGuiScreen extends Screen {
 
 	/** Suche unten in der Mitte, rechts daneben die Knöpfe. */
 	private void drawToolbar(GuiGraphicsExtractor g, int mx, int my) {
-		if (movePanels) {
-			tooltip = null;
-			int y = viewH - 38;
-			Draw.centered(g, font, "Panels mit der Maus ziehen. Esc beendet den Modus.", viewW / 2, y - 14, Theme.TEXT);
-			int bx = drawButton(g, viewW / 2 - 145, y, 18, Draw.Icon.CHECK, "Fertig", "Zurück zum Menü.",
-				HitType.DONE, mx, my);
-			bx = drawButton(g, bx, y, 18, Draw.Icon.RESET, "Panels anordnen",
-				"Ordnet alle Panels neu an, sodass jedes sichtbar ist.", HitType.RESET_PANELS, mx, my);
-			drawButton(g, bx, y, 18, Draw.Icon.EDIT, "HUD-Elemente", "HUD-Elemente verschieben.", HitType.EDIT_HUD, mx,
-				my);
-			return;
-		}
 		int w = 150;
 		int h = 18;
 		int x = (viewW - w) / 2;
@@ -924,9 +898,6 @@ public class ClickGuiScreen extends Screen {
 		Draw.icon(g, Draw.Icon.PHANTOM, x, y - 1, 10, Theme.fade(Theme.accent(), openAnim));
 		g.text(font, PhantomClient.NAME, x + 13, y, Theme.fade(Theme.TEXT, openAnim), true);
 		g.text(font, version, viewW - font.width(version) - 5, y, Theme.fade(Theme.TEXT_MUTED, openAnim), true);
-		if (movePanels) {
-			return;
-		}
 		g.text(font, "Links: an/aus  •  Rechts: Optionen  •  Mitte: Taste", 6, y, Theme.fade(Theme.TEXT_MUTED, openAnim),
 			true);
 	}
@@ -978,6 +949,66 @@ public class ClickGuiScreen extends Screen {
 		}
 		String name = InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
 		return name.length() > 8 ? name.substring(0, 8) : name;
+	}
+
+	// ---------------------------------------------------------------- Panels im Modus "HUD bearbeiten"
+
+	/** Zeichnet nur die Kopfzeilen mit Rahmen, damit die HUD-Elemente darunter sichtbar bleiben. */
+	void drawMovable(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		int mx = (int) (mouseX / viewScale);
+		int my = (int) (mouseY / viewScale);
+		hits.clear();
+		updateDrags(mx, my);
+		g.pose().pushMatrix();
+		g.pose().scale(viewScale);
+		for (Panel p : ORDER) {
+			boolean active = p == dragging || dragging == null && p == panelAt(mouseX, mouseY);
+			Draw.roundRect(g, p.x, p.y, p.x + W, p.y + HEADER_H, 5, Theme.PANEL);
+			drawHeader(g, p, p.x, p.y, mx, my, 1f, Theme.accent(p.tint()), 1f);
+			g.outline(p.x, p.y, W, HEADER_H, active ? Theme.accent() : 0xC0FFFFFF);
+			g.guiRenderState.up();
+		}
+		g.pose().popMatrix();
+	}
+
+	private Panel panelAt(double mouseX, double mouseY) {
+		double mx = mouseX / viewScale;
+		double my = mouseY / viewScale;
+		for (int i = ORDER.size() - 1; i >= 0; i--) {
+			Panel p = ORDER.get(i);
+			if (mx >= p.x && mx < p.x + W && my >= p.y && my < p.y + HEADER_H) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	boolean isOverPanel(double mouseX, double mouseY) {
+		return panelAt(mouseX, mouseY) != null;
+	}
+
+	boolean isMovingPanel() {
+		return dragging != null;
+	}
+
+	/** @return false, wenn dort kein Panel ist */
+	boolean grabPanel(double mouseX, double mouseY) {
+		dragging = panelAt(mouseX, mouseY);
+		if (dragging == null) {
+			return false;
+		}
+		dragOffX = (int) (mouseX / viewScale) - dragging.x;
+		dragOffY = (int) (mouseY / viewScale) - dragging.y;
+		bringToFront(dragging);
+		return true;
+	}
+
+	void releasePanel() {
+		dragging = null;
+	}
+
+	void resetPanels() {
+		arrange(viewW, viewH);
 	}
 
 	// ---------------------------------------------------------------- Ziehen
@@ -1033,14 +1064,6 @@ public class ClickGuiScreen extends Screen {
 
 	private void handleClick(Hit hit, double mx, double my, int button) {
 		bringToFront(hit.panel());
-		if (movePanels && hit.panel() != null) {
-			if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-				dragging = hit.panel();
-				dragOffX = (int) mx - hit.panel().x;
-				dragOffY = (int) my - hit.panel().y;
-			}
-			return;
-		}
 		switch (hit.type()) {
 			case BLOCK -> {
 			}
@@ -1130,9 +1153,7 @@ public class ClickGuiScreen extends Screen {
 			}
 			case KEY -> binding = hit.module();
 			case SEARCH -> searchFocused = true;
-			case RESET_PANELS -> arrange(viewW, viewH);
-			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(movePanels ? new ClickGuiScreen() : this));
-			case DONE -> onClose();
+			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(this));
 		}
 	}
 
@@ -1202,7 +1223,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharacterEvent event) {
-		if (binding != null || movePanels) {
+		if (binding != null) {
 			return true;
 		}
 		String s = event.codepointAsString();
