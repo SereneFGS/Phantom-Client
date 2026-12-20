@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
+import dev.phantom.client.modules.combat.AntiBot;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
@@ -17,32 +18,34 @@ import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 
 /**
- * Linien vom Fadenkreuz zu Spielern (und optional Mobs), durch Wände sichtbar.
+ * Dünne Linien zu Spielern (und optional Mobs), durch Wände sichtbar.
  */
 public class Tracers extends Module {
 	public final BoolSetting players = add(new BoolSetting("Spieler", "", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "", false));
 	public final BoolSetting animals = add(new BoolSetting("Tiere", "", false));
-	public final ModeSetting colorMode = add(new ModeSetting("Farbe",
-		"Fest: eine Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Entfernung", "Fest", "Entfernung",
+	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
+		"Fest: eine Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest", "Entfernung",
 		"Akzent"));
-	public final ColorSetting color = add(new ColorSetting("Linienfarbe", "", 0xFFFFFFFF))
-		.visibleWhen(() -> colorMode.is("Fest"));
-	public final NumberSetting width = add(new NumberSetting("Linienbreite", "", 1.5, 0.5, 5.0, 0.5));
-	public final NumberSetting alpha = add(new NumberSetting("Deckkraft", "", 200, 30, 255, 5));
+	public final ColorSetting color = add(
+		new ColorSetting("Farbe", "Farbe der Linien. Der unterste Regler ist die Deckkraft.", 0xB4FFFFFF));
+	public final NumberSetting width = add(
+		new NumberSetting("Linienstärke", "Breite der Linien in Pixeln.", 1.0, 0.5, 5.0, 0.5).suffix("px"));
+	public final ModeSetting start = add(
+		new ModeSetting("Startpunkt", "Wo die Linien beginnen.", "Fadenkreuz", "Fadenkreuz", "Füße"));
 	public final ModeSetting target = add(new ModeSetting("Ziel", "Wohin die Linie zeigt.", "Körper", "Füße", "Körper", "Kopf"));
 	public final NumberSetting range = add(new NumberSetting("Reichweite", "", 256, 16, 512, 8).suffix("m"));
 
 	public Tracers() {
-		super("Tracers", "Linien vom Fadenkreuz zu Spielern, auch durch Wände.", Category.RENDER);
+		super("Tracers", "Dünne Linien zu Spielern, auch durch Wände.", Category.RENDER);
 	}
 
 	private boolean wanted(Entity e) {
 		if (e == mc.player || !e.isAlive()) {
 			return false;
 		}
-		if (e instanceof Player) {
-			return players.isOn();
+		if (e instanceof Player player) {
+			return players.isOn() && !AntiBot.isBot(player);
 		}
 		if (e instanceof Enemy) {
 			return monsters.isOn();
@@ -60,7 +63,8 @@ public class Tracers extends Module {
 		}
 		float pt = r.partialTicks();
 		double maxSq = range.get() * range.get();
-		int a = alpha.getInt();
+		int a = color.getAlpha();
+		Vec3 feet = start.is("Füße") ? mc.player.getPosition(pt) : null;
 		float w = width.getFloat();
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (!wanted(e)) {
@@ -85,7 +89,12 @@ public class Tracers extends Module {
 				default -> Theme.mix(0xFFFF3B3B, 0xFF3BFF6A, (float) Math.clamp(Math.sqrt(distSq) / 48.0, 0, 1))
 					& 0xFFFFFF;
 			};
-			r.tracer(new Vec3(x, ty, z), (a << 24) | rgb, w);
+			Vec3 to = new Vec3(x, ty, z);
+			if (feet != null) {
+				r.line(feet, to, (a << 24) | rgb, w, true);
+			} else {
+				r.tracer(to, (a << 24) | rgb, w);
+			}
 		}
 	}
 }

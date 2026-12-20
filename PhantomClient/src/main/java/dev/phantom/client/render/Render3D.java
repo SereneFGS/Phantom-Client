@@ -27,8 +27,10 @@ public final class Render3D {
 	private final PoseStack poseStack;
 	private final MultiBufferSource.BufferSource bufferSource;
 	private final Vec3 camera;
-	private final float cameraYaw;
-	private final float cameraPitch;
+	/** Blickrichtung der Kamera. */
+	private final float lookX;
+	private final float lookY;
+	private final float lookZ;
 	private final float partialTicks;
 
 	private final List<Fill> fills = new ArrayList<>();
@@ -39,8 +41,11 @@ public final class Render3D {
 		this.poseStack = poseStack;
 		this.bufferSource = bufferSource;
 		this.camera = camera;
-		this.cameraYaw = cameraYaw;
-		this.cameraPitch = cameraPitch;
+		float yaw = cameraYaw * Mth.DEG_TO_RAD;
+		float pitch = cameraPitch * Mth.DEG_TO_RAD;
+		this.lookX = -Mth.sin(yaw) * Mth.cos(pitch);
+		this.lookY = -Mth.sin(pitch);
+		this.lookZ = Mth.cos(yaw) * Mth.cos(pitch);
 		this.partialTicks = partialTicks;
 	}
 
@@ -92,24 +97,57 @@ public final class Render3D {
 			(float) (to.x - camera.x), (float) (to.y - camera.y), (float) (to.z - camera.z), argb, width, seeThrough);
 	}
 
+	/** Standardbreite der Tracer in Pixeln. */
+	public static final float TRACER_WIDTH = 1f;
+	/** Deckkraft der Tracer von Spielern, Block- und Struktur-Suche: leicht durchsichtig. */
+	public static final int TRACER_ALPHA = 0xB4;
+
 	/** Linie von der Bildschirmmitte zu einem Punkt in der Welt. */
 	public void tracer(Vec3 target, int argb, float width) {
 		if ((argb >>> 24) == 0) {
 			return;
 		}
-		float yaw = cameraYaw * Mth.DEG_TO_RAD;
-		float pitch = cameraPitch * Mth.DEG_TO_RAD;
-		float lx = -Mth.sin(yaw) * Mth.cos(pitch);
-		float ly = -Mth.sin(pitch);
-		float lz = Mth.cos(yaw) * Mth.cos(pitch);
 		float d = 1.5f;
-		rel(lx * d, ly * d, lz * d, (float) (target.x - camera.x), (float) (target.y - camera.y),
+		rel(lookX * d, lookY * d, lookZ * d, (float) (target.x - camera.x), (float) (target.y - camera.y),
 			(float) (target.z - camera.z), argb, width, true);
 	}
 
+	/** Dünne Linie vom Fadenkreuz im einheitlichen Stil der Such-Module. */
+	public void tracer(Vec3 target, int rgb) {
+		tracer(target, (TRACER_ALPHA << 24) | (rgb & 0xFFFFFF), TRACER_WIDTH);
+	}
+
+	/** Abstand vor der Kamera, ab dem Linien gezeichnet werden. */
+	private static final float NEAR = 0.06f;
+
+	/**
+	 * Schneidet den Teil hinter der Kamera ab. Ohne das verzerrt der Shader Linien, die neben oder hinter dem Spieler
+	 * beginnen.
+	 */
 	private void rel(float x1, float y1, float z1, float x2, float y2, float z2, int argb, float width,
 		boolean seeThrough) {
-		lines.add(new Line(x1, y1, z1, x2, y2, z2, argb, width, seeThrough));
+		float depth1 = x1 * lookX + y1 * lookY + z1 * lookZ;
+		float depth2 = x2 * lookX + y2 * lookY + z2 * lookZ;
+		if (depth1 < NEAR && depth2 < NEAR) {
+			return;
+		}
+		if (depth1 < NEAR) {
+			float t = (NEAR - depth1) / (depth2 - depth1);
+			x1 += (x2 - x1) * t;
+			y1 += (y2 - y1) * t;
+			z1 += (z2 - z1) * t;
+		} else if (depth2 < NEAR) {
+			float t = (NEAR - depth2) / (depth1 - depth2);
+			x2 += (x1 - x2) * t;
+			y2 += (y1 - y2) * t;
+			z2 += (z1 - z2) * t;
+		}
+		// Immer von nah nach fern: Der Shader rechnet mit Punkten in Linienrichtung, die vor der Kamera liegen müssen
+		if (depth2 < depth1) {
+			lines.add(new Line(x2, y2, z2, x1, y1, z1, argb, width, seeThrough));
+		} else {
+			lines.add(new Line(x1, y1, z1, x2, y2, z2, argb, width, seeThrough));
+		}
 	}
 
 	public void flush() {

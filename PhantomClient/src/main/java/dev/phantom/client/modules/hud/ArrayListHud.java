@@ -98,7 +98,6 @@ public class ArrayListHud extends HudModule {
 		rows.sort(Comparator.comparingInt(Row::width).reversed().thenComparing(Row::name));
 
 		boolean right = rightSide();
-		x += right ? -MARGIN : MARGIN;
 		y += MARGIN;
 		// Liegt das Logo an derselben Stelle, beginnt die Liste darunter
 		Watermark logo = Modules.WATERMARK;
@@ -111,7 +110,8 @@ public class ArrayListHud extends HudModule {
 			}
 		}
 
-		int rightEdge = x + width;
+		int leftEdge = x + MARGIN;
+		int rightEdge = x + width - MARGIN;
 		int background = this.background.getInt() << 24 | 0x0C0C10;
 		int widest = 40;
 		float rowY = y;
@@ -120,7 +120,7 @@ public class ArrayListHud extends HudModule {
 			widest = Math.max(widest, row.width());
 			int top = Math.round(rowY);
 			int slide = Math.round((1f - row.shown()) * (row.width() + MARGIN));
-			int x1 = right ? rightEdge - row.width() + slide : x - slide;
+			int x1 = right ? rightEdge - row.width() + slide : leftEdge - slide;
 			int x2 = x1 + row.width();
 			int color = switch (textColor.get()) {
 				case "Akzent" -> Theme.accent(i * 0.03f);
@@ -140,7 +140,7 @@ public class ArrayListHud extends HudModule {
 			}
 			rowY += ROW_H * row.shown();
 		}
-		width = widest;
+		width = widest + MARGIN;
 		height = Math.max(20, Math.round(rowY) - getY(g.guiHeight()));
 	}
 }
