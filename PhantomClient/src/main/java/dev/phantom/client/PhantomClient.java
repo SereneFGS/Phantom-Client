@@ -51,6 +51,7 @@ public class PhantomClient implements ClientModInitializer {
 		WaypointManager.load();
 		WaypointManager.registerCommands();
 		BlockSearchList.load();
+		Modules.BLOCK_SEARCH.migrateCustomBlocks();
 		BlockSearchList.registerCommands();
 		SeedDisplay.registerCommands();
 		JunkList.load();

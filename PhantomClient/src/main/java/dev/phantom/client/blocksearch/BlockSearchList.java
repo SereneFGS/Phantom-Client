@@ -27,6 +27,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.loader.api.FabricLoader;
 
 import dev.phantom.client.PhantomClient;
+import dev.phantom.client.module.Modules;
+import dev.phantom.client.modules.render.BlockSearch;
 import dev.phantom.client.util.Chat;
 
 /**
@@ -127,6 +129,7 @@ public final class BlockSearchList {
 							}
 							IDS.add(id.toString());
 							changed();
+							Modules.BLOCK_SEARCH.blocks.setSelected(BlockSearch.customName(id.toString()), true);
 							ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + id + "\u00a7r wird jetzt gesucht."));
 							return 1;
 						})))

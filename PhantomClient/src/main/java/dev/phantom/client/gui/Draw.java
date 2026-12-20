@@ -87,6 +87,23 @@ public final class Draw {
 		roundRect(g, x, y, x + w, y + h, 3, Theme.HUD_BOX);
 	}
 
+	/** Schild in der Welt: farbiger Punkt, Name, Zusatz in Grau. (centerX, bottom) ist die Mitte der Unterkante. */
+	public static void label(GuiGraphicsExtractor g, Font font, float centerX, float bottom, float scale, int rgb,
+		String name, String extra) {
+		int w = font.width(name) + (extra.isEmpty() ? 0 : font.width(extra) + 4) + 16;
+		g.pose().pushMatrix();
+		g.pose().translate(centerX, bottom);
+		g.pose().scale(scale);
+		int x = -w / 2;
+		roundRect(g, x, -13, x + w, 0, 3, Theme.HUD_BOX);
+		roundRect(g, x + 4, -9, x + 9, -4, 2, 0xFF000000 | rgb);
+		g.text(font, name, x + 12, -10, Theme.TEXT, true);
+		if (!extra.isEmpty()) {
+			g.text(font, extra, x + 16 + font.width(name), -10, Theme.TEXT_DIM, true);
+		}
+		g.pose().popMatrix();
+	}
+
 	public static void centered(GuiGraphicsExtractor g, Font font, String text, int centerX, int y, int color) {
 		g.text(font, text, centerX - font.width(text) / 2, y, color, true);
 	}

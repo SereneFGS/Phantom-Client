@@ -110,6 +110,7 @@ public final class Config {
 								s.fromJson(settings.get(s.getName()));
 							}
 						}
+						m.migrate(settings);
 					}
 					if (obj.has("key")) {
 						m.setKey(obj.get("key").getAsInt());

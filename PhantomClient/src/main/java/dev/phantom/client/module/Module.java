@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -99,6 +101,10 @@ public abstract class Module {
 	/** Zusatztext im ArrayList, z. B. der aktuelle Modus. */
 	public String getSuffix() {
 		return null;
+	}
+
+	/** Übernimmt Werte aus einer älteren Version. Wird beim Laden nach den normalen Einstellungen aufgerufen. */
+	public void migrate(JsonObject settings) {
 	}
 
 	/** Modul ist nur aktiv, solange die Taste gehalten wird. */

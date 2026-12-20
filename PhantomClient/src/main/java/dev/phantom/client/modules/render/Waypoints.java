@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Projection;
@@ -74,16 +75,8 @@ public class Waypoints extends Module {
 			double dy = w.y() - mc.player.getY();
 			double dz = w.z() + 0.5 - mc.player.getZ();
 			long dist = Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
-			String text = w.name() + " \u00a77" + dist + "m";
-			int tw = font.width(text);
-			int bw = tw + 6;
-			g.pose().pushMatrix();
-			g.pose().translate((float) s[0], (float) s[1]);
-			g.pose().scale(scale);
-			g.fill(-bw / 2, -12, -bw / 2 + bw, 0, 0xB0101014);
-			g.fill(-bw / 2, -1, -bw / 2 + bw, 0, w.color());
-			g.text(font, text, -bw / 2 + 3, -10, 0xFFFFFFFF, true);
-			g.pose().popMatrix();
+			Draw.label(g, font, (float) s[0], (float) s[1], scale, w.color(), w.name(), dist + "m");
+			g.guiRenderState.up();
 		}
 	}
 }

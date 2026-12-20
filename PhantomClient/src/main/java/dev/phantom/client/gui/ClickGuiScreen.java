@@ -31,6 +31,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
+import dev.phantom.client.setting.ListSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.setting.Setting;
@@ -50,6 +51,7 @@ public class ClickGuiScreen extends Screen {
 	private static final int SET_H = 14;
 	private static final int NUM_H = 21;
 	private static final int BAR_H = 8;
+	private static final int OPTION_H = 13;
 	/** Freier Rand unter der letzten Zeile eines Panels. */
 	private static final int FOOT_H = 4;
 	private static final int RADIUS = 5;
@@ -295,7 +297,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, RESET_PANELS
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, RESET_PANELS
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -315,6 +317,8 @@ public class ClickGuiScreen extends Screen {
 
 	private static final Set<Slot> EXPANDED = new HashSet<>();
 	private static final Set<ColorSetting> EXPANDED_COLORS = new HashSet<>();
+
+	private static final Set<ListSetting> EXPANDED_LISTS = new HashSet<>();
 
 	private final Map<Slot, Float> expandAnim = new HashMap<>();
 	private final Map<Object, Float> hoverAnim = new HashMap<>();
@@ -460,6 +464,9 @@ public class ClickGuiScreen extends Screen {
 		}
 		if (s instanceof ColorSetting c && EXPANDED_COLORS.contains(c)) {
 			return SET_H + 4 * (BAR_H + 3) + 3;
+		}
+		if (s instanceof ListSetting list && EXPANDED_LISTS.contains(list)) {
+			return SET_H + list.sorted().size() * OPTION_H + 3;
 		}
 		return SET_H;
 	}
@@ -722,6 +729,17 @@ public class ClickGuiScreen extends Screen {
 			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, hovered ? 0.5f : 0.25f), fade),
 				false);
 			addHit(new Hit(HitType.MODE, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
+		} else if (s instanceof ListSetting list) {
+			boolean open = EXPANDED_LISTS.contains(list);
+			String value = fit(list.getDisplay(), (rx - lx) * 2 / 3 - 10);
+			int vw = font.width(value) + 10;
+			labelSpace = rx - lx - vw - 5;
+			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, 0.25f), fade), false);
+			Draw.chevron(g, rx - 7, sy + 3, 7, open ? 0f : 1f, Theme.fade(Theme.TEXT_MUTED, fade));
+			addHit(new Hit(HitType.LIST, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
+			if (open) {
+				drawOptions(g, p, m, list, x, sy + SET_H, top, bottom, mx, my, fade, accent);
+			}
 		} else if (s instanceof ColorSetting c) {
 			int pw = 15;
 			int px = rx - pw;
@@ -744,11 +762,43 @@ public class ClickGuiScreen extends Screen {
 
 		String label = fit(s.getName(), labelSpace);
 		g.text(font, label, lx, sy + 3, labelColor, false);
-		if (hovered) {
+		if (hovered && my < sy + (s instanceof ListSetting ? SET_H : settingHeight(s))) {
 			String description = s.getDescription() == null ? "" : s.getDescription();
 			// Abgekürzte Namen stehen ausgeschrieben im Tooltip
 			tooltip = label.equals(s.getName()) ? description
 				: s.getName() + (description.isEmpty() ? "" : ": " + description);
+		}
+	}
+
+	/** Aufgeklappte Liste: Stern, Farbpunkt, Name und Haken. Favoriten stehen oben. */
+	private void drawOptions(GuiGraphicsExtractor g, Panel p, Module m, ListSetting list, int x, int oy, int top,
+		int bottom, int mx, int my, float fade, int accent) {
+		List<ListSetting.Option> options = list.sorted();
+		for (int i = 0; i < options.size(); i++, oy += OPTION_H) {
+			if (!inView(oy, oy + OPTION_H, top, bottom)) {
+				continue;
+			}
+			ListSetting.Option option = options.get(i);
+			boolean selected = list.isSelected(option.name());
+			boolean favorite = list.isFavorite(option.name());
+			boolean over = mx >= x && mx < x + W && my >= Math.max(oy, top) && my < Math.min(oy + OPTION_H, bottom);
+			boolean overStar = over && mx < x + 22;
+			if (selected || over) {
+				Draw.roundRect(g, x + 7, oy, x + W - 5, oy + OPTION_H - 1, 3,
+					Theme.fade(selected ? Theme.withAlpha(accent, over ? 0x50 : 0x38) : 0x12FFFFFF, fade));
+			}
+			if (favorite || over) {
+				Draw.icon(g, favorite ? Draw.Icon.STAR : Draw.Icon.STAR_OUTLINE, x + 11, oy + 2, 8,
+					Theme.fade(favorite ? FAVORITE : overStar ? Theme.TEXT : Theme.TEXT_MUTED, fade));
+			}
+			Draw.roundRect(g, x + 23, oy + 4, x + 27, oy + 8, 2, Theme.fade(0xFF000000 | option.rgb(), fade));
+			String name = fit(option.name(), W - 48);
+			g.text(font, name, x + 31, oy + 2, Theme.fade(selected || over ? Theme.TEXT : Theme.TEXT_DIM, fade), false);
+			if (selected) {
+				Draw.icon(g, Draw.Icon.CHECK, x + W - 15, oy + 2, 7, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, 0.3f), fade));
+			}
+			addHit(new Hit(HitType.LIST_OPTION, x, oy, x + W, oy + OPTION_H, p, m, list, i), top, bottom);
+			addHit(new Hit(HitType.LIST_STAR, x + 8, oy, x + 22, oy + OPTION_H, p, m, list, i), top, bottom);
 		}
 	}
 
@@ -1014,6 +1064,24 @@ public class ClickGuiScreen extends Screen {
 				}
 			}
 			case MODE -> ((ModeSetting) hit.setting()).cycle(button != GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			case LIST -> {
+				ListSetting list = (ListSetting) hit.setting();
+				if (!EXPANDED_LISTS.remove(list)) {
+					EXPANDED_LISTS.add(list);
+				}
+			}
+			case LIST_OPTION, LIST_STAR -> {
+				ListSetting list = (ListSetting) hit.setting();
+				List<ListSetting.Option> options = list.sorted();
+				if (hit.channel() < options.size()) {
+					String name = options.get(hit.channel()).name();
+					if (hit.type() == HitType.LIST_STAR) {
+						list.toggleFavorite(name);
+					} else {
+						list.click(name);
+					}
+				}
+			}
 			case COLOR -> {
 				ColorSetting c = (ColorSetting) hit.setting();
 				if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {

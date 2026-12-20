@@ -64,7 +64,9 @@ public class Tracers extends Module {
 		float pt = r.partialTicks();
 		double maxSq = range.get() * range.get();
 		int a = color.getAlpha();
-		Vec3 feet = start.is("Füße") ? mc.player.getPosition(pt) : null;
+		boolean fromFeet = start.is("Füße");
+		// In der Ego-Sicht liegen die Füße genau unter der Kamera, dort beginnen die Linien am unteren Bildschirmrand
+		Vec3 feet = fromFeet && !mc.options.getCameraType().isFirstPerson() ? mc.player.getPosition(pt) : null;
 		float w = width.getFloat();
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (!wanted(e)) {
@@ -92,6 +94,8 @@ public class Tracers extends Module {
 			Vec3 to = new Vec3(x, ty, z);
 			if (feet != null) {
 				r.line(feet, to, (a << 24) | rgb, w, true);
+			} else if (fromFeet) {
+				r.tracerFromBottom(to, (a << 24) | rgb, w);
 			} else {
 				r.tracer(to, (a << 24) | rgb, w);
 			}

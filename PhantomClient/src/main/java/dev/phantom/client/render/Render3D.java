@@ -112,6 +112,22 @@ public final class Render3D {
 			(float) (target.z - camera.z), argb, width, true);
 	}
 
+	/** Linie vom unteren Bildschirmrand, also dort, wo in der Ego-Sicht die Füße wären. */
+	public void tracerFromBottom(Vec3 target, int argb, float width) {
+		if ((argb >>> 24) == 0) {
+			return;
+		}
+		// Vektor nach oben in Bildschirmrichtung: Blickrichtung um 90 Grad gekippt
+		float flat = Math.max(1.0E-4f, Mth.sqrt(lookX * lookX + lookZ * lookZ));
+		float upX = -lookX / flat * lookY;
+		float upY = flat;
+		float upZ = -lookZ / flat * lookY;
+		float d = 1.5f;
+		float down = d * Projection.tanHalfFov();
+		rel(lookX * d - upX * down, lookY * d - upY * down, lookZ * d - upZ * down, (float) (target.x - camera.x),
+			(float) (target.y - camera.y), (float) (target.z - camera.z), argb, width, true);
+	}
+
 	/** Dünne Linie vom Fadenkreuz im einheitlichen Stil der Such-Module. */
 	public void tracer(Vec3 target, int rgb) {
 		tracer(target, (TRACER_ALPHA << 24) | (rgb & 0xFFFFFF), TRACER_WIDTH);

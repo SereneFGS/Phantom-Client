@@ -21,6 +21,11 @@ public final class Projection {
 		}
 	}
 
+	/** Tangens des halben senkrechten Sichtfelds. */
+	public static float tanHalfFov() {
+		return (float) Math.tan(Math.toRadians(fov) / 2.0);
+	}
+
 	public static Projector create(int screenW, int screenH) {
 		return new Projector(screenW, screenH);
 	}

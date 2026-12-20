@@ -161,6 +161,7 @@ public final class Modules {
 	public static NameTags NAME_TAGS;
 	public static GameTimer TIMER;
 	public static Watermark WATERMARK;
+	public static BlockSearch BLOCK_SEARCH;
 
 	public static void init() {
 		if (!ALL.isEmpty()) {
@@ -187,7 +188,7 @@ public final class Modules {
 
 		ENTITY_ESP = register(new ESP());
 		STORAGE_ESP = register(new StorageESP());
-		register(new BlockSearch());
+		BLOCK_SEARCH = register(new BlockSearch());
 		register(new StructureFinder());
 		register(new Tracers());
 		FULLBRIGHT = register(new Fullbright());

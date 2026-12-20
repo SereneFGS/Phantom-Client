@@ -4,11 +4,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Predicate;
+
+import com.google.gson.JsonObject;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,6 +30,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
+import dev.phantom.client.setting.ListSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 
@@ -35,33 +39,42 @@ import dev.phantom.client.setting.NumberSetting;
  * Eigene Blöcke: /bsuche add <Block>
  */
 public class BlockSearch extends Module {
-	private final class Entry {
-		final BoolSetting enabled;
+	/** Fester Eintrag der Liste. Seine Farbe ist einstellbar, solange er ausgewählt ist. */
+	private static final class Entry {
+		final String name;
 		final ColorSetting color;
 		final Predicate<String> matcher;
 
-		Entry(String name, int rgb, boolean on, Predicate<String> matcher) {
-			this.enabled = add(new BoolSetting(name, name + " suchen.", on));
-			this.color = add(new ColorSetting(name + " Farbe", "", 0xFF000000 | rgb)).visibleWhen(enabled::isOn);
+		Entry(String name, int rgb, Predicate<String> matcher) {
+			this.name = name;
+			this.color = new ColorSetting(name + " Farbe", "", 0xFF000000 | rgb);
 			this.matcher = matcher;
 		}
 	}
 
-	private record Hit(BlockPos pos, Entry entry, Block block) {
+	/** name: Eintrag in der Liste, bei eigenen Blöcken der Name des Blocks. */
+	private record Hit(BlockPos pos, Entry entry, String name, Block block) {
 	}
 
 	private record Shown(AABB box, int rgb) {
 	}
 
+	private final List<Entry> entries = new ArrayList<>();
+	public final ListSetting blocks = add(new ListSetting("Blöcke",
+		"Welche Blöcke gesucht werden. Der Stern stellt einen Block nach oben. Eigene Blöcke: /bsuche add <Block>", true,
+		Set.of("Spawner", "Trial-Spawner", "Endportal-Rahmen", "Endportal", "Shulkerkisten", "Leuchtfeuer", "Drachenei"),
+		this::options));
+	public final NumberSetting tracerCount = add(new NumberSetting("Tracer-Anzahl",
+		"Linien vom Fadenkreuz zu so vielen der nächsten Funde. 0 = keine.", 3, 0, 20, 1));
 	public final ModeSetting mode = add(
 		new ModeSetting("Modus", "Wie die Blöcke markiert werden.", "Beides", "Umriss", "Füllung", "Beides"));
 	public final NumberSetting fillAlpha = add(new NumberSetting("Füllung", "Deckkraft der Füllung.", 50, 5, 255, 5))
 		.visibleWhen(() -> !mode.is("Umriss"));
 	public final NumberSetting outlineAlpha = add(new NumberSetting("Umriss", "Deckkraft der Linien.", 230, 20, 255, 5))
 		.visibleWhen(() -> !mode.is("Füllung"));
-	public final NumberSetting lineWidth = add(new NumberSetting("Linienbreite", "Dicke der Linien.", 2.0, 1.0, 6.0, 0.5))
+	public final NumberSetting lineWidth = add(
+		new NumberSetting("Linienstärke", "Dicke der Umrisse in Pixeln.", 1.0, 0.5, 6.0, 0.5).suffix("px"))
 		.visibleWhen(() -> !mode.is("Füllung"));
-	public final BoolSetting tracers = add(new BoolSetting("Tracer", "Linien vom Fadenkreuz zu jedem Fund.", false));
 	public final BoolSetting realShulkerColor = add(new BoolSetting("Shulker-Echtfarbe",
 		"Shulkerkisten in ihrer eingefärbten Farbe.", true));
 	public final NumberSetting chunkRange = add(
@@ -69,7 +82,6 @@ public class BlockSearch extends Module {
 	public final NumberSetting maxShown = add(new NumberSetting("Max. Anzahl",
 		"Höchstens so viele Blöcke gleichzeitig zeigen (nächste zuerst).", 1000, 50, 5000, 50));
 
-	private final List<Entry> entries = new ArrayList<>();
 	private final Entry shulkers;
 	private final Entry custom;
 
@@ -94,24 +106,79 @@ public class BlockSearch extends Module {
 	public BlockSearch() {
 		super("Block-Suche", "Markiert Spawner, Portale, Shulker und mehr durch Wände. Eigene Blöcke: /bsuche add <Block>",
 			Category.RENDER);
-		entry("Spawner", 0xFF1744, true, p -> p.equals("spawner"));
-		entry("Trial-Spawner", 0xFF9100, true, p -> p.equals("trial_spawner"));
-		entry("Tresore", 0xFFD54F, false, p -> p.equals("vault"));
-		entry("Endportal-Rahmen", 0x66BB6A, true, p -> p.equals("end_portal_frame"));
-		entry("Endportal", 0x26C6DA, true, p -> p.equals("end_portal") || p.equals("end_gateway"));
-		entry("Netherportal", 0xB388FF, false, p -> p.equals("nether_portal"));
-		shulkers = entry("Shulkerkisten", 0xAB47BC, true, p -> p.endsWith("shulker_box"));
-		entry("Betten", 0xEF5350, false, p -> p.endsWith("_bed"));
-		entry("Leuchtfeuer", 0x80DEEA, true, p -> p.equals("beacon"));
-		entry("Ambosse", 0x9E9E9E, false, p -> p.endsWith("anvil"));
-		entry("Verzauberungstisch", 0x7C4DFF, false, p -> p.equals("enchanting_table"));
-		entry("Knospender Amethyst", 0xCE93D8, false, p -> p.equals("budding_amethyst"));
-		entry("Drachenei", 0x8E24AA, true, p -> p.equals("dragon_egg"));
-		custom = entry("Eigene Blöcke", 0xFFFFFF, true, p -> false);
+		entry("Spawner", 0xFF1744, p -> p.equals("spawner"));
+		entry("Trial-Spawner", 0xFF9100, p -> p.equals("trial_spawner"));
+		entry("Tresore", 0xFFD54F, p -> p.equals("vault"));
+		entry("Endportal-Rahmen", 0x66BB6A, p -> p.equals("end_portal_frame"));
+		entry("Endportal", 0x26C6DA, p -> p.equals("end_portal") || p.equals("end_gateway"));
+		entry("Netherportal", 0xB388FF, p -> p.equals("nether_portal"));
+		shulkers = entry("Shulkerkisten", 0xAB47BC, p -> p.endsWith("shulker_box"));
+		entry("Betten", 0xEF5350, p -> p.endsWith("_bed"));
+		entry("Leuchtfeuer", 0x80DEEA, p -> p.equals("beacon"));
+		entry("Ambosse", 0x9E9E9E, p -> p.endsWith("anvil"));
+		entry("Verzauberungstisch", 0x7C4DFF, p -> p.equals("enchanting_table"));
+		entry("Knospender Amethyst", 0xCE93D8, p -> p.equals("budding_amethyst"));
+		entry("Drachenei", 0x8E24AA, p -> p.equals("dragon_egg"));
+		entry("Antiker Schutt", 0xA1665E, p -> p.equals("ancient_debris"));
+		entry("Diamanterz", 0x4DE8E0, p -> p.endsWith("diamond_ore"));
+		custom = entry("Eigene Blöcke", 0xFFFFFF, p -> false);
+		for (Entry e : entries) {
+			add(e.color).visibleWhen(() -> e == custom ? !BlockSearchList.ids().isEmpty() : blocks.isSelected(e.name));
+		}
 	}
 
-	private Entry entry(String name, int rgb, boolean on, Predicate<String> matcher) {
-		Entry e = new Entry(name, rgb, on, matcher);
+	/** Feste Einträge und danach die eigenen Blöcke aus /bsuche, jeder einzeln wählbar. */
+	private List<ListSetting.Option> options() {
+		List<ListSetting.Option> options = new ArrayList<>();
+		for (Entry e : entries) {
+			if (e != custom) {
+				options.add(new ListSetting.Option(e.name, e.color.getRgb()));
+			}
+		}
+		for (String id : BlockSearchList.ids().stream().sorted().toList()) {
+			options.add(new ListSetting.Option(customName(id), custom.color.getRgb()));
+		}
+		return options;
+	}
+
+	/** "minecraft:diamond_block" steht als "diamond_block" in der Liste. */
+	public static String customName(String id) {
+		return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+	}
+
+	private boolean customWereOn;
+
+	/** Früher hatte jeder Block einen eigenen Schalter. */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (settings.has(blocks.getName())) {
+			return;
+		}
+		for (Entry e : entries) {
+			if (!settings.has(e.name) || !settings.get(e.name).isJsonPrimitive()) {
+				continue;
+			}
+			boolean on = settings.get(e.name).getAsBoolean();
+			if (e == custom) {
+				customWereOn = on;
+			} else {
+				blocks.setSelected(e.name, on);
+			}
+		}
+	}
+
+	/** Nach dem Laden der eigenen Blöcke: wählt sie aus, wenn sie früher eingeschaltet waren. */
+	public void migrateCustomBlocks() {
+		if (customWereOn) {
+			customWereOn = false;
+			for (String id : BlockSearchList.ids()) {
+				blocks.setSelected(customName(id), true);
+			}
+		}
+	}
+
+	private Entry entry(String name, int rgb, Predicate<String> matcher) {
+		Entry e = new Entry(name, rgb, matcher);
 		entries.add(e);
 		return e;
 	}
@@ -262,7 +329,9 @@ public class BlockSearch extends Module {
 						BlockState state = section.getBlockState(x, y, z);
 						Entry e = entryOf(state.getBlock());
 						if (e != null) {
-							hits.add(new Hit(new BlockPos(baseX + x, minY + i * 16 + y, baseZ + z), e, state.getBlock()));
+							String name = e == custom
+								? customName(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString()) : e.name;
+							hits.add(new Hit(new BlockPos(baseX + x, minY + i * 16 + y, baseZ + z), e, name, state.getBlock()));
 						}
 					}
 				}
@@ -285,7 +354,7 @@ public class BlockSearch extends Module {
 		List<Hit> all = new ArrayList<>();
 		for (List<Hit> list : results.values()) {
 			for (Hit h : list) {
-				if (h.entry().enabled.isOn()) {
+				if (blocks.isSelected(h.name())) {
 					all.add(h);
 				}
 			}
@@ -327,9 +396,10 @@ public class BlockSearch extends Module {
 			if (outline) {
 				r.outlineBox(s.box(), (oa << 24) | s.rgb(), width, true);
 			}
-			if (tracers.isOn()) {
-				r.tracer(s.box().getCenter(), (oa << 24) | s.rgb(), 1.5f);
-			}
+		}
+		// visible ist nach Entfernung sortiert
+		for (int i = 0; i < visible.size() && i < tracerCount.getInt(); i++) {
+			r.tracer(visible.get(i).box().getCenter(), visible.get(i).rgb());
 		}
 	}
 }
