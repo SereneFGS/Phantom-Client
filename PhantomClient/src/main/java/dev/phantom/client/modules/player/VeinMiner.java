@@ -61,11 +61,6 @@ public class VeinMiner extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return vein.isEmpty() ? null : Integer.toString(vein.size());
-	}
-
-	@Override
 	protected void onDisable() {
 		stop();
 	}

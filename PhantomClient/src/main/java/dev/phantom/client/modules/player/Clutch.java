@@ -59,11 +59,6 @@ public class Clutch extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	protected void onDisable() {
 		release();
 	}

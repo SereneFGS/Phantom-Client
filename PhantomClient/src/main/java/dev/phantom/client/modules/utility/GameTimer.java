@@ -19,11 +19,6 @@ public class GameTimer extends Module {
 		super("Timer", "Lässt das Spiel bei dir schneller oder langsamer laufen.", Category.UTILITY);
 	}
 
-	@Override
-	public String getSuffix() {
-		return speed.getDisplay();
-	}
-
 	/** Vom Mixin: Millisekunden pro Tick anpassen. */
 	public float modifyMspt(float mspt) {
 		return isEnabled() ? (float) (mspt / speed.get()) : mspt;

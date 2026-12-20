@@ -69,11 +69,6 @@ public class BowAimbot extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	protected void onDisable() {
 		clear();
 	}

@@ -9,6 +9,7 @@ import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Smash;
 import dev.phantom.client.util.Targets;
 
 /**
@@ -19,7 +20,7 @@ import dev.phantom.client.util.Targets;
  */
 public class TriggerBot extends Module {
 	public final NumberSetting reaction = add(new NumberSetting("Reaktionszeit",
-		"So viele Ticks muss ein Ziel im Fadenkreuz sein, bevor geschlagen wird (20 = 1 Sekunde).", 2, 0, 10, 1));
+		"So viele Ticks muss ein Ziel im Fadenkreuz sein, bevor geschlagen wird (20 = 1 Sekunde). Gilt nicht für einen Smash mit dem Mace.", 2, 0, 10, 1));
 	public final BoolSetting waitCooldown = add(new BoolSetting("Cooldown abwarten",
 		"Erst schlagen, wenn der Schlag voll aufgeladen ist.", true));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Auf Spieler reagieren.", true));
@@ -50,7 +51,8 @@ public class TriggerBot extends Module {
 			lastTarget = target;
 			aimedTicks = 0;
 		}
-		if (aimedTicks++ < reaction.getInt()) {
+		// Für einen Mace-Smash bleiben im Fall nur ein paar Ticks
+		if (aimedTicks++ < reaction.getInt() && !Smash.isReady(mc.player)) {
 			return;
 		}
 		if (waitCooldown.isOn() && !NoCooldown.isReady(mc.player)) {

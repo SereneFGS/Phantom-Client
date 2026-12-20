@@ -170,7 +170,7 @@ public final class WaypointManager {
 	}
 
 	private static Component msg(String text) {
-		return Component.literal("\u00a75[Phantom] \u00a7r" + text);
+		return Component.literal("\u00a75[Phantom Client] \u00a7r" + text);
 	}
 
 	public static void registerCommands() {

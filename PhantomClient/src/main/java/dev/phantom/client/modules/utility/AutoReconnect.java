@@ -26,11 +26,6 @@ public class AutoReconnect extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return countdown > 0 ? (countdown / 20 + 1) + "s" : null;
-	}
-
-	@Override
 	public void onTick() {
 		ServerData current = mc.getCurrentServer();
 		if (current != null && mc.player != null) {

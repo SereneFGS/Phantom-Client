@@ -38,11 +38,6 @@ public class HoleESP extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return Integer.toString(holes.size());
-	}
-
-	@Override
 	protected void onDisable() {
 		holes = new ArrayList<>();
 	}

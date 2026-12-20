@@ -63,11 +63,6 @@ public class AimAssist extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return fov.getDisplay();
-	}
-
-	@Override
 	public void onTick() {
 		LivingEntity before = target;
 		if (!inGame() || mc.screen != null || !mc.player.isAlive() || onlyClick.isOn() && !mc.options.keyAttack.isDown()

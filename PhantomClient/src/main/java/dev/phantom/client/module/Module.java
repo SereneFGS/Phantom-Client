@@ -98,11 +98,6 @@ public abstract class Module {
 		this.favorite = favorite;
 	}
 
-	/** Zusatztext im ArrayList, z. B. der aktuelle Modus. */
-	public String getSuffix() {
-		return null;
-	}
-
 	/** Übernimmt Werte aus einer älteren Version. Wird beim Laden nach den normalen Einstellungen aufgerufen. */
 	public void migrate(JsonObject settings) {
 	}

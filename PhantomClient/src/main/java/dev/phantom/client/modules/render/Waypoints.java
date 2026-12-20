@@ -30,11 +30,6 @@ public class Waypoints extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return inGame() ? Integer.toString(WaypointManager.visible().size()) : null;
-	}
-
-	@Override
 	public void onRender3D(Render3D r) {
 		if (!inGame()) {
 			return;

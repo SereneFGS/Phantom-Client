@@ -107,11 +107,6 @@ public abstract class BlockEntityFinder extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return Integer.toString(cache.size());
-	}
-
-	@Override
 	public void onTick() {
 		if (!inGame()) {
 			cache = List.of();

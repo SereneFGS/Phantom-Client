@@ -42,6 +42,7 @@ import dev.phantom.client.modules.combat.Criticals;
 import dev.phantom.client.modules.combat.FastAnchor;
 import dev.phantom.client.modules.combat.FastCrystal;
 import dev.phantom.client.modules.combat.KillAura;
+import dev.phantom.client.modules.combat.Mace;
 import dev.phantom.client.modules.combat.NoCooldown;
 import dev.phantom.client.modules.combat.Offhand;
 import dev.phantom.client.modules.combat.Reach;
@@ -142,6 +143,8 @@ public final class Modules {
 	public static StorageESP STORAGE_ESP;
 	public static SpawnerFinder SPAWNER_FINDER;
 	public static AutoTotem AUTO_TOTEM;
+	public static Mace MACE;
+	public static NoFall NO_FALL;
 	public static InventoryCleaner INVENTORY_CLEANER;
 	public static Fullbright FULLBRIGHT;
 	public static Freecam FREECAM;
@@ -195,6 +198,7 @@ public final class Modules {
 		CRITICALS = register(new Criticals());
 		register(new AutoClicker());
 		AUTO_TOTEM = register(new AutoTotem());
+		MACE = register(new Mace());
 		register(new Offhand());
 		register(new FastCrystal());
 		register(new FastAnchor());
@@ -242,7 +246,7 @@ public final class Modules {
 		STEP = register(new Step());
 		JESUS = register(new Jesus());
 		register(new Spider());
-		register(new NoFall());
+		NO_FALL = register(new NoFall());
 		SAFE_WALK = register(new SafeWalk());
 		register(new InventoryMove());
 		NO_SLOW = register(new NoSlow());

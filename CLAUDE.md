@@ -66,6 +66,8 @@ Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indig
 
 **Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`. To fetch items from the closed inventory use `util/InventoryMoves` (one swap click, so nothing can stick to the cursor) instead of hand-written click sequences. `util/Gear` scores armour and tools. `Offhand` yields to `AutoTotem.wantsTotem()`.
 
+**Mace:** `util/Smash` knows whether a hit would be a smash. Smash damage comes from the server's fall distance and ignores the attack cooldown, so modules must not reset the fall distance (`NoFall.sparesMace`), swap the mace away before a hit, or swallow the server's braking motion afterwards (`Velocity`).
+
 Waypoints, block search, junk list and macros each have a manager class with its own JSON file and chat commands, outside `Config`.
 
 ## Launcher architecture
@@ -76,7 +78,7 @@ Waypoints, block search, junk list and macros each have a manager class with its
 - Packs (`src/packs.js`, `src/packinfo.js`, `renderer/packs.js`) edit `options.txt`, `level.dat` and the Iris config, so they only write while the game is closed (`src/game.js`). In the game, `PacksScreen` and `packs/` do the same job; the data pack library (`datapacks/` and `neue-welten.json` in the game directory) is shared by both, so keep the format in step. `src/shadermods.js` switches Iris and Sodium by renaming to `.jar.aus`, and Sodium stays on the version Iris depends on.
 - Modrinth API rules: keep the identifying `userAgent` in `src/config.js`, batch and cache lookups, and stay under 300 requests per minute.
 - Launcher self-updates (`src/updater.js`, electron-updater) only run in the packaged app. Every release must carry `latest.yml` and the installer's `.blockmap`, and the installer name must not contain spaces (GitHub renames such files, which breaks `latest.yml`). A locally built installer has the `package.json` version, so it updates itself to the latest release.
-- Client and launcher used to be called Tryhide. `config.old`, `currentGameDir`/`writeProfile`, `settings.copyOldFiles`, the jar patterns and the client's `Config.copyOldFiles` migrate old installations, so keep those `tryhide` names. The `appId` `dev.tryhide.launcher` must never change: it is how the installer recognises and replaces an existing installation.
+- Client and launcher are both called "Phantom Client" for the user (window, installer, exe, shortcuts, `%APPDATA%\Phantom Client`); only the folder `PhantomLauncher/` keeps its name. They used to be called Tryhide, and the launcher "Phantom Launcher" until v1.0.12. `config.old`, `currentGameDir`/`writeProfile`, `settings.copyOldFiles`, the jar patterns and the client's `Config.copyOldFiles` migrate old installations, so keep those old names. The `appId` `dev.tryhide.launcher` must never change: it is how the installer recognises and replaces an existing installation.
 - `settings.set` only accepts known, validated keys, so new settings must be added to both `defaults` and `set`.
 - The client runs from its own game directory, `.minecraft\phantom`. The official launcher overwrites `launcher_profiles.json` when it exits, so the profile is only written while it is closed, after making a backup.
 - Login and game start are left to the official launcher ("Stufe 1"). Direct login is planned as "Stufe 2".

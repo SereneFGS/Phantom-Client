@@ -26,11 +26,6 @@ public class SafeWalk extends Module {
 		super("SafeWalk", "Du fällst nicht mehr von Kanten.", Category.MOVEMENT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
 	/** Für den Mixin: jetzt schleichen, weil es im nächsten Schritt nach unten geht? */
 	public boolean shouldSneak(LocalPlayer player) {
 		if (!isEnabled() || !mode.is("Legit") || !player.onGround() || player.getAbilities().flying

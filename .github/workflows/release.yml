@@ -63,8 +63,8 @@ jobs:
           name: launcher
           # latest.yml und .blockmap braucht der Launcher für seine automatischen Updates
           path: |
-            PhantomLauncher/dist/Phantom-Launcher-Setup-*.exe
-            PhantomLauncher/dist/Phantom-Launcher-Setup-*.exe.blockmap
+            PhantomLauncher/dist/Phantom-Client-Setup-*.exe
+            PhantomLauncher/dist/Phantom-Client-Setup-*.exe.blockmap
             PhantomLauncher/dist/latest.yml
           if-no-files-found: error
 
@@ -96,7 +96,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" \
             "release-files/phantom-client-$version.jar" \
-            "release-files/Phantom-Launcher-Setup-$version.exe" \
-            "release-files/Phantom-Launcher-Setup-$version.exe.blockmap" \
+            "release-files/Phantom-Client-Setup-$version.exe" \
+            "release-files/Phantom-Client-Setup-$version.exe.blockmap" \
             "release-files/latest.yml" \
-            --title "Phantom $GITHUB_REF_NAME" --verify-tag "$notes"
+            --title "Phantom Client $GITHUB_REF_NAME" --verify-tag "$notes"

@@ -22,9 +22,4 @@ public class Reach extends Module {
 	public Reach() {
 		super("Reach", "Vergrößert deine Reichweite für Schläge und Blöcke.", Category.COMBAT);
 	}
-
-	@Override
-	public String getSuffix() {
-		return "+" + entityExtra.getDisplay();
-	}
 }

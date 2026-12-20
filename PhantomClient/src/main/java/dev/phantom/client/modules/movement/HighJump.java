@@ -23,11 +23,6 @@ public class HighJump extends Module {
 		super("HighJump", "Höher springen. Gegen Fallschaden hilft NoFall.", Category.MOVEMENT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return height.getDisplay();
-	}
-
 	/** Für den Mixin: Absprung-Geschwindigkeit. Sprungkraft-Tränke wirken weiter, wenn sie stärker sind. */
 	public float jumpPower(float original) {
 		if (!isEnabled() || mc.player == null || normalWhenSneaking.isOn() && mc.player.isShiftKeyDown()) {

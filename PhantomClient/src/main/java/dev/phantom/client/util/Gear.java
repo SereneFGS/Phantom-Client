@@ -86,7 +86,14 @@ public final class Gear {
 		return speed > 1f && efficiency > 0 ? speed + efficiency * efficiency + 1 : speed;
 	}
 
-	public static boolean isSwordOrAxe(ItemStack stack) {
-		return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES);
+	/** Passt das Item zur Einstellung "Nur mit" von KillAura und AutoClicker? */
+	public static boolean matches(String weapon, ItemStack stack) {
+		return switch (weapon) {
+			case "Schwert" -> stack.is(ItemTags.SWORDS);
+			case "Axt" -> stack.is(ItemTags.AXES);
+			case "Mace" -> Smash.isMace(stack);
+			case "Schwert/Axt/Mace" -> stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES) || Smash.isMace(stack);
+			default -> true;
+		};
 	}
 }

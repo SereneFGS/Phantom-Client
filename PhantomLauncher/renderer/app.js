@@ -233,7 +233,7 @@ $("btnPickJar").addEventListener("click", async () => {
 // --- Update des Launchers
 
 function showUpdate(version) {
-  $("updateText").textContent = `Version ${version} des Phantom Launchers ist geladen. Jetzt neu starten? `
+  $("updateText").textContent = `Version ${version} von Phantom Client ist geladen. Jetzt neu starten? `
     + "Mit „Später“ wird sie installiert, sobald du den Launcher schließt.";
   $("updateModal").classList.remove("hidden");
 }

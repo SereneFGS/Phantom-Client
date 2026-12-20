@@ -24,11 +24,6 @@ public class Speed extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	public void onTick() {
 		if (!inGame() || Modules.FREECAM.isActive() || Modules.FLY.isEnabled()) {
 			return;

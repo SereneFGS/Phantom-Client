@@ -15,7 +15,9 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.ClickTimer;
+import dev.phantom.client.util.Gear;
 import dev.phantom.client.util.Rotations;
+import dev.phantom.client.util.Smash;
 import dev.phantom.client.util.Targets;
 
 /**
@@ -43,6 +45,8 @@ public class KillAura extends Module {
 	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
 		"Auch angreifen: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 	public final BoolSetting invisibles = add(new BoolSetting("Unsichtbare", "Auch unsichtbare Ziele angreifen.", false));
+	public final ModeSetting weapon = add(new ModeSetting("Nur mit", "Nur schlagen, wenn du diese Waffe hältst.", "Allem",
+		"Allem", "Schwert/Axt/Mace", "Schwert", "Axt", "Mace"));
 	public final ModeSetting rotation = add(new ModeSetting("Rotation",
 		"Kamera: dein Blick dreht mit. Kamera frei: dreht mit, aber du läufst weiter, wohin du willst. "
 			+ "Unsichtbar: nur der Server sieht die Drehung. Keine: schlagen, ohne hinzuschauen.",
@@ -51,7 +55,8 @@ public class KillAura extends Module {
 		new NumberSetting("Drehtempo", "So schnell dreht sich der Blick höchstens.", 600, 90, 1800, 30).suffix("°/s"))
 		.visibleWhen(this::rotates);
 	public final ModeSetting tempo = add(new ModeSetting("Schlagtempo",
-		"Cooldown: nur voll aufgeladene Schläge, meistens der meiste Schaden. CPS: feste Klickrate.", "Cooldown", "Cooldown",
+		"Cooldown: nur voll aufgeladene Schläge, meistens der meiste Schaden. CPS: feste Klickrate. Ein Smash mit dem "
+			+ "Mace wartet auf keins von beiden.", "Cooldown", "Cooldown",
 		"CPS"));
 	public final NumberSetting minCps = add(new NumberSetting("Min CPS", "Langsamste Klickrate.", 8, 1, 20, 1))
 		.visibleWhen(() -> tempo.is("CPS"));
@@ -79,11 +84,6 @@ public class KillAura extends Module {
 		target = null;
 	}
 
-	@Override
-	public String getSuffix() {
-		return priority.get();
-	}
-
 	/** Wie gedreht wird. SilentAura überschreibt das. */
 	protected Rotations.Mode rotationMode() {
 		return switch (rotation.get()) {
@@ -107,7 +107,7 @@ public class KillAura extends Module {
 
 	private boolean isReady() {
 		return inGame() && mc.gameMode != null && mc.screen == null && mc.player.isAlive() && !mc.player.isSpectator()
-			&& !(pauseOnUse.isOn() && mc.player.isUsingItem());
+			&& Gear.matches(weapon.get(), mc.player.getMainHandItem()) && !(pauseOnUse.isOn() && mc.player.isUsingItem());
 	}
 
 	@Override
@@ -117,7 +117,7 @@ public class KillAura extends Module {
 			return;
 		}
 		LocalPlayer player = mc.player;
-		if (target == null || target.level() != mc.level || !isValid(player, target, AIM_EARLY + 0.3)) {
+		if (target == null || target.level() != mc.level || !isValid(player, target, aimEarly(player) + 0.3)) {
 			target = findTarget(player);
 		}
 		if (target == null || !rotates()) {
@@ -144,7 +144,7 @@ public class KillAura extends Module {
 		if (rotates() && !isLookingAt(mc.player, target)) {
 			return;
 		}
-		if (tempo.is("CPS") ? clicks.tick() : NoCooldown.isReady(mc.player)) {
+		if (Smash.isReady(mc.player) || (tempo.is("CPS") ? clicks.tick() : NoCooldown.isReady(mc.player))) {
 			mc.gameMode.attack(mc.player, target);
 			mc.player.swing(InteractionHand.MAIN_HAND);
 		}
@@ -169,12 +169,17 @@ public class KillAura extends Module {
 			&& (throughWalls.isOn() || player.hasLineOfSight(entity));
 	}
 
+	/** Wie viel früher wird gezielt? Im Fall mit dem Mace weiter voraus, sonst bleibt zum Drehen keine Zeit. */
+	private double aimEarly(LocalPlayer player) {
+		return AIM_EARLY + (Smash.isReady(player) ? Math.max(0, -player.getDeltaMovement().y) * 5 : 0);
+	}
+
 	private LivingEntity findTarget(LocalPlayer player) {
 		LivingEntity best = null;
 		double bestScore = Double.MAX_VALUE;
 		Vec3 eye = player.getEyePosition();
 		for (Entity entity : mc.level.entitiesForRendering()) {
-			if (!(entity instanceof LivingEntity living) || !isValid(player, living, AIM_EARLY)) {
+			if (!(entity instanceof LivingEntity living) || !isValid(player, living, aimEarly(player))) {
 				continue;
 			}
 			float angle = Targets.angle(player.getYRot(), player.getXRot(), eye, living.getBoundingBox().getCenter());

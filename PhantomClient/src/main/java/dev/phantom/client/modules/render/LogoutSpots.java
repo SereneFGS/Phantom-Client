@@ -66,11 +66,6 @@ public class LogoutSpots extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return spots.isEmpty() ? null : Integer.toString(spots.size());
-	}
-
-	@Override
 	protected void onDisable() {
 		seen.clear();
 		spots.clear();

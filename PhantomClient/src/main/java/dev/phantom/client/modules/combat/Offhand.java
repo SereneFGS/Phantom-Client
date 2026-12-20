@@ -56,12 +56,6 @@ public class Offhand extends Module {
 		};
 	}
 
-	/** Wie viele davon noch da sind, Nebenhand eingeschlossen. */
-	@Override
-	public String getSuffix() {
-		return inGame() ? Integer.toString(count(chosen())) : null;
-	}
-
 	private int count(Item wanted) {
 		Inventory inv = mc.player.getInventory();
 		int count = mc.player.getOffhandItem().is(wanted) ? mc.player.getOffhandItem().getCount() : 0;

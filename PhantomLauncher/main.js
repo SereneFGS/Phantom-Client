@@ -1,4 +1,4 @@
-// Hauptprozess des Phantom Launchers (Stufe 1).
+// Hauptprozess des Launchers von Phantom Client (Stufe 1).
 //
 // Stufe 1: Der Launcher hält Fabric, Fabric API und den Client aktuell, legt im offiziellen Minecraft Launcher das
 // Profil "Phantom Client" an und öffnet ihn. Angemeldet und gestartet wird dort.

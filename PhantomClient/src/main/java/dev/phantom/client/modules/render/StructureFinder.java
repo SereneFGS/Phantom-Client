@@ -125,11 +125,6 @@ public class StructureFinder extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return structure.getDisplay();
-	}
-
-	@Override
 	protected void onEnable() {
 		found = List.of();
 		lastKey = "";

@@ -11,11 +11,11 @@ module.exports = {
   // Eigener Spielordner unter .minecraft, damit deine anderen Mods nicht stören
   gameDirName: "phantom",
 
-  // So hieß alles, als der Client noch Tryhide war. Wird beim Umzug auf die neuen Namen gebraucht.
+  // Frühere Namen. Werden beim Umzug auf die neuen Namen gebraucht.
   old: {
     profileId: "tryhide-client",
     gameDirName: "tryhide",
-    userDataName: "Tryhide Launcher",
+    userDataNames: ["Phantom Launcher", "Tryhide Launcher"], // die neuesten zuerst
     githubRepo: "SereneFGS/Tryhide-Client",
   },
 

@@ -29,11 +29,6 @@ public class ElytraFly extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	public void onTick() {
 		if (!inGame() || Modules.FLY.isEnabled() || Modules.FREECAM.isActive()) {
 			return;

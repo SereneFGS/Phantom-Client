@@ -25,11 +25,6 @@ public class HitBoxes extends Module {
 		super("HitBoxes", "Vergrößert die Hitboxen von Zielen, damit du leichter triffst.", Category.COMBAT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return size.getDisplay();
-	}
-
 	/** Vom Mixin: wie viel die Hitbox dieses Wesens größer werden soll. */
 	public float extra(Entity entity) {
 		if (!isEnabled() || entity == mc.player) {

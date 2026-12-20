@@ -30,6 +30,7 @@ import dev.phantom.client.render.ShulkerTooltip;
 import dev.phantom.client.util.PopTracker;
 import dev.phantom.client.util.PvpStats;
 import dev.phantom.client.util.Rotations;
+import dev.phantom.client.util.Smash;
 import dev.phantom.client.waypoints.WaypointManager;
 
 public class PhantomClient implements ClientModInitializer {
@@ -99,6 +100,7 @@ public class PhantomClient implements ClientModInitializer {
 		Rotations.tick();
 		PvpStats.tick();
 		PopTracker.tick();
+		Smash.tick();
 		if (openGuiRequested) {
 			openGuiRequested = false;
 			if (mc.screen == null) {

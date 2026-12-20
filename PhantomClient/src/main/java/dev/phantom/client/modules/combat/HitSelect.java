@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.ModeSetting;
+import dev.phantom.client.util.Smash;
 
 /**
  * Lässt unnötige Schläge aus, damit dein Cooldown für die wichtigen bereit ist.
@@ -27,14 +28,10 @@ public class HitSelect extends Module {
 		super("HitSelect", "Lässt nutzlose Schläge aus, damit der Cooldown bereit bleibt.", Category.COMBAT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
 	/** Vom Mixin direkt vor jedem Schlag: true = diesen Schlag nicht abschicken. */
 	public boolean shouldBlock(Entity target) {
-		if (!isEnabled() || !inGame() || !(target instanceof LivingEntity living)) {
+		if (!isEnabled() || !inGame() || !(target instanceof LivingEntity living)
+			|| Smash.isReady(mc.player)) { // einen Smash nie auslassen
 			return false;
 		}
 		if (mode.is("Pause")) {

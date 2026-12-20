@@ -16,6 +16,7 @@ import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Gear;
 import dev.phantom.client.util.InventoryMoves;
 import dev.phantom.client.util.SlotSwap;
+import dev.phantom.client.util.Smash;
 import dev.phantom.client.util.UseRate;
 
 /**
@@ -68,7 +69,7 @@ public class FastCrystal extends Module {
 		}
 		ItemStack held = mc.player.getMainHandItem();
 		ItemStack offhand = mc.player.getOffhandItem();
-		boolean replaceable = held.isEmpty() || Gear.toolType(held) != null || held.is(Items.TOTEM_OF_UNDYING);
+		boolean replaceable = held.isEmpty() || Gear.toolType(held) != null || Smash.isMace(held) || held.is(Items.TOTEM_OF_UNDYING);
 		if (!autoSwitch.isOn() || !replaceable || offhand.is(Items.END_CRYSTAL) || offhand.is(Items.SHIELD)
 			|| mc.player.isUsingItem() || !(mc.hitResult instanceof BlockHitResult hit)) {
 			return;

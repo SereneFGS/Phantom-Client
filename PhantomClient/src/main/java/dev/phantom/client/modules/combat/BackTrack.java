@@ -51,11 +51,6 @@ public class BackTrack extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return delay.getDisplay();
-	}
-
-	@Override
 	protected void onDisable() {
 		flush(true);
 	}

@@ -1,4 +1,4 @@
-// Liste der erkannten Mods mit ihren Modrinth-IDs, gespeichert in %APPDATA%\Phantom Launcher\mods.json. Dort übersteht
+// Liste der erkannten Mods mit ihren Modrinth-IDs, gespeichert in %APPDATA%\Phantom Client\mods.json. Dort übersteht
 // sie Neustarts und Launcher-Updates. Ob ein Mod installiert ist, entscheidet immer der Mods-Ordner; die Liste sagt nur,
 // was die Jars sind. Geht sie verloren, wird sie über die Prüfsummen neu aufgebaut.
 const fs = require("fs");

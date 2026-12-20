@@ -109,11 +109,6 @@ public class Xray extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return Integer.toString(visible.size());
-	}
-
-	@Override
 	protected void onEnable() {
 		clear();
 		transparent = !mode.is("Boxen");

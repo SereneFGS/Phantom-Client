@@ -1,5 +1,7 @@
 package dev.phantom.client.modules.combat;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,9 +11,11 @@ import dev.phantom.client.mixin.MinecraftAccessor;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
+import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.ClickTimer;
 import dev.phantom.client.util.Gear;
+import dev.phantom.client.util.Smash;
 
 /**
  * Klickt automatisch, solange du die Maustaste hältst.
@@ -24,8 +28,8 @@ public class AutoClicker extends Module {
 	public final BoolSetting left = add(new BoolSetting("Linksklick", "Auf Wesen schlagen, solange du links hältst.", true));
 	public final BoolSetting right = add(new BoolSetting("Rechtsklick",
 		"Rechtsklicks in dieser Rate, solange du rechts hältst.", false));
-	public final BoolSetting onlyWeapon = add(new BoolSetting("Nur Schwert/Axt",
-		"Nur schlagen, wenn du ein Schwert oder eine Axt hältst.", false)).visibleWhen(left::isOn);
+	public final ModeSetting weapon = add(new ModeSetting("Nur mit", "Nur schlagen, wenn du diese Waffe hältst.", "Allem",
+		"Allem", "Schwert/Axt/Mace", "Schwert", "Axt", "Mace")).visibleWhen(left::isOn);
 	public final BoolSetting waitCooldown = add(new BoolSetting("Cooldown abwarten",
 		"Nur klicken, wenn der Schlag voll aufgeladen ist (mehr Schaden, weniger Klicks).", false));
 	public final BoolSetting onlyLiving = add(new BoolSetting("Nur Lebewesen",
@@ -38,9 +42,13 @@ public class AutoClicker extends Module {
 		super("AutoClicker", "Klickt automatisch, solange du die Maustaste hältst.", Category.COMBAT);
 	}
 
+	/** Früher gab es nur den Schalter "Nur Schwert/Axt". */
 	@Override
-	public String getSuffix() {
-		return leftClicks.getDisplay();
+	public void migrate(JsonObject settings) {
+		if (!settings.has(weapon.getName()) && settings.has("Nur Schwert/Axt")
+			&& settings.get("Nur Schwert/Axt").getAsBoolean()) {
+			weapon.set("Schwert/Axt/Mace");
+		}
 	}
 
 	@Override
@@ -55,7 +63,7 @@ public class AutoClicker extends Module {
 			((MinecraftAccessor) mc).phantom$setRightClickDelay(rightClicks.tick() ? 0 : 2);
 		}
 		if (left.isOn() && mc.options.keyAttack.isDown()
-			&& (!onlyWeapon.isOn() || Gear.isSwordOrAxe(mc.player.getMainHandItem()))) {
+			&& Gear.matches(weapon.get(), mc.player.getMainHandItem())) {
 			attack();
 		} else {
 			leftClicks.reset();
@@ -74,7 +82,7 @@ public class AutoClicker extends Module {
 		if (waitCooldown.isOn() && !NoCooldown.isReady(mc.player)) {
 			return;
 		}
-		if (!leftClicks.tick()) {
+		if (!Smash.isReady(mc.player) && !leftClicks.tick()) {
 			return;
 		}
 		mc.gameMode.attack(mc.player, target);

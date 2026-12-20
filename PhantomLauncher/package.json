@@ -1,8 +1,8 @@
 {
-  "name": "phantom-launcher",
-  "productName": "Phantom Launcher",
+  "name": "phantom-client",
+  "productName": "Phantom Client",
   "version": "0.1.0",
-  "description": "Launcher für den Phantom Client",
+  "description": "Phantom Client für Minecraft",
   "main": "main.js",
   "author": "SereneFGS",
   "license": "UNLICENSED",
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "dev.tryhide.launcher",
-    "productName": "Phantom Launcher",
+    "productName": "Phantom Client",
     "publish": {
       "provider": "github",
       "owner": "SereneFGS",
@@ -36,10 +36,10 @@
       "icon": "assets/icon.ico"
     },
     "nsis": {
-      "artifactName": "Phantom-Launcher-Setup-${version}.${ext}",
+      "artifactName": "Phantom-Client-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Phantom Launcher"
+      "shortcutName": "Phantom Client"
     }
   },
   "dependencies": {

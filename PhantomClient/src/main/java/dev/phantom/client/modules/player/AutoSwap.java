@@ -1,5 +1,7 @@
 package dev.phantom.client.modules.player;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -9,7 +11,9 @@ import net.minecraft.world.item.ItemStack;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
+import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.util.SlotSwap;
+import dev.phantom.client.util.Smash;
 
 /**
  * Wechselt beim Schlagen automatisch auf die beste Waffe in der Hotbar.
@@ -19,8 +23,9 @@ import dev.phantom.client.util.SlotSwap;
  * Nach einer Sekunde ohne Schlag wird auf Wunsch zurückgewechselt.
  */
 public class AutoSwap extends Module {
-	public final BoolSetting preferAxe = add(new BoolSetting("Axt bevorzugen",
-		"Äxte machen mehr Schaden pro Schlag, Schwerter erlauben mehr Schläge pro Sekunde.", false));
+	public final ModeSetting weapon = add(new ModeSetting("Waffe",
+		"Welche Waffe bevorzugt wird. Äxte machen mehr Schaden pro Schlag, Schwerter erlauben mehr Schläge pro Sekunde. "
+			+ "Hältst du einen Mace, bleibt er immer in der Hand.", "Schwert", "Schwert", "Axt", "Mace"));
 	public final BoolSetting swapBack = add(new BoolSetting("Zurückwechseln",
 		"Nach dem Kampf wieder den vorherigen Slot auswählen.", true));
 
@@ -36,9 +41,22 @@ public class AutoSwap extends Module {
 		slots.release(swapBack.isOn());
 	}
 
+	/** Früher gab es nur den Schalter "Axt bevorzugen". */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (!settings.has(weapon.getName()) && settings.has("Axt bevorzugen")
+			&& settings.get("Axt bevorzugen").getAsBoolean()) {
+			weapon.set("Axt");
+		}
+	}
+
 	/** Vom Mixin direkt vor jedem Schlag aufgerufen. */
 	public void beforeAttack(Entity target) {
 		if (!isEnabled() || !inGame() || !(target instanceof LivingEntity)) {
+			return;
+		}
+		if (Smash.isHolding(mc.player)) {
+			idleTicks = 0;
 			return;
 		}
 		Inventory inv = mc.player.getInventory();
@@ -72,11 +90,11 @@ public class AutoSwap extends Module {
 		String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 		double score;
 		if (path.endsWith("_sword")) {
-			score = material(path, 4, 4, 5, 6, 7, 8) + (preferAxe.isOn() ? 0 : 4);
+			score = material(path, 4, 4, 5, 6, 7, 8) + (weapon.is("Schwert") ? 4 : 0);
 		} else if (path.endsWith("_axe")) {
-			score = material(path, 7, 7, 9, 9, 9, 10) + (preferAxe.isOn() ? 4 : 0);
+			score = material(path, 7, 7, 9, 9, 9, 10) + (weapon.is("Axt") ? 4 : 0);
 		} else if (path.equals("mace")) {
-			score = 6;
+			score = weapon.is("Mace") ? 20 : 6;
 		} else if (path.equals("trident")) {
 			score = 9;
 		} else {

@@ -23,11 +23,6 @@ public class BowSpam extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return ticks.getInt() + " Ticks";
-	}
-
-	@Override
 	public void onInteract() {
 		if (!inGame() || mc.gameMode == null || !mc.player.isUsingItem()
 			|| !(mc.player.getUseItem().getItem() instanceof BowItem) || mc.player.getTicksUsingItem() < ticks.getInt()) {

@@ -45,11 +45,6 @@ public class Blink extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return Integer.toString(queue.size());
-	}
-
-	@Override
 	protected void onEnable() {
 		queue.clear();
 		world = mc.level;

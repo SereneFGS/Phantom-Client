@@ -39,10 +39,6 @@ public final class ClickTimer {
 		return true;
 	}
 
-	public String getDisplay() {
-		return low() == high() ? low() + " CPS" : low() + "-" + high() + " CPS";
-	}
-
 	private int low() {
 		return Math.min(min.getInt(), max.getInt());
 	}

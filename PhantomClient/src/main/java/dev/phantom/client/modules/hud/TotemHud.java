@@ -6,7 +6,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-import dev.phantom.client.gui.Theme;
 import dev.phantom.client.setting.BoolSetting;
 
 /**

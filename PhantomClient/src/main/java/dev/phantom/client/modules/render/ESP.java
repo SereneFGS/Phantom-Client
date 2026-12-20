@@ -93,11 +93,6 @@ public class ESP extends Module {
 		super("ESP", "Markiert Spieler, Mobs und Items mit Glow, Boxen, Nametags und Lebensbalken.", Category.RENDER);
 	}
 
-	@Override
-	public String getSuffix() {
-		return mode.is("Glow") ? "Glow" : mode.get() + " " + boxStyle.get();
-	}
-
 	public boolean usesGlow() {
 		return isEnabled() && !mode.is("Box");
 	}

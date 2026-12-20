@@ -46,11 +46,6 @@ public class AutoBuild extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return template.get();
-	}
-
-	@Override
 	protected void onDisable() {
 		slots.release(true);
 	}

@@ -88,11 +88,6 @@ public class Scaffold extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	protected void onEnable() {
 		plan = null;
 		floorY = Integer.MIN_VALUE;

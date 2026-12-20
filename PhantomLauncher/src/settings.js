@@ -1,4 +1,4 @@
-// Einstellungen des Launchers, gespeichert in %APPDATA%\Phantom Launcher\settings.json
+// Einstellungen des Launchers, gespeichert in %APPDATA%\Phantom Client\settings.json
 const fs = require("fs");
 const path = require("path");
 const config = require("./config");
@@ -14,13 +14,13 @@ const defaults = {
 let file = null;
 let current = { ...defaults };
 
-/** Übernimmt Einstellungen und Mod-Liste aus dem Ordner des früheren Tryhide Launchers. */
+/** Übernimmt Einstellungen und Mod-Liste aus dem Ordner, den der Launcher unter einem früheren Namen benutzt hat. */
 function copyOldFiles(appDataDir, userDataDir) {
   for (const name of ["settings.json", "mods.json"]) {
-    const old = path.join(appDataDir, config.old.userDataName, name);
     const target = path.join(userDataDir, name);
+    const old = config.old.userDataNames.map((dir) => path.join(appDataDir, dir, name)).find(fs.existsSync);
     try {
-      if (fs.existsSync(old) && !fs.existsSync(target)) {
+      if (old && !fs.existsSync(target)) {
         fs.mkdirSync(userDataDir, { recursive: true });
         fs.copyFileSync(old, target);
       }

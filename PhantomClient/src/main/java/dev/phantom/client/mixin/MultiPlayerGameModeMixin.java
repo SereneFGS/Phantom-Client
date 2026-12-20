@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -15,12 +16,14 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.Placement;
+import dev.phantom.client.util.Smash;
 
 /**
  * Hängt sich an jeden Schlag ({@code MultiPlayerGameMode.attack}), egal ob von dir, KillAura, TriggerBot oder
  * AutoClicker.
  *
- * Davor: HitSelect (darf den Schlag abbrechen), AutoSwap (beste Waffe), WTap (Sprint merken), Criticals (Krit-Pakete).
+ * Davor: HitSelect (darf den Schlag abbrechen), AutoSwap (beste Waffe), WTap (Sprint merken), Criticals (Krit-Pakete),
+ * Smash (Mace-Treffer merken).
  * Danach: WTap (Sprint zurücksetzen), BackTrack (Kampf erkannt).
  */
 @Mixin(MultiPlayerGameMode.class)
@@ -49,6 +52,9 @@ public abstract class MultiPlayerGameModeMixin {
 		}
 		if (Modules.CRITICALS != null) {
 			Modules.CRITICALS.beforeAttack(target);
+		}
+		if (player instanceof LocalPlayer self) {
+			Smash.beforeAttack(self, target); // zuletzt, dann steht die Waffe fest
 		}
 	}
 

@@ -7,6 +7,7 @@ import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Smash;
 
 /**
  * Verringert Rückstoß (Knockback).
@@ -16,6 +17,8 @@ import dev.phantom.client.setting.NumberSetting;
  * Minecraft das Paket anwendet und ruft danach {@link #apply} auf. Hier wird dann nur ein Teil der Änderung behalten:
  *
  * neu = vorher + (nachher - vorher) * Prozent
+ *
+ * Abbremsen und Windstoß nach einem eigenen Mace-Schlag sind kein Rückstoß und bleiben ganz.
  *
  * Bei 0 % bewegst du dich also einfach so weiter wie vorher.
  */
@@ -32,14 +35,9 @@ public class Velocity extends Module {
 		super("Velocity", "Verringert den Rückstoß, wenn du getroffen wirst.", Category.COMBAT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return "H" + horizontal.getDisplay() + " V" + vertical.getDisplay();
-	}
-
 	/** Vom Mixin: aktuelle Bewegung merken, bevor Minecraft das Paket anwendet. */
 	public Vec3 capture(boolean explosion) {
-		if (!isEnabled() || mc.player == null || (explosion && !explosions.isOn())) {
+		if (!isEnabled() || mc.player == null || (explosion && (!explosions.isOn() || Smash.takeWindBurst()))) {
 			return null;
 		}
 		return mc.player.getDeltaMovement();
@@ -54,6 +52,9 @@ public class Velocity extends Module {
 		Vec3 after = player.getDeltaMovement();
 		if (after.equals(before)) {
 			return; // Das Paket war für ein anderes Wesen.
+		}
+		if (Smash.isBrake(after)) {
+			return; // Kein Rückstoß: Nach einem Mace-Treffer bremst der Server den Fall.
 		}
 		double h = horizontal.get() / 100.0;
 		double v = vertical.get() / 100.0;

@@ -3,7 +3,6 @@ package dev.phantom.client.util;
 import java.util.function.Predicate;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
@@ -23,12 +22,12 @@ public final class InventoryMoves {
 	private InventoryMoves() {
 	}
 
-	/** Darf gerade geklickt werden? Nicht, solange eine Kiste offen ist oder ein Item an der Maus hängt. */
+	/** Darf gerade geklickt werden? Auch mit offenem Chat oder ClickGUI, aber nicht, solange eine Kiste offen ist oder ein Item an der Maus hängt. */
 	public static boolean isPossible() {
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
 		return player != null && mc.gameMode != null && player.containerMenu == player.inventoryMenu
-			&& player.inventoryMenu.getCarried().isEmpty() && (mc.screen == null || mc.screen instanceof InventoryScreen);
+			&& player.inventoryMenu.getCarried().isEmpty();
 	}
 
 	/** Slot (0–35) mit passendem Item, -1 = keiner. */

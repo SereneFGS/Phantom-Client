@@ -67,11 +67,6 @@ public class AutoMend extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return inGame() ? Integer.toString(missing(mc.player)) : null;
-	}
-
-	@Override
 	protected void onEnable() {
 		removed.clear();
 		thrown.clear();

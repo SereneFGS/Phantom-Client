@@ -12,11 +12,6 @@ public class Step extends Module {
 		super("Step", "Läuft Blöcke hoch, ohne zu springen.", Category.MOVEMENT);
 	}
 
-	@Override
-	public String getSuffix() {
-		return height.getDisplay();
-	}
-
 	/** Aus dem LivingEntity-Mixin: Stufenhöhe des eigenen Spielers. */
 	public float adjustStepHeight(float original) {
 		if (!isEnabled() || mc.player == null || mc.player.isShiftKeyDown()) {

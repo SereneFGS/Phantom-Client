@@ -29,11 +29,6 @@ public class Fly extends Module {
 	}
 
 	@Override
-	public String getSuffix() {
-		return mode.get();
-	}
-
-	@Override
 	protected void onDisable() {
 		LocalPlayer player = mc.player;
 		if (player == null) {

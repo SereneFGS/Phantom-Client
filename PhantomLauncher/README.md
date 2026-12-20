@@ -1,4 +1,4 @@
-# Phantom Launcher (Stufe 1)
+# Phantom Client: Launcher (Stufe 1)
 
 Eigenes Launcher-Fenster für den Phantom Client. Beim Klick auf **SPIELEN**:
 
@@ -22,7 +22,7 @@ Der Login läuft weiter über den offiziellen Launcher (Stufe 2 macht das späte
 - **Aktualisieren:** Gibt es für einen Mod eine neuere Version, erscheint der Knopf unter „Installiert“
 
 Mods bleiben, bis du sie hier entfernst. **SPIELEN** ersetzt nur alte Versionen von Fabric API und Phantom Client. Die
-Liste mit den Modrinth-IDs steht in `%APPDATA%\Phantom Launcher\mods.json` und übersteht Updates des Launchers.
+Liste mit den Modrinth-IDs steht in `%APPDATA%\Phantom Client\mods.json` und übersteht Updates des Launchers.
 
 - **Eigene Mods:** Jar-Dateien von der Festplatte hinzufügen
 
@@ -68,7 +68,7 @@ dafür den Knopf „Packs“ im ClickGUI.
 ## Client-Updates über GitHub
 
 Ein Tag wie `v1.0.1` reicht. Die GitHub Action `.github/workflows/release.yml` baut dann Client und
-Launcher und veröffentlicht `phantom-client-1.0.1.jar` und `Phantom-Launcher-Setup-1.0.1.exe` als Release:
+Launcher und veröffentlicht `phantom-client-1.0.1.jar` und `Phantom-Client-Setup-1.0.1.exe` als Release:
 
 ```powershell
 git tag -a v1.0.1 -m "- Was ist neu?"
@@ -92,9 +92,11 @@ ob er neu starten soll. Mit „Später“ wird das Update beim Schließen instal
 und braucht `latest.yml` und die `.blockmap` am Release, beides lädt die GitHub Action mit hoch. Bei `npm start`
 sind die Updates aus.
 
-## Umzug von Tryhide
+## Frühere Namen
 
-Client und Launcher hießen früher „Tryhide“. Der Launcher übernimmt beim ersten Start seine alten Einstellungen. Beim
+Client und Launcher hießen früher „Tryhide“, der Launcher danach eine Zeit lang anders als der Client. Heute heißt
+beides „Phantom Client“. Der Launcher übernimmt beim ersten Start seine alten Einstellungen. Wer ein Update bekommt,
+behält den bisherigen Installationsordner, Verknüpfungen und Programm heißen trotzdem neu. Beim
 ersten **SPIELEN** benennt er den Spielordner `.minecraft\tryhide` in `.minecraft\phantom` um (mit Welten, Servern und
 Mods) und ersetzt das alte Profil und die alte Client-Jar. Der Client übernimmt seine Einstellungen beim ersten Start.
 
@@ -121,9 +123,9 @@ Signatur einfach mit `npm start` arbeiten.
 ## Hinweise
 
 - Ist der offizielle Launcher offen, wenn das Profil neu geschrieben werden muss,
-  bittet der Phantom Launcher dich, ihn zu schließen (sonst überschreibt er die Änderung).
+  bittet Phantom Client dich, ihn zu schließen (sonst überschreibt er die Änderung).
 - Vor jeder Änderung wird `launcher_profiles.json.phantom-backup` angelegt.
-- Einstellungen liegen in `%APPDATA%\Phantom Launcher\settings.json`.
+- Einstellungen liegen in `%APPDATA%\Phantom Client\settings.json`.
 
 ## Aufbau
 
