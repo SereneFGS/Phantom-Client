@@ -3,6 +3,7 @@ const fs = require("fs/promises");
 const path = require("path");
 const config = require("./config");
 const zip = require("./zip");
+const { t } = require("./lang");
 
 const MAX_FILES = 100_000;
 const MAX_ICON = 2 * 1024 * 1024;
@@ -82,13 +83,13 @@ function versionWarning(meta, isData) {
   const { current, lastOld } = isData ? config.packFormats.data : config.packFormats.resource;
   const range = meta && meta.pack ? supportedRange(meta.pack, lastOld) : null;
   if (!range) {
-    return "Die Pack-Version ist nicht lesbar. Das Pack funktioniert vielleicht nicht richtig.";
+    return t("Die Pack-Version ist nicht lesbar. Das Pack funktioniert vielleicht nicht richtig.");
   }
   if (compare(range[1], current) < 0) {
-    return `Für eine ältere Minecraft-Version gemacht (Format ${range[1][0]}, gebraucht wird ${current[0]}).`;
+    return t("Für eine ältere Minecraft-Version gemacht (Format %s, gebraucht wird %s).", range[1][0], current[0]);
   }
   if (compare(current, range[0]) < 0) {
-    return `Für eine neuere Minecraft-Version gemacht (ab Format ${range[0][0]}, hier ist es ${current[0]}).`;
+    return t("Für eine neuere Minecraft-Version gemacht (ab Format %s, hier ist es %s).", range[0][0], current[0]);
   }
   return "";
 }
@@ -123,9 +124,9 @@ async function read(file) {
     const metaFile = await source.read("pack.mcmeta", MAX_META);
     if (!metaFile && !kinds.has("shader")) {
       if (names.some((n) => /^[^/]+\/pack\.mcmeta$/.test(n))) {
-        throw new Error("Das Pack liegt in einem Unterordner. Entpacke die Datei und füge den inneren Ordner hinzu.");
+        throw new Error(t("Das Pack liegt in einem Unterordner. Entpacke die Datei und füge den inneren Ordner hinzu."));
       }
-      throw new Error("Das ist kein Pack, die Datei pack.mcmeta fehlt.");
+      throw new Error(t("Das ist kein Pack, die Datei pack.mcmeta fehlt."));
     }
     let meta = null;
     try {

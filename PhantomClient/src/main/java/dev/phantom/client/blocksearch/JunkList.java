@@ -122,12 +122,12 @@ public final class JunkList {
 							String raw = StringArgumentType.getString(ctx, "item");
 							Identifier id = parse(raw);
 							if (id == null) {
-								ctx.getSource().sendError(Chat.prefixed("Unbekanntes Item: " + raw));
+								ctx.getSource().sendError(Chat.prefixed("Unbekanntes Item: %s", raw));
 								return 0;
 							}
 							IDS.add(id.toString());
 							changed();
-							ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + id + "\u00a7r wird jetzt weggeworfen."));
+							ctx.getSource().sendFeedback(Chat.prefixed("§e%s§r wird jetzt weggeworfen.", id));
 							return 1;
 						})))
 				.then(ClientCommands.literal("remove")
@@ -148,10 +148,10 @@ public final class JunkList {
 							String key = id == null ? raw : id.toString();
 							if (IDS.remove(key)) {
 								changed();
-								ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + key + "\u00a7r entfernt."));
+								ctx.getSource().sendFeedback(Chat.prefixed("§e%s§r entfernt.", key));
 								return 1;
 							}
-							ctx.getSource().sendError(Chat.prefixed(key + " ist nicht in der Liste."));
+							ctx.getSource().sendError(Chat.prefixed("%s ist nicht in der Liste.", key));
 							return 0;
 						})))
 				.then(ClientCommands.literal("list").executes(ctx -> {
@@ -159,14 +159,14 @@ public final class JunkList {
 						ctx.getSource().sendFeedback(Chat.prefixed("Keine eigenen Items. /muell add <Item>"));
 						return 1;
 					}
-					ctx.getSource().sendFeedback(Chat.prefixed("Eigene Müll-Items: \u00a7e" + String.join("\u00a77, \u00a7e", IDS)));
+					ctx.getSource().sendFeedback(Chat.prefixed("Eigene Müll-Items: %s", "§e" + String.join("\u00a77, \u00a7e", IDS)));
 					return IDS.size();
 				}))
 				.then(ClientCommands.literal("clear").executes(ctx -> {
 					int n = IDS.size();
 					IDS.clear();
 					changed();
-					ctx.getSource().sendFeedback(Chat.prefixed(n + " eigene Items entfernt."));
+					ctx.getSource().sendFeedback(Chat.prefixed("%s eigene Items entfernt.", n));
 					return n;
 				}))));
 	}

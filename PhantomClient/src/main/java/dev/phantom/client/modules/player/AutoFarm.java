@@ -30,7 +30,7 @@ public class AutoFarm extends Module {
 	public final BoolSetting emptyFields = add(new BoolSetting("Leere Felder",
 		"Auch leeres Ackerland bepflanzen (mit dem ersten Samen in der Hotbar).", false));
 	public final BoolSetting sugarCane = add(new BoolSetting("Zuckerrohr", "Zuckerrohr abernten, unterster Block bleibt.", true));
-	public final BoolSetting netherWart = add(new BoolSetting("Netherwarzen", "", true));
+	public final BoolSetting netherWart = add(new BoolSetting("Netherwarzen", "Auch Netherwarzen ernten.", true));
 
 	/** Ackerland/Seelensand-Position → Samen-Item (Pfad), das dort wieder hin soll. */
 	private final Map<BlockPos, String> toReplant = new HashMap<>();

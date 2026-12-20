@@ -19,8 +19,8 @@ import dev.phantom.client.setting.NumberSetting;
  * Eine kurze Linie vom Kopf zeigt, wohin der Spieler schaut.
  */
 public class SkeletonESP extends Module {
-	public final ColorSetting color = add(new ColorSetting("Farbe", "", 0xFFFFFFFF));
-	public final NumberSetting width = add(new NumberSetting("Linienbreite", "", 1.5, 1.0, 5.0, 0.5));
+	public final ColorSetting color = add(new ColorSetting("Farbe", "Farbe der Anzeige.", 0xFFFFFFFF));
+	public final NumberSetting width = add(new NumberSetting("Linienbreite", "Dicke der Linien.", 1.5, 1.0, 5.0, 0.5));
 	public final NumberSetting range = add(new NumberSetting("Reichweite", "Maximale Entfernung in Blöcken.", 64, 8, 256, 8));
 	public final BoolSetting throughWalls = add(new BoolSetting("Durch Wände", "Auch hinter Blöcken zeichnen.", true));
 

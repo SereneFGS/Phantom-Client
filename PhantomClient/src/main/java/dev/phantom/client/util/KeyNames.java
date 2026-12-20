@@ -6,6 +6,8 @@ import java.util.Map;
 
 import org.lwjgl.glfw.GLFW;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 /** Tastennamen für Chat-Befehle, z. B. "R", "F6", "NUM1", "LALT". */
 public final class KeyNames {
 	private KeyNames() {
@@ -59,6 +61,19 @@ public final class KeyNames {
 			}
 		}
 		return "#" + code;
+	}
+
+	/** Kurzer Name für die Anzeige, auch für Tasten, die von der Tastatur-Sprache abhängen (z. B. Ö). */
+	public static String display(int key) {
+		if (key == GLFW.GLFW_KEY_SPACE) {
+			return "SPACE";
+		}
+		boolean letter = key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z;
+		if (!letter && BY_NAME.containsValue(key)) {
+			return name(key);
+		}
+		String name = InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
+		return name.length() > 8 ? name.substring(0, 8) : name;
 	}
 
 	public static Iterable<String> names() {

@@ -12,6 +12,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Input;
 
 import dev.phantom.client.util.Rotations;
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 
 /** Bewegungskorrektur: Lauftasten passend zur gedrehten Blickrichtung umrechnen, siehe {@link Rotations}. */
@@ -28,7 +29,7 @@ public abstract class KeyboardInputMixin extends ClientInput {
 			keyPresses = fixed;
 			moveVector = Rotations.moveVector(fixed);
 		}
-		if (!keyPresses.shift() && Modules.SAFE_WALK != null && Modules.SAFE_WALK.shouldSneak(player)) {
+		if (!keyPresses.shift() && ModuleRunner.ask(Modules.SAFE_WALK, false, m -> m.shouldSneak(player))) {
 			keyPresses = new Input(keyPresses.forward(), keyPresses.backward(), keyPresses.left(), keyPresses.right(),
 				keyPresses.jump(), true, keyPresses.sprint());
 		}

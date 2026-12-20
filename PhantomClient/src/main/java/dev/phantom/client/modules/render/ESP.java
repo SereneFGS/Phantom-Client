@@ -2,9 +2,9 @@ package dev.phantom.client.modules.render;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.HashMap;
 
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -25,8 +25,10 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
-import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Modules;
+import dev.phantom.client.gui.LabelText;
+import dev.phantom.client.gui.QuadBatch;
+import dev.phantom.client.modules.client.Performance;
 
 public class ESP extends Module {
 	private static final int NEAR_COLOR = 0xFFFF3B3B;
@@ -41,16 +43,16 @@ public class ESP extends Module {
 
 	// Ziele
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler markieren.", true));
-	public final ColorSetting playerColor = add(new ColorSetting("Spieler-Farbe", "", 0xFF4FC3F7))
+	public final ColorSetting playerColor = add(new ColorSetting("Spieler-Farbe", "Farbe für Spieler.", 0xFF4FC3F7))
 		.visibleWhen(() -> players.isOn() && this.colorMode.is("Typ"));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Feindliche Mobs markieren.", true));
-	public final ColorSetting monsterColor = add(new ColorSetting("Monster-Farbe", "", 0xFFFF5252))
+	public final ColorSetting monsterColor = add(new ColorSetting("Monster-Farbe", "Farbe für feindliche Mobs.", 0xFFFF5252))
 		.visibleWhen(() -> monsters.isOn() && this.colorMode.is("Typ"));
 	public final BoolSetting animals = add(new BoolSetting("Tiere", "Friedliche Mobs markieren: Tiere, Dorfbewohner, Golems.", false));
-	public final ColorSetting animalColor = add(new ColorSetting("Tier-Farbe", "", 0xFF69F0AE))
+	public final ColorSetting animalColor = add(new ColorSetting("Tier-Farbe", "Farbe für friedliche Mobs.", 0xFF69F0AE))
 		.visibleWhen(() -> animals.isOn() && this.colorMode.is("Typ"));
 	public final BoolSetting items = add(new BoolSetting("Items", "Herumliegende Items markieren.", false));
-	public final ColorSetting itemColor = add(new ColorSetting("Item-Farbe", "", 0xFFFFD740))
+	public final ColorSetting itemColor = add(new ColorSetting("Item-Farbe", "Farbe für Items.", 0xFFFFD740))
 		.visibleWhen(() -> items.isOn() && this.colorMode.is("Typ"));
 
 	// Farbe
@@ -76,11 +78,11 @@ public class ESP extends Module {
 	public final BoolSetting nametags = add(
 		new BoolSetting("Nametags", "Name, Leben und Entfernung über dem Ziel.", true));
 	public final NumberSetting nametagScale = add(
-		new NumberSetting("Nametag-Größe", "", 1.0, 0.5, 2.0, 0.1).suffix("x"))
+		new NumberSetting("Nametag-Größe", "Größe der Schilder.", 1.0, 0.5, 2.0, 0.1).suffix("x"))
 		.visibleWhen(nametags::isOn);
-	public final BoolSetting nametagHealth = add(new BoolSetting("Leben im Nametag", "", true))
+	public final BoolSetting nametagHealth = add(new BoolSetting("Leben im Nametag", "Leben auf dem Schild anzeigen.", true))
 		.visibleWhen(nametags::isOn);
-	public final BoolSetting nametagDistance = add(new BoolSetting("Entfernung im Nametag", "", true))
+	public final BoolSetting nametagDistance = add(new BoolSetting("Entfernung im Nametag", "Entfernung auf dem Schild anzeigen.", true))
 		.visibleWhen(nametags::isOn);
 	public final BoolSetting hideVanillaNames = add(
 		new BoolSetting("Vanilla-Namen aus", "Blendet die normalen Namen über markierten Zielen aus.", true))
@@ -93,8 +95,9 @@ public class ESP extends Module {
 		super("ESP", "Markiert Spieler, Mobs und Items mit Glow, Boxen, Nametags und Lebensbalken.", Category.RENDER);
 	}
 
+	/** Glow zeichnet alle Ziele ein zweites Mal. Im FPS-Modus nur, wenn es keine Box gibt. */
 	public boolean usesGlow() {
-		return isEnabled() && !mode.is("Box");
+		return isEnabled() && !mode.is("Box") && (mode.is("Glow") || !Performance.reduced());
 	}
 
 	private boolean uses3DBox() {
@@ -186,10 +189,7 @@ public class ESP extends Module {
 			}
 			AABB bb = lerpedBox(entity, pt).inflate(0.05);
 			if (box) {
-				r.outlineBox(bb, color, width, throughWalls.isOn());
-				if (fill > 0) {
-					r.fillBox(bb, (fill << 24) | (color & 0xFFFFFF), throughWalls.isOn());
-				}
+				r.box(bb, fill > 0 ? (fill << 24) | (color & 0xFFFFFF) : 0, color, width, throughWalls.isOn());
 			}
 			if (tracer) {
 				r.tracer(bb.getCenter(), color);
@@ -251,7 +251,8 @@ public class ESP extends Module {
 		// Weit entfernte zuerst, damit nahe Ziele oben liegen.
 		targets.sort((a, b) -> Double.compare(b.depth(), a.depth()));
 
-		Font font = mc.font;
+		// Alle Rahmen, Balken und Schilder als ein einziges Element, siehe QuadBatch
+		QuadBatch batch = QuadBatch.begin();
 		int fill = fillAlpha.getInt();
 		for (Target t : targets) {
 			int x1 = (int) Math.round(t.x1());
@@ -264,37 +265,31 @@ public class ESP extends Module {
 
 			if (box2d) {
 				if (fill > 0) {
-					g.fill(x1, y1, x2, y2, (fill << 24) | (t.color() & 0xFFFFFF));
+					batch.fill(x1, y1, x2, y2, (fill << 24) | (t.color() & 0xFFFFFF));
 				}
 				if (boxStyle.is("Ecken")) {
-					corners(g, x1, y1, x2, y2, t.color());
+					corners(batch, x1, y1, x2, y2, t.color());
 				} else {
-					frame(g, x1 - 1, y1 - 1, x2 + 1, y2 + 1, 0xC0000000);
-					frame(g, x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xC0000000);
-					frame(g, x1, y1, x2, y2, t.color());
+					batch.frame(x1 - 1, y1 - 1, x2 + 1, y2 + 1, 0xC0000000);
+					batch.frame(x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xC0000000);
+					batch.frame(x1, y1, x2, y2, t.color());
 				}
 			}
 
 			if (healthBar.isOn() && t.entity() instanceof LivingEntity living) {
-				drawHealthBar(g, living, x1, y1, y2);
+				drawHealthBar(batch, living, x1, y1, y2);
 			}
 
 			// Spieler bekommen schon ein Schild vom Modul NameTags
 			if (nametags.isOn() && !(Modules.NAME_TAGS.isEnabled() && t.entity() instanceof Player)) {
-				drawNametag(g, font, t, (x1 + x2) / 2, y1);
+				batch.label(nametag(t.entity()), (x1 + x2) / 2f, y1 - 3, nametagScale.getFloat(), t.color() & 0xFFFFFF);
 			}
 		}
-	}
-
-	private static void frame(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-		g.fill(x1, y1, x2, y1 + 1, color);
-		g.fill(x1, y2 - 1, x2, y2, color);
-		g.fill(x1, y1 + 1, x1 + 1, y2 - 1, color);
-		g.fill(x2 - 1, y1 + 1, x2, y2 - 1, color);
+		batch.end(g);
 	}
 
 	/** Nur die vier Ecken des Rahmens, mit dunklem Rand. */
-	private static void corners(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
+	private static void corners(QuadBatch g, int x1, int y1, int x2, int y2, int color) {
 		int w = Math.max(2, (x2 - x1) / 4);
 		int h = Math.max(2, (y2 - y1) / 5);
 		for (int pass = 0; pass < 2; pass++) {
@@ -323,7 +318,7 @@ public class ESP extends Module {
 		return Theme.mix(0xFFFF3B3B, 0xFFFFD43B, ratio * 2f);
 	}
 
-	private void drawHealthBar(GuiGraphicsExtractor g, LivingEntity living, int x1, int y1, int y2) {
+	private void drawHealthBar(QuadBatch g, LivingEntity living, int x1, int y1, int y2) {
 		float ratio = healthRatio(living);
 		int bx2 = x1 - 3;
 		int bx1 = bx2 - 2;
@@ -339,20 +334,46 @@ public class ESP extends Module {
 		}
 	}
 
-	private void drawNametag(GuiGraphicsExtractor g, Font font, Target t, int centerX, int top) {
-		Entity entity = t.entity();
+	/** Schild eines Ziels. Der Text wird nur alle paar Ticks neu gebaut (Leistung → Texte alle). */
+	private static final class Nametag {
+		final LabelText label = new LabelText();
+		int updated = Integer.MIN_VALUE;
+	}
+
+	private final Map<Integer, Nametag> nametagCache = new HashMap<>();
+
+	@Override
+	public void onTick() {
+		// Schilder von Zielen, die es nicht mehr gibt, vergessen
+		if (nametagCache.size() > 32 && (mc.level == null || mc.player == null || mc.player.tickCount % 100 == 0)) {
+			nametagCache.keySet().removeIf(id -> mc.level == null || mc.level.getEntity(id) == null);
+		}
+	}
+
+	@Override
+	protected void onDisable() {
+		nametagCache.clear();
+	}
+
+	private LabelText nametag(Entity entity) {
+		Nametag tag = nametagCache.computeIfAbsent(entity.getId(), id -> new Nametag());
+		int age = mc.player.tickCount - tag.updated;
+		if (age >= 0 && age < Performance.textTicks()) {
+			return tag.label;
+		}
+		tag.updated = mc.player.tickCount;
 		StringBuilder text = new StringBuilder();
 		if (nametagHealth.isOn() && entity instanceof LivingEntity living) {
 			float hp = living.getHealth() + living.getAbsorptionAmount();
 			float ratio = healthRatio(living);
 			String code = ratio > 0.66f ? "§a" : ratio > 0.33f ? "§e" : "§c";
-			text.append(code).append(String.format(Locale.ROOT, "%.1f", hp)).append("❤");
+			int tenths = Math.round(hp * 10);
+			text.append(code).append(tenths / 10).append('.').append(tenths % 10).append("❤");
 		}
 		if (nametagDistance.isOn()) {
 			double dist = Math.sqrt(entity.distanceToSqr(mc.player));
 			text.append(text.isEmpty() ? "" : " ").append("§7").append(Math.round(dist)).append('m');
 		}
-		Draw.label(g, font, centerX, top - 3, nametagScale.getFloat(), t.color() & 0xFFFFFF, entity.getName().getString(),
-			text.toString());
+		return tag.label.set(entity.getName().getString(), text.toString());
 	}
 }

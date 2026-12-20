@@ -10,15 +10,16 @@ import net.minecraft.world.entity.player.Player;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.gui.QuadBatch;
 
 /** Kleine Karte mit Spielern und Mobs um dich herum. Oben ist immer deine Blickrichtung. */
 public class Radar extends HudModule {
 	public final NumberSetting size = add(new NumberSetting("Größe", "Größe der Karte.", 90, 50, 180, 5).suffix("px"));
 	public final NumberSetting range = add(new NumberSetting("Reichweite", "Wie weit die Karte reicht.", 48, 16, 128, 8).suffix("m"));
-	public final BoolSetting players = add(new BoolSetting("Spieler", "", true));
-	public final BoolSetting hostiles = add(new BoolSetting("Monster", "", true));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "", false));
-	public final BoolSetting items = add(new BoolSetting("Items", "", false));
+	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler anzeigen.", true));
+	public final BoolSetting hostiles = add(new BoolSetting("Monster", "Feindliche Mobs anzeigen.", true));
+	public final BoolSetting animals = add(new BoolSetting("Tiere", "Tiere und andere friedliche Mobs anzeigen.", false));
+	public final BoolSetting items = add(new BoolSetting("Items", "Herumliegende Items anzeigen.", false));
 
 	public Radar() {
 		super("Radar", "Kleine Karte mit Spielern und Mobs um dich herum.", 0.99, 0.97);
@@ -59,6 +60,7 @@ public class Radar extends HudModule {
 		double px = mc.player.getX();
 		double pz = mc.player.getZ();
 
+		QuadBatch dots = QuadBatch.begin();
 		for (Entity e : mc.level.entitiesForRendering()) {
 			if (e == mc.player) {
 				continue;
@@ -77,8 +79,9 @@ public class Radar extends HudModule {
 			int ex = cx + (int) Math.round(right * scale);
 			int ey = cy - (int) Math.round(forward * scale);
 			int d = e instanceof Player ? 2 : 1;
-			g.fill(ex - d, ey - d, ex + d + 1, ey + d + 1, color);
+			dots.fill(ex - d, ey - d, ex + d + 1, ey + d + 1, color);
 		}
+		dots.end(g);
 		// Du selbst: kleiner Pfeil nach oben
 		g.fill(cx, cy - 3, cx + 1, cy + 2, Theme.accent());
 		g.fill(cx - 1, cy - 1, cx + 2, cy + 1, Theme.accent());

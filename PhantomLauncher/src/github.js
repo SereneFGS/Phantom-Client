@@ -3,7 +3,7 @@ const { getJson } = require("./net");
 const { clientJarPattern } = require("./config");
 
 /**
- * @returns {Promise<null | {version, name, notes, publishedAt, pageUrl, asset}>}
+ * @returns {Promise<null | {version, name, notes, publishedAt, pageUrl, asset: {name, url, hash}}>}
  *   null, wenn das Repository noch kein Release hat. asset ist null, wenn keine passende Jar angehängt ist.
  */
 async function latestRelease(repo) {
@@ -23,7 +23,7 @@ async function latestRelease(repo) {
     notes: release.body || "",
     publishedAt: release.published_at || "",
     pageUrl: release.html_url || `https://github.com/${repo}/releases`,
-    asset: jar ? { name: jar.name, url: jar.browser_download_url, size: jar.size || 0 } : null,
+    asset: jar ? { name: jar.name, url: jar.browser_download_url, hash: jar.digest || "" } : null,
   };
 }
 

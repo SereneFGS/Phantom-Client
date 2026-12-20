@@ -7,7 +7,9 @@ const config = require("./config");
 const jarinfo = require("./jarinfo");
 const modlist = require("./modlist");
 const modrinth = require("./modrinth");
+const { isLocked } = require("./errors");
 const { download } = require("./net");
+const { t } = require("./lang");
 
 const hashCache = new Map(); // Pfad + Größe + Änderungszeit → SHA-512
 
@@ -125,7 +127,7 @@ function pickFile(version) {
   // Namen und Adresse kommen aus dem Netz: nur eine Jar von Modrinth, nur direkt in den Mods-Ordner
   if (!file || url.protocol !== "https:" || url.host !== "cdn.modrinth.com"
     || !/^[^\\/:*?"<>|]+\.jar$/i.test(file.filename)) {
-    throw new Error(`${version.name} enthält keine passende Jar.`);
+    throw new Error(t("%s enthält keine passende Jar.", version.name));
   }
   return { url: file.url, name: file.filename, sha512: file.hashes.sha512 };
 }
@@ -151,8 +153,10 @@ async function makePlan(installed, root) {
     const version = next.version
       || (next.versionId ? await modrinth.getVersion(next.versionId) : await modrinth.latestVersion(next.id));
     if (!fits(version)) {
-      throw new Error(`${await titleOf(next.id || version.project_id)} gibt es nicht für Fabric `
-        + config.minecraftVersion + (next.neededBy ? `, wird aber von ${next.neededBy} gebraucht.` : "."));
+      const title = await titleOf(next.id || version.project_id);
+      throw new Error(next.neededBy
+        ? t("%s gibt es nicht für Fabric %s, wird aber von %s gebraucht.", title, config.minecraftVersion, next.neededBy)
+        : t("%s gibt es nicht für Fabric %s.", title, config.minecraftVersion));
     }
     if (have.has(version.project_id)) {
       continue;
@@ -179,7 +183,7 @@ async function makePlan(installed, root) {
       const other = all.find((e) => e !== entry && (entries.includes(e) || entries.includes(entry))
         && (d.versionId ? e.versionId === d.versionId : e.projectId === d.projectId));
       if (other) {
-        throw new Error(`${entry.title} verträgt sich nicht mit ${other.title}.`);
+        throw new Error(t("%s verträgt sich nicht mit %s.", entry.title, other.title));
       }
     }
   }
@@ -190,8 +194,8 @@ async function deleteJar(modsDir, fileName) {
   try {
     await fs.rm(path.join(modsDir, fileName), { force: true });
   } catch (error) {
-    if (["EBUSY", "EPERM", "EACCES"].includes(error.code)) {
-      throw new Error("Die Datei wird gerade benutzt. Schließ zuerst Minecraft.");
+    if (isLocked(error)) {
+      throw new Error(t("Die Datei wird gerade benutzt. Schließ zuerst Minecraft."));
     }
     throw error;
   }
@@ -205,13 +209,13 @@ async function applyPlan(modsDir, plan, oldFiles) {
   const present = (await listJars(modsDir)).filter((f) => !oldFiles.includes(f)).map((f) => f.toLowerCase());
   const clash = plan.files.find((f) => present.includes(f.name.toLowerCase()));
   if (clash) {
-    throw new Error(`Im Mods-Ordner liegt schon eine andere Datei namens ${clash.name}.`);
+    throw new Error(t("Im Mods-Ordner liegt schon eine andere Datei namens %s.", clash.name));
   }
   await fs.mkdir(modsDir, { recursive: true });
   const temp = (file) => path.join(modsDir, file.name + ".neu");
   try {
     for (const file of plan.files) {
-      await download(file.url, temp(file), file.sha512);
+      await download(file.url, temp(file), { name: file.name, hash: `sha512:${file.sha512}` });
     }
     for (const oldFile of oldFiles) {
       await deleteJar(modsDir, oldFile);
@@ -232,7 +236,7 @@ async function applyPlan(modsDir, plan, oldFiles) {
 async function installedEntries(modsDir) {
   const { jars, offline } = await scan(modsDir);
   if (offline) {
-    throw new Error("Modrinth ist gerade nicht erreichbar.");
+    throw new Error(t("Modrinth ist gerade nicht erreichbar."));
   }
   return jars.filter((jar) => jar.entry).map((jar) => jar.entry);
 }
@@ -245,11 +249,11 @@ async function install(modsDir, projectId) {
   const installed = await installedEntries(modsDir);
   const existing = installed.find((entry) => entry.projectId === projectId);
   if (existing) {
-    throw new Error(`${existing.title} ist schon installiert.`);
+    throw new Error(t("%s ist schon installiert.", existing.title));
   }
   const version = await modrinth.latestVersion(projectId);
   if (!version) {
-    throw new Error(`Diesen Mod gibt es nicht für Fabric ${config.minecraftVersion}.`);
+    throw new Error(t("Diesen Mod gibt es nicht für Fabric %s.", config.minecraftVersion));
   }
   return applyPlan(modsDir, await makePlan(installed, version), []);
 }
@@ -259,11 +263,11 @@ async function update(modsDir, fileName, versionId) {
   const installed = await installedEntries(modsDir);
   const old = installed.find((entry) => entry.fileName === fileName);
   if (!old || isManaged(fileName)) {
-    throw new Error("Dieser Mod lässt sich hier nicht aktualisieren.");
+    throw new Error(t("Dieser Mod lässt sich hier nicht aktualisieren."));
   }
   const version = await modrinth.getVersion(versionId);
   if (version.project_id !== old.projectId) {
-    throw new Error("Die neue Version gehört zu einem anderen Mod.");
+    throw new Error(t("Die neue Version gehört zu einem anderen Mod."));
   }
   const active = await jarinfo.readAll(modsDir);
   const sodium = active.find((jar) => jar.id === "sodium");
@@ -301,17 +305,17 @@ async function addLocal(modsDir, sources) {
     try {
       const info = /\.jar$/i.test(name) ? await jarinfo.read(source) : null;
       if (!info) {
-        throw new Error("Das ist kein Fabric-Mod.");
+        throw new Error(t("Das ist kein Fabric-Mod."));
       }
       if (isManaged(name) || info.id === "phantomclient") {
-        throw new Error("Diese Datei verwaltet der Launcher selbst.");
+        throw new Error(t("Diese Datei verwaltet der Launcher selbst."));
       }
       const same = (await jarinfo.readAll(modsDir)).find((jar) => jar.id === info.id);
       if (same) {
-        throw new Error(`Der Mod ist schon installiert (${same.fileName}). Entferne ihn zuerst.`);
+        throw new Error(t("Der Mod ist schon installiert (%s). Entferne ihn zuerst.", same.fileName));
       }
       if ((await listJars(modsDir)).some((f) => f.toLowerCase() === name.toLowerCase())) {
-        throw new Error("Eine Datei mit diesem Namen gibt es schon.");
+        throw new Error(t("Eine Datei mit diesem Namen gibt es schon."));
       }
       const temp = path.join(modsDir, name + ".neu");
       await fs.copyFile(source, temp);
@@ -322,31 +326,15 @@ async function addLocal(modsDir, sources) {
     }
   }
   if (added.length === 0) {
-    throw new Error(problems.join(" ") || "Nichts ausgewählt.");
+    throw new Error(problems.join(" ") || t("Nichts ausgewählt."));
   }
-  return { message: [`Hinzugefügt: ${added.join(", ")}.`, ...problems].join(" ") };
+  return { message: [t("Hinzugefügt: %s.", added.join(", ")), ...problems].join(" ") };
 }
 
-/**
- * Installiert die mitgelieferten Mods, jeden nur ein einziges Mal. Wer einen entfernt, bekommt ihn nicht wieder.
- * @param {string[]} done Mods, die schon einmal dran waren
- * @returns {Promise<string[]>} Mods, die jetzt erledigt sind
- */
-async function installDefaults(modsDir, done) {
-  const open = config.defaultMods.filter((slug) => !done.includes(slug));
-  if (open.length === 0) {
-    return done;
-  }
-  const projects = await modrinth.getProjects(open);
-  const finished = [...done];
-  for (const slug of open) {
-    const { id } = projects.get(slug);
-    if (!(await installedEntries(modsDir)).some((entry) => entry.projectId === id)) {
-      await install(modsDir, id);
-    }
-    finished.push(slug);
-  }
-  return finished;
+/** Ist das Modrinth-Projekt schon im Mods-Ordner? versionId: dann nur genau diese Version. */
+async function isInstalled(modsDir, projectId, versionId) {
+  return (await installedEntries(modsDir)).some((entry) => entry.projectId === projectId
+    && (!versionId || entry.versionId === versionId));
 }
 
 /**
@@ -358,22 +346,22 @@ async function remove(modsDir, fileName, force) {
     return {}; // schon weg
   }
   if (isManaged(fileName)) {
-    throw new Error("Diese Datei verwaltet der Launcher selbst.");
+    throw new Error(t("Diese Datei verwaltet der Launcher selbst."));
   }
   if (!force) {
     const { jars, offline } = await scan(modsDir);
     const target = jars.find((jar) => jar.fileName === fileName);
     if (offline && (!target || !target.entry)) {
-      return { confirm: "Modrinth ist nicht erreichbar. Ob sich diese Datei wieder installieren lässt, ist unklar." };
+      return { confirm: t("Modrinth ist nicht erreichbar. Ob sich diese Datei wieder installieren lässt, ist unklar.") };
     }
     if (!target || !target.entry) {
-      return { confirm: "Diese Datei ist nicht von Modrinth und lässt sich hier nicht wieder installieren." };
+      return { confirm: t("Diese Datei ist nicht von Modrinth und lässt sich hier nicht wieder installieren.") };
     }
     const users = jars.filter((jar) => jar !== target && jar.entry && jar.entry.dependencies
       .some((d) => d.type === "required"
         && (d.projectId === target.entry.projectId || d.versionId === target.entry.versionId)));
     if (users.length > 0) {
-      return { confirm: `Wird gebraucht von: ${users.map((jar) => jar.entry.title).join(", ")}.` };
+      return { confirm: t("Wird gebraucht von: %s.", users.map((jar) => jar.entry.title).join(", ")) };
     }
   }
   await deleteJar(modsDir, fileName);
@@ -381,4 +369,4 @@ async function remove(modsDir, fileName, force) {
   return {};
 }
 
-module.exports = { list, updates, install, update, replaceWith, addLocal, installDefaults, remove };
+module.exports = { list, updates, install, update, replaceWith, addLocal, isInstalled, remove };

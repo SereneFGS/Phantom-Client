@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import dev.phantom.client.PhantomClient;
+import dev.phantom.client.modules.client.Performance;
 
 /** Zeichenhilfen für ClickGUI und HUD: geglättete runde Ecken, Symbole, Schatten und weiche Übergänge. */
 public final class Draw {
@@ -20,7 +21,7 @@ public final class Draw {
 	/** Symbole in icons.png, in dieser Reihenfolge. */
 	public enum Icon {
 		COMBAT, RENDER, MOVEMENT, PLAYER, UTILITY, HUD, CLIENT, STAR, STAR_OUTLINE, SEARCH, RESET, EDIT, CHEVRON, PHANTOM,
-		CHECK, CLOSE
+		CHECK, CLOSE, SAVE, KEYS, SHARE
 	}
 
 	public static void icon(GuiGraphicsExtractor g, Icon icon, int x, int y, int size, int color) {
@@ -76,6 +77,9 @@ public final class Draw {
 
 	/** Weicher Schatten rund um ein Rechteck, etwas nach unten versetzt. */
 	public static void shadow(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int radius, float strength) {
+		if (Performance.reduced()) {
+			return;
+		}
 		int color = Theme.fade(0x16000000, strength);
 		for (int i = 4; i >= 1; i--) {
 			roundRect(g, x1 - i, y1 - i + 2, x2 + i, y2 + i + 1, radius + i, color);
@@ -85,23 +89,6 @@ public final class Draw {
 	/** Dunkler Kasten des HUDs. */
 	public static void box(GuiGraphicsExtractor g, int x, int y, int w, int h) {
 		roundRect(g, x, y, x + w, y + h, 3, Theme.HUD_BOX);
-	}
-
-	/** Schild in der Welt: farbiger Punkt, Name, Zusatz in Grau. (centerX, bottom) ist die Mitte der Unterkante. */
-	public static void label(GuiGraphicsExtractor g, Font font, float centerX, float bottom, float scale, int rgb,
-		String name, String extra) {
-		int w = font.width(name) + (extra.isEmpty() ? 0 : font.width(extra) + 4) + 16;
-		g.pose().pushMatrix();
-		g.pose().translate(centerX, bottom);
-		g.pose().scale(scale);
-		int x = -w / 2;
-		roundRect(g, x, -13, x + w, 0, 3, Theme.HUD_BOX);
-		roundRect(g, x + 4, -9, x + 9, -4, 2, 0xFF000000 | rgb);
-		g.text(font, name, x + 12, -10, Theme.TEXT, true);
-		if (!extra.isEmpty()) {
-			g.text(font, extra, x + 16 + font.width(name), -10, Theme.TEXT_DIM, true);
-		}
-		g.pose().popMatrix();
 	}
 
 	public static void centered(GuiGraphicsExtractor g, Font font, String text, int centerX, int y, int color) {
@@ -114,6 +101,9 @@ public final class Draw {
 	 * @param speed Anteil pro Sekunde (12 = nach einer Viertelsekunde praktisch am Ziel)
 	 */
 	public static float approach(float current, float target, float seconds, float speed) {
+		if (Performance.reduced()) {
+			return target;
+		}
 		float next = current + (target - current) * (1f - (float) Math.exp(-speed * seconds));
 		return Math.abs(target - next) < 0.003f ? target : next;
 	}

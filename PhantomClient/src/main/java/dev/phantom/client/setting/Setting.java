@@ -1,10 +1,14 @@
 package dev.phantom.client.setting;
 
+import dev.phantom.client.util.Lang;
+
 import java.util.function.BooleanSupplier;
 
 import com.google.gson.JsonElement;
 
 public abstract class Setting<T> {
+	private static int version;
+
 	private final String name;
 	private final String description;
 	protected T value;
@@ -22,8 +26,13 @@ public abstract class Setting<T> {
 		return name;
 	}
 
+	/** Name in der eingestellten Sprache. getName() ist der feste Schlüssel für die Konfiguration. */
+	public String getTitle() {
+		return Lang.tr(name);
+	}
+
 	public String getDescription() {
-		return description;
+		return Lang.tr(description);
 	}
 
 	public T get() {
@@ -31,11 +40,23 @@ public abstract class Setting<T> {
 	}
 
 	public void set(T value) {
-		this.value = value;
+		if (!value.equals(this.value)) {
+			this.value = value;
+			version++;
+		}
+	}
+
+	/** Ändert sich mit jeder geänderten Einstellung. Damit merken Module, dass sie Berechnetes verwerfen müssen. */
+	public static int version() {
+		return version;
 	}
 
 	public T getDefault() {
 		return defaultValue;
+	}
+
+	public boolean isDefault() {
+		return value.equals(defaultValue);
 	}
 
 	public void reset() {

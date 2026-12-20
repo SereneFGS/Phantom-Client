@@ -2,8 +2,12 @@ package dev.phantom.client.modules.render;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
@@ -13,29 +17,35 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import dev.phantom.client.gui.Draw;
+import dev.phantom.client.gui.LabelText;
+import dev.phantom.client.gui.QuadBatch;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
+import dev.phantom.client.module.ModuleRunner;
+import dev.phantom.client.modules.client.Performance;
 import dev.phantom.client.render.Projection;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.setting.Setting;
+import dev.phantom.client.util.ChunkWatcher;
 
 /**
  * Markiert Blöcke mit eigenen Daten (Kisten, Spawner usw.) in allen geladenen Chunks. Welche das sind, bestimmen die
  * Unterklassen StorageESP und SpawnerFinder.
+ *
+ * Ein Chunk wird nur gelesen, wenn er neu ist oder sich darin ein solcher Block geändert hat. Die Funde bleiben in einer
+ * Liste, beim Zeichnen wird nichts mehr gesucht.
  */
 public abstract class BlockEntityFinder extends Module {
-	/** Mehr Schilder auf einmal sind unlesbar, es bleiben die nächsten. */
-	private static final int MAX_LABELS = 80;
-	private static final int SCAN_TICKS = 10;
+	/** Damit nach einem Weltwechsel nicht alle Chunks in einem Tick drankommen. */
+	private static final int CHUNKS_PER_TICK = 48;
 
 	public final ModeSetting mode = add(
 		new ModeSetting("Modus", "Wie die Blöcke markiert werden.", "Beides", "Umriss", "Füllung", "Beides"));
@@ -65,20 +75,72 @@ public abstract class BlockEntityFinder extends Module {
 
 		Entry(String name, int argb, boolean on) {
 			enabled = add(new BoolSetting(name, name + " markieren.", on));
-			color = add(new ColorSetting(name + " Farbe", "", argb)).visibleWhen(enabled::isOn);
+			color = add(new ColorSetting(name + " Farbe", "Farbe der Markierung.", argb)).visibleWhen(enabled::isOn);
 		}
 	}
 
-	private record Hit(AABB box, int rgb, String name) {
+	private static final class Hit {
+		final BlockPos pos;
+		final AABB box;
+		final Vec3 center;
+		final int rgb;
+		final Entry entry;
+		final LabelText label;
+		double distance;
+
+		Hit(BlockPos pos, AABB box, int rgb, Entry entry, String name) {
+			this.pos = pos;
+			this.box = box;
+			this.center = box.getCenter();
+			this.rgb = rgb;
+			this.entry = entry;
+			this.label = new LabelText(name);
+		}
 	}
 
-	private List<Hit> cache = List.of();
+	/** Merkt sich geänderte Chunks, gelesen werden sie im nächsten Tick. */
+	private final ChunkWatcher.Listener watcher = new ChunkWatcher.Listener() {
+		@Override
+		public void chunkLoaded(int x, int z) {
+			dirty.add(ChunkPos.pack(x, z));
+		}
+
+		@Override
+		public void chunkUnloaded(int x, int z) {
+			dirty.remove(ChunkPos.pack(x, z));
+			if (found.remove(ChunkPos.pack(x, z)) != null) {
+				changed = true;
+			}
+		}
+
+		@Override
+		public void blockChanged(BlockPos pos, BlockState before, BlockState after) {
+			if (before != after && (before.hasBlockEntity() || after.hasBlockEntity())) {
+				chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+			}
+		}
+
+		@Override
+		public void blockDataChanged(BlockPos pos) {
+			chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+		}
+	};
+
+	private final Map<Long, List<Hit>> found = new HashMap<>();
+	private final Set<Long> dirty = new HashSet<>();
+	/** Alles, was gezeigt wird, das nächste zuerst. */
+	private List<Hit> shown = List.of();
+	private boolean changed;
+	private Object level;
 	private int timer;
+	private int settingsVersion;
+	private int modulesVersion;
+	private Vec3 sortedAt = Vec3.ZERO;
 
 	protected BlockEntityFinder(String name, String description, boolean showNames) {
 		super(name, description, Category.RENDER);
 		names = add(new BoolSetting("Namen", "Name und Entfernung über den Boxen anzeigen.", showNames));
-		nameScale = add(new NumberSetting("Namen-Größe", "", 0.8, 0.4, 2.0, 0.1).suffix("x")).visibleWhen(names::isOn);
+		nameScale = add(new NumberSetting("Namen-Größe", "Größe der Schilder.", 0.8, 0.4, 2.0, 0.1).suffix("x")).visibleWhen(names::isOn);
 	}
 
 	/** Zu welcher Art gehört der Block? null = nicht markieren. */
@@ -92,53 +154,120 @@ public abstract class BlockEntityFinder extends Module {
 		return blockEntity.getBlockState().getBlock().getName().getString();
 	}
 
-	/** Für jeden Block, der bei einer Suche gefunden wurde. */
-	protected void onFound(BlockEntity blockEntity, Entry entry) {
-	}
-
-	@Override
-	protected void onEnable() {
-		timer = 0;
+	/** Für jeden gezeigten Block, jedes Mal wenn sich die Liste ändert. */
+	protected void onFound(BlockPos pos, String name, Entry entry) {
 	}
 
 	@Override
 	protected void onDisable() {
-		cache = List.of();
+		ChunkWatcher.remove(watcher);
+		clear();
+		level = null;
+	}
+
+	private void clear() {
+		found.clear();
+		dirty.clear();
+		shown = List.of();
+	}
+
+	/** Alle geladenen Chunks neu lesen. */
+	private void readAll() {
+		clear();
+		int radius = Math.max(2, mc.options.getEffectiveRenderDistance()) + 1;
+		ChunkPos center = mc.player.chunkPosition();
+		for (int x = center.x() - radius; x <= center.x() + radius; x++) {
+			for (int z = center.z() - radius; z <= center.z() + radius; z++) {
+				if (mc.level.getChunkSource().hasChunk(x, z)) {
+					dirty.add(ChunkPos.pack(x, z));
+				}
+			}
+		}
+		changed = true;
 	}
 
 	@Override
 	public void onTick() {
 		if (!inGame()) {
-			cache = List.of();
+			clear();
+			level = null;
 			return;
 		}
-		if (timer-- <= 0) {
-			timer = SCAN_TICKS;
-			scan();
+		ChunkWatcher.add(watcher);
+		if (level != mc.level) {
+			level = mc.level;
+			settingsVersion = Setting.version();
+			modulesVersion = ModuleRunner.version();
+			timer = 0;
+			readAll();
+		}
+		Iterator<Long> it = dirty.iterator();
+		for (int i = 0; i < CHUNKS_PER_TICK && it.hasNext(); i++) {
+			read(it.next());
+			it.remove();
+		}
+		if (--timer > 0) {
+			return;
+		}
+		timer = Performance.searchTicks();
+		if (settingsVersion != Setting.version() || modulesVersion != ModuleRunner.version()) {
+			// Farben, Arten oder Reichweite können anders sein, gilt ab der nächsten Runde
+			settingsVersion = Setting.version();
+			modulesVersion = ModuleRunner.version();
+			List<Hit> visible = shown;
+			readAll();
+			shown = visible; // bis dahin nicht flackern
+			timer = 1;
+			return;
+		}
+		// Beim Teleportieren meldet Minecraft die alten Chunks nicht ab
+		if (found.keySet().removeIf(key -> !mc.level.getChunkSource().hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key)))) {
+			changed = true;
+		}
+		Vec3 eye = mc.player.getEyePosition();
+		if (dirty.isEmpty() && (changed || eye.distanceToSqr(sortedAt) > 1)) {
+			changed = false;
+			sortedAt = eye;
+			rebuildShown(eye);
 		}
 	}
 
-	private void scan() {
+	private void read(long key) {
 		List<Hit> hits = new ArrayList<>();
-		int radius = Math.max(2, mc.options.getEffectiveRenderDistance()) + 1;
-		ChunkPos.rangeClosed(mc.player.chunkPosition(), radius)
-			.filter(c -> mc.level.hasChunk(c.x(), c.z()))
-			.map(c -> mc.level.getChunk(c.x(), c.z()))
-			.filter(Objects::nonNull)
-			.forEach((LevelChunk chunk) -> {
-				for (BlockEntity be : chunk.getBlockEntities().values()) {
-					Entry entry = classify(be);
-					if (entry == null || !entry.enabled.isOn() || !inRange(be.getBlockPos())) {
-						continue;
-					}
-					AABB box = boxFor(be);
-					if (box != null) {
-						hits.add(new Hit(box, colorFor(be, entry), nameOf(be)));
-						onFound(be, entry);
-					}
+		int x = ChunkPos.getX(key);
+		int z = ChunkPos.getZ(key);
+		if (mc.level.getChunkSource().hasChunk(x, z)) {
+			for (BlockEntity be : mc.level.getChunk(x, z).getBlockEntities().values()) {
+				Entry entry = classify(be);
+				AABB box = entry == null || !entry.enabled.isOn() ? null : boxFor(be);
+				if (box != null) {
+					hits.add(new Hit(be.getBlockPos().immutable(), box, colorFor(be, entry), entry, nameOf(be)));
 				}
-			});
-		cache = hits;
+			}
+		}
+		if (!hits.isEmpty()) {
+			found.put(key, hits);
+			changed = true;
+		} else if (found.remove(key) != null) {
+			changed = true;
+		}
+	}
+
+	private void rebuildShown(Vec3 eye) {
+		List<Hit> list = new ArrayList<>();
+		for (List<Hit> hits : found.values()) {
+			for (Hit hit : hits) {
+				if (inRange(hit.pos)) {
+					hit.distance = hit.center.distanceToSqr(eye);
+					list.add(hit);
+				}
+			}
+		}
+		list.sort(Comparator.comparingDouble(hit -> hit.distance));
+		shown = list;
+		for (Hit hit : list) {
+			onFound(hit.pos, hit.label.name(), hit.entry);
+		}
 	}
 
 	private boolean inRange(BlockPos pos) {
@@ -175,42 +304,36 @@ public abstract class BlockEntityFinder extends Module {
 
 	@Override
 	public void onRender3D(Render3D r) {
-		boolean outline = !mode.is("Füllung");
-		boolean fill = !mode.is("Umriss");
+		int fill = mode.is("Umriss") ? 0 : fillAlpha.getInt() << 24;
+		int outline = mode.is("Füllung") ? 0 : outlineAlpha.getInt() << 24;
+		float width = lineWidth.getFloat();
 		boolean seeThrough = throughWalls.isOn();
-		for (Hit hit : cache) {
-			if (fill) {
-				r.fillBox(hit.box(), (fillAlpha.getInt() << 24) | hit.rgb(), seeThrough);
-			}
-			if (outline) {
-				r.outlineBox(hit.box(), (outlineAlpha.getInt() << 24) | hit.rgb(), lineWidth.getFloat(), seeThrough);
-			}
-			if (tracers.isOn()) {
-				r.tracer(hit.box().getCenter(), hit.rgb());
+		boolean lines = tracers.isOn();
+		for (Hit hit : shown) {
+			r.box(hit.box, fill == 0 ? 0 : fill | hit.rgb, outline == 0 ? 0 : outline | hit.rgb, width, seeThrough);
+			if (lines) {
+				r.tracer(hit.center, hit.rgb);
 			}
 		}
 	}
 
 	@Override
 	public void onRender2D(GuiGraphicsExtractor g, float partialTicks) {
-		if (!inGame() || !names.isOn() || cache.isEmpty()) {
+		if (!inGame() || !names.isOn() || shown.isEmpty()) {
 			return;
 		}
 		Vec3 eye = mc.player.getEyePosition();
-		List<Hit> nearest = new ArrayList<>(cache);
-		nearest.sort(Comparator.comparingDouble(hit -> hit.box().getCenter().distanceToSqr(eye)));
-		if (nearest.size() > MAX_LABELS) {
-			nearest = nearest.subList(0, MAX_LABELS);
-		}
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
-		for (Hit hit : nearest.reversed()) { // das nächste zuletzt, damit es oben liegt
-			Vec3 center = hit.box().getCenter();
-			double[] s = projector.project(center.x, hit.box().maxY + 0.2, center.z);
-			if (s != null) {
-				Draw.label(g, mc.font, (float) s[0], (float) s[1], nameScale.getFloat(), hit.rgb(), hit.name(),
-					Math.round(center.distanceTo(eye)) + "m");
-				g.guiRenderState.up();
+		QuadBatch batch = QuadBatch.begin();
+		float scale = nameScale.getFloat();
+		// Das nächste zuletzt, damit es oben liegt
+		for (int i = Math.min(shown.size(), Performance.maxLabels()) - 1; i >= 0; i--) {
+			Hit hit = shown.get(i);
+			double[] s = projector.project(hit.center.x, hit.box.maxY + 0.2, hit.center.z);
+			if (s != null && projector.isOnScreen(s, 80)) {
+				batch.label(hit.label.distance(hit.center.distanceTo(eye)), (float) s[0], (float) s[1], scale, hit.rgb);
 			}
 		}
+		batch.end(g);
 	}
 }

@@ -53,7 +53,8 @@ public final class PhantomRenderTypes {
 	public static final RenderPipeline QUADS_DEPTH_PIPELINE = RenderPipelines.register(
 		RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
 			.withLocation(id("pipeline/quads_depth"))
-			.withDepthStencilState(DepthStencilState.DEFAULT)
+			// Keine Tiefe schreiben, dann müssen die Flächen nicht in jedem Bild sortiert werden
+			.withDepthStencilState(new DepthStencilState(DepthStencilState.DEFAULT.depthTest(), false))
 			.withCull(false)
 			.build());
 
@@ -106,12 +107,10 @@ public final class PhantomRenderTypes {
 
 		static final RenderType QUADS_DEPTH = RenderType.create("phantomclient:quads_depth",
 			RenderSetup.builder(QUADS_DEPTH_PIPELINE)
-				.sortOnUpload()
 				.createRenderSetup());
 
 		static final RenderType QUADS_SEE_THROUGH = RenderType.create("phantomclient:quads_see_through",
 			RenderSetup.builder(QUADS_SEE_THROUGH_PIPELINE)
-				.sortOnUpload()
 				.createRenderSetup());
 	}
 

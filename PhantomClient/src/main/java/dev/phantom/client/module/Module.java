@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import dev.phantom.client.hud.Notifications;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.Setting;
+import dev.phantom.client.util.Lang;
 
 public abstract class Module {
 	protected static final Minecraft mc = Minecraft.getInstance();
@@ -47,19 +48,25 @@ public abstract class Module {
 			return;
 		}
 		enabled = state;
-		if (state) {
-			onEnable();
-		} else {
-			onDisable();
+		ModuleRunner.changed();
+		try {
+			if (state) {
+				onEnable();
+			} else {
+				onDisable();
+			}
+		} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+			ModuleRunner.failed(this, state ? "beim Einschalten" : "beim Ausschalten", e);
 		}
 		if (showsNotifications()) {
-			Notifications.push(name, state);
+			Notifications.push(getTitle(), state);
 		}
 	}
 
 	/** Setzt den Zustand ohne Hooks (für das Laden der Konfiguration). */
 	public void setEnabledSilently(boolean state) {
 		enabled = state;
+		ModuleRunner.changed();
 	}
 
 	public boolean isEnabled() {
@@ -70,8 +77,13 @@ public abstract class Module {
 		return name;
 	}
 
+	/** Name in der eingestellten Sprache. getName() ist der feste Schlüssel für die Konfiguration. */
+	public String getTitle() {
+		return Lang.tr(name);
+	}
+
 	public String getDescription() {
-		return description;
+		return Lang.tr(description);
 	}
 
 	public Category getCategory() {

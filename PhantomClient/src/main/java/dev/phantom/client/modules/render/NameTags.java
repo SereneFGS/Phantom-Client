@@ -3,6 +3,8 @@ package dev.phantom.client.modules.render;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,7 +15,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
-import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
@@ -21,6 +22,8 @@ import dev.phantom.client.modules.combat.AntiBot;
 import dev.phantom.client.render.Projection;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.gui.QuadBatch;
+import dev.phantom.client.modules.client.Performance;
 
 /**
  * Kompakte Schilder über Spielern: Name und Leben, darüber kleine Icons mit Rüstung und Items in den Händen.
@@ -86,43 +89,108 @@ public class NameTags extends Module {
 		int guiScale = Math.max(1, mc.getWindow().getGuiScale());
 		float size = crispScale();
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
+		QuadBatch batch = QuadBatch.begin();
 		for (Player player : players) {
 			Vec3 pos = player.getPosition(partialTicks);
 			double[] s = projector.project(pos.x, pos.y + player.getBbHeight() + 0.3, pos.z);
 			if (s == null) {
 				continue;
 			}
-			g.pose().pushMatrix();
+			if (!projector.isOnScreen(s, 200)) {
+				continue;
+			}
 			// Auf ganze Bildschirmpixel legen, damit die Schrift scharf bleibt
-			g.pose().translate(Math.round(s[0] * guiScale) / (float) guiScale, Math.round(s[1] * guiScale) / (float) guiScale);
-			g.pose().scale(size);
-			drawTag(g, player);
-			g.pose().popMatrix();
-			g.guiRenderState.up();
+			drawTag(batch, player, Math.round(s[0] * guiScale) / (float) guiScale, Math.round(s[1] * guiScale) / (float) guiScale, size);
+		}
+		batch.end(g);
+		// Items sind eigene Elemente und kommen über die Flächen
+		for (Tag tag : drawn) {
+			drawItems(g, tag, size);
+		}
+		drawn.clear();
+	}
+
+	/** Inhalt eines Schildes. Wird nur alle paar Ticks neu gebaut (Leistung → Texte alle). */
+	private static final class Tag {
+		String name = "";
+		String hp = "";
+		String extra = "";
+		int nameWidth;
+		int hpWidth;
+		int width;
+		int hpColor;
+		final List<ItemStack> stacks = new ArrayList<>();
+		int updated = Integer.MIN_VALUE;
+		/** Mitte der Unterkante im aktuellen Bild. */
+		float x;
+		float y;
+	}
+
+	private final Map<Integer, Tag> tags = new HashMap<>();
+	private final List<Tag> drawn = new ArrayList<>();
+
+	@Override
+	public void onTick() {
+		if (mc.level == null || mc.player == null) {
+			tags.clear();
+		} else if (mc.player.tickCount % 100 == 0) {
+			tags.keySet().removeIf(id -> mc.level.getEntity(id) == null);
 		}
 	}
 
-	private void drawTag(GuiGraphicsExtractor g, Player player) {
+	@Override
+	protected void onDisable() {
+		tags.clear();
+	}
+
+	private Tag tag(Player player) {
+		Tag tag = tags.computeIfAbsent(player.getId(), id -> new Tag());
+		int age = mc.player.tickCount - tag.updated;
+		if (age >= 0 && age < Performance.textTicks()) {
+			return tag;
+		}
+		tag.updated = mc.player.tickCount;
 		Font font = mc.font;
-		String name = player.getName().getString();
-		String hp = health.isOn() ? Integer.toString(Math.max(1, Math.round(player.getHealth() + player.getAbsorptionAmount())))
-			: "";
-		String extra = extra(player);
-		int w = 7 + font.width(name) + (hp.isEmpty() ? 0 : 4 + font.width(hp)) + (extra.isEmpty() ? 0 : 4 + font.width(extra));
-		int x = -w / 2;
-		Draw.roundRect(g, x, -HEIGHT, x + w, 0, 2, Theme.HUD_BOX);
-		int textX = x + 4;
-		g.text(font, name, textX, -HEIGHT + 2, Theme.TEXT, true);
-		textX += font.width(name) + 4;
-		if (!hp.isEmpty()) {
-			g.text(font, hp, textX, -HEIGHT + 2, healthColor(player), true);
-			textX += font.width(hp) + 4;
-		}
-		if (!extra.isEmpty()) {
-			g.text(font, extra, textX, -HEIGHT + 2, Theme.TEXT_DIM, true);
-		}
+		tag.name = player.getName().getString();
+		tag.hp = health.isOn() ? Integer.toString(Math.max(1, Math.round(player.getHealth() + player.getAbsorptionAmount()))) : "";
+		tag.hpColor = healthColor(player);
+		tag.extra = extra(player);
+		tag.nameWidth = font.width(tag.name);
+		tag.hpWidth = font.width(tag.hp);
+		tag.width = 7 + tag.nameWidth + (tag.hp.isEmpty() ? 0 : 4 + tag.hpWidth)
+			+ (tag.extra.isEmpty() ? 0 : 4 + font.width(tag.extra));
+		tag.stacks.clear();
 		if (items.isOn()) {
-			drawItems(g, player);
+			for (EquipmentSlot slot : SLOTS) {
+				ItemStack stack = player.getItemBySlot(slot);
+				if (!stack.isEmpty()) {
+					tag.stacks.add(stack);
+				}
+			}
+		}
+		return tag;
+	}
+
+	private void drawTag(QuadBatch batch, Player player, float x, float y, float size) {
+		Tag tag = tag(player);
+		tag.x = x;
+		tag.y = y;
+		drawn.add(tag);
+		int left = -tag.width / 2;
+		batch.round(x + left * size, y - HEIGHT * size, x + (left + tag.width) * size, y, 2 * size, Theme.HUD_BOX);
+		float textY = y + (-HEIGHT + 2) * size;
+		int textX = left + 4;
+		batch.text(tag.name, x + textX * size, textY, size, Theme.TEXT);
+		textX += tag.nameWidth + 4;
+		if (!tag.hp.isEmpty()) {
+			batch.text(tag.hp, x + textX * size, textY, size, tag.hpColor);
+			textX += tag.hpWidth + 4;
+		}
+		batch.text(tag.extra, x + textX * size, textY, size, Theme.TEXT_DIM);
+		if (!tag.stacks.isEmpty()) {
+			int w = tag.stacks.size() * ICON + 2;
+			int top = -HEIGHT - ICON - 2;
+			batch.round(x - w / 2 * size, y + top * size, x + (w - w / 2) * size, y + (-HEIGHT - 1) * size, 2 * size, Theme.HUD_BOX);
 		}
 	}
 
@@ -146,24 +214,13 @@ public class NameTags extends Module {
 	}
 
 	/** Haupthand, Rüstung (Kopf bis Füße) und Nebenhand als Reihe über dem Schild. */
-	private static void drawItems(GuiGraphicsExtractor g, Player player) {
-		List<ItemStack> stacks = new ArrayList<>();
-		for (EquipmentSlot slot : SLOTS) {
-			ItemStack stack = player.getItemBySlot(slot);
-			if (!stack.isEmpty()) {
-				stacks.add(stack);
-			}
-		}
-		if (stacks.isEmpty()) {
-			return;
-		}
-		int w = stacks.size() * ICON + 2;
-		int x = -w / 2;
-		int top = -HEIGHT - ICON - 2;
-		Draw.roundRect(g, x, top, x + w, -HEIGHT - 1, 2, Theme.HUD_BOX);
-		for (ItemStack stack : stacks) {
+	private static void drawItems(GuiGraphicsExtractor g, Tag tag, float size) {
+		int x = -(tag.stacks.size() * ICON + 2) / 2;
+		for (ItemStack stack : tag.stacks) {
 			g.pose().pushMatrix();
-			g.pose().translate(x + 1, top + 0.5f);
+			g.pose().translate(tag.x, tag.y);
+			g.pose().scale(size);
+			g.pose().translate(x + 1, -HEIGHT - ICON - 1.5f);
 			g.pose().scale(ICON / 16f);
 			g.item(stack, 0, 0);
 			g.itemDecorations(mc.font, stack, 0, 0);

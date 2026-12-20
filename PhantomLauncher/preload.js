@@ -2,6 +2,10 @@
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("phantom", {
+  language: () => ipcRenderer.invoke("language"),
+  check: () => ipcRenderer.invoke("check"),
+  openLog: () => ipcRenderer.invoke("log:open"),
+  onError: (callback) => ipcRenderer.on("error", (_event, text) => callback(text)),
   state: () => ipcRenderer.invoke("state"),
   release: () => ipcRenderer.invoke("release"),
   play: () => ipcRenderer.invoke("play"),

@@ -11,6 +11,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.PopTracker;
 
@@ -38,7 +39,7 @@ public abstract class ConnectionMixin {
 			shift = At.Shift.BEFORE),
 		cancellable = true, require = 0)
 	private void phantom$backTrack(ChannelHandlerContext ctx, Packet<?> packet, CallbackInfo ci) {
-		if (Modules.BACK_TRACK != null && Modules.BACK_TRACK.intercept(packet)) {
+		if (ModuleRunner.ask(Modules.BACK_TRACK, false, m -> m.intercept(packet))) {
 			ci.cancel();
 		}
 	}

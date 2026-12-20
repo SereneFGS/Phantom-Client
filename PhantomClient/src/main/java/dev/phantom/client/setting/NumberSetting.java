@@ -1,5 +1,7 @@
 package dev.phantom.client.setting;
 
+import dev.phantom.client.util.Lang;
+
 import java.util.Locale;
 
 import com.google.gson.JsonElement;
@@ -31,6 +33,12 @@ public class NumberSetting extends Setting<Double> {
 			v = Math.clamp(v, min, max);
 		}
 		super.set(v);
+	}
+
+	/** Nach dem Runden auf die Schrittweite kann der Wert minimal vom Standard abweichen. */
+	@Override
+	public boolean isDefault() {
+		return Math.abs(value - getDefault()) < 1e-6;
 	}
 
 	public double getMin() {
@@ -70,7 +78,7 @@ public class NumberSetting extends Setting<Double> {
 		} else {
 			text = String.format(Locale.ROOT, "%.2f", value);
 		}
-		return text + suffix;
+		return text + Lang.tr(suffix);
 	}
 
 	@Override

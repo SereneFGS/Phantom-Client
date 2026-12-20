@@ -2,12 +2,14 @@
 const fs = require("fs");
 const path = require("path");
 const config = require("./config");
+const { setLanguage } = require("./lang");
 
 const defaults = {
   ramGb: config.defaultRamGb,
   githubRepo: config.defaultGithubRepo,
   launcherPath: "",
   devMode: false,
+  language: "de",
   installedDefaults: [], // mitgelieferte Mods, die schon einmal installiert wurden
 };
 
@@ -40,6 +42,7 @@ function load(userDataDir) {
   if (current.githubRepo === config.old.githubRepo) {
     current.githubRepo = config.defaultGithubRepo; // das Repository wurde umbenannt
   }
+  setLanguage(current.language);
   return current;
 }
 
@@ -62,10 +65,14 @@ function set(changes) {
   if (typeof changes.devMode === "boolean") {
     next.devMode = changes.devMode;
   }
+  if (changes.language === "de" || changes.language === "en") {
+    next.language = changes.language;
+  }
   if (Array.isArray(changes.installedDefaults)) {
     next.installedDefaults = config.defaultMods.filter((slug) => changes.installedDefaults.includes(slug));
   }
   current = next;
+  setLanguage(current.language);
   if (file) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(current, null, 2));

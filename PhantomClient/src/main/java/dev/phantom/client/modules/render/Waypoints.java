@@ -1,13 +1,13 @@
 package dev.phantom.client.modules.render;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Projection;
@@ -16,12 +16,14 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.waypoints.WaypointManager;
 import dev.phantom.client.waypoints.WaypointManager.Waypoint;
+import dev.phantom.client.gui.LabelText;
+import dev.phantom.client.gui.QuadBatch;
 
 public class Waypoints extends Module {
 	public final BoolSetting beam = add(new BoolSetting("Strahl", "Lichtstrahl in den Himmel über dem Wegpunkt.", true));
 	public final BoolSetting box = add(new BoolSetting("Box", "Box am Wegpunkt.", true));
 	public final BoolSetting labels = add(new BoolSetting("Namen", "Name und Entfernung auf dem Bildschirm.", true));
-	public final NumberSetting labelScale = add(new NumberSetting("Namensgröße", "", 1.0, 0.5, 2.0, 0.1).suffix("x"))
+	public final NumberSetting labelScale = add(new NumberSetting("Namensgröße", "Größe der Schilder.", 1.0, 0.5, 2.0, 0.1).suffix("x"))
 		.visibleWhen(labels::isOn);
 
 	public Waypoints() {
@@ -38,8 +40,7 @@ public class Waypoints extends Module {
 			int c = w.color();
 			if (box.isOn()) {
 				AABB b = new AABB(w.x(), w.y(), w.z(), w.x() + 1, w.y() + 1, w.z() + 1);
-				r.fillBox(b, (50 << 24) | (c & 0xFFFFFF), true);
-				r.outlineBox(b, c, 2f, true);
+				r.box(b, (50 << 24) | (c & 0xFFFFFF), c, 2f, true);
 			}
 			if (beam.isOn()) {
 				Vec3 from = new Vec3(w.x() + 0.5, w.y() + 1, w.z() + 0.5);
@@ -48,6 +49,8 @@ public class Waypoints extends Module {
 			}
 		}
 	}
+
+	private final Map<Waypoint, LabelText> labelCache = new HashMap<>();
 
 	@Override
 	public void onRender2D(GuiGraphicsExtractor g, float pt) {
@@ -58,7 +61,7 @@ public class Waypoints extends Module {
 		if (list.isEmpty()) {
 			return;
 		}
-		Font font = mc.font;
+		QuadBatch batch = QuadBatch.begin();
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
 		float scale = labelScale.getFloat();
 		for (Waypoint w : list) {
@@ -69,9 +72,12 @@ public class Waypoints extends Module {
 			double dx = w.x() + 0.5 - mc.player.getX();
 			double dy = w.y() - mc.player.getY();
 			double dz = w.z() + 0.5 - mc.player.getZ();
-			long dist = Math.round(Math.sqrt(dx * dx + dy * dy + dz * dz));
-			Draw.label(g, font, (float) s[0], (float) s[1], scale, w.color(), w.name(), dist + "m");
-			g.guiRenderState.up();
+			LabelText label = labelCache.computeIfAbsent(w, k -> new LabelText(w.name()));
+			batch.label(label.distance(Math.sqrt(dx * dx + dy * dy + dz * dz)), (float) s[0], (float) s[1], scale, w.color());
+		}
+		batch.end(g);
+		if (labelCache.size() > list.size() + 50) {
+			labelCache.clear(); // gelöschte Wegpunkte vergessen
 		}
 	}
 }

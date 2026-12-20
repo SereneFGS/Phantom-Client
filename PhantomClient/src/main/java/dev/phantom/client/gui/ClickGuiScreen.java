@@ -13,7 +13,6 @@ import java.util.Set;
 import org.lwjgl.glfw.GLFW;
 
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,7 +21,6 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
 import dev.phantom.client.PhantomClient;
 import dev.phantom.client.config.Config;
@@ -35,6 +33,10 @@ import dev.phantom.client.setting.ListSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.setting.Setting;
+import dev.phantom.client.modules.client.Performance;
+import dev.phantom.client.util.KeyConflicts;
+import dev.phantom.client.util.KeyNames;
+import dev.phantom.client.util.Lang;
 
 /**
  * ClickGUI: ein Panel pro Kategorie. Linksklick = an/aus, Rechtsklick = Einstellungen, Mittelklick = Taste belegen,
@@ -94,7 +96,7 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		String title() {
-			return category == null ? "Favoriten" : category.getDisplayName();
+			return category == null ? Lang.tr("Favoriten") : category.getDisplayName();
 		}
 
 		List<Module> modules() {
@@ -297,7 +299,8 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, PACKS
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, RESET, SEARCH,
+		EDIT_HUD, PACKS, PROFILES, KEYBINDS, INTRO
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -336,6 +339,11 @@ public class ClickGuiScreen extends Screen {
 	private int sliderX2;
 
 	private Module binding;
+	/** Tasten, auf denen mehr als eine Sache liegt. */
+	private Set<Integer> duplicateKeys = Set.of();
+	/** Hinweis über der Suche, z. B. nach dem Belegen einer Taste. */
+	private String notice = "";
+	private long noticeUntil;
 
 	private String search = "";
 	private boolean searchFocused;
@@ -359,6 +367,7 @@ public class ClickGuiScreen extends Screen {
 		super.init();
 		updateScale();
 		layoutPanels(viewW, viewH);
+		duplicateKeys = KeyConflicts.duplicates();
 	}
 
 	/**
@@ -395,9 +404,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
-		if (Modules.CLICK_GUI == null || Modules.CLICK_GUI.dim.isOn()) {
-			g.fillGradient(0, 0, width, height, Theme.fade(0x60000000, openAnim), Theme.fade(0xA005050A, openAnim));
-		}
+		MenuScreen.drawBackdrop(g, width, height, openAnim);
 	}
 
 	@Override
@@ -405,8 +412,10 @@ public class ClickGuiScreen extends Screen {
 		long now = System.nanoTime();
 		float dt = Math.min(0.1f, (now - lastFrame) / 1_000_000_000f);
 		lastFrame = now;
-		float speed = 1f - (float) Math.exp(-14f * dt);
-		openAnim = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
+		// Im FPS-Modus springt alles sofort ans Ziel
+		boolean instant = Performance.reduced();
+		float speed = instant ? 1f : 1f - (float) Math.exp(-14f * dt);
+		openAnim = instant ? 1f : Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
 		float ease = 1f - (1f - openAnim) * (1f - openAnim);
 		int mx = (int) (mouseX / viewScale);
 		int my = (int) (mouseY / viewScale);
@@ -452,7 +461,7 @@ public class ClickGuiScreen extends Screen {
 		}
 		List<Module> list = new ArrayList<>();
 		for (Module m : p.modules()) {
-			if (m.getName().toLowerCase(Locale.ROOT).contains(q)) {
+			if (m.getName().toLowerCase(Locale.ROOT).contains(q) || m.getTitle().toLowerCase(Locale.ROOT).contains(q)) {
 				list.add(m);
 			}
 		}
@@ -539,7 +548,7 @@ public class ClickGuiScreen extends Screen {
 			cy = drawModule(g, p, m, x, cy, top, bottom, mx, my, speed, fade);
 		}
 		if (modules.isEmpty()) {
-			g.text(font, "Stern anklicken", x + 9, top + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
+			g.text(font, Lang.tr("Stern anklicken"), x + 9, top + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
 		}
 		g.disableScissor();
 
@@ -620,20 +629,20 @@ public class ClickGuiScreen extends Screen {
 					Theme.fade(starColor, fade * (m.isFavorite() && p.category != null ? 1f : h)));
 				right -= 11;
 			}
-			String key = binding == m ? "..." : m.getKey() >= 0 ? keyName(m.getKey()) : "";
+			String key = binding == m ? "..." : m.getKey() >= 0 ? KeyNames.display(m.getKey()) : "";
 			if (!key.isEmpty()) {
 				right -= font.width(key);
-				g.text(font, key, right, cy + 5, Theme.fade(binding == m ? accent : Theme.TEXT_MUTED, fade), false);
+				g.text(font, key, right, cy + 5, Theme.fade(binding == m ? accent : duplicateKeys.contains(m.getKey()) ? MenuScreen.WARNING : Theme.TEXT_MUTED, fade), false);
 				right -= 4;
 			}
 			int nameColor = m.isEnabled() ? Theme.mix(accent, 0xFFFFFFFF, 0.3f + h * 0.2f)
 				: Theme.mix(Theme.TEXT_DIM, Theme.TEXT, h);
 			int nameX = x + 9 + Math.round(h * 2);
-			g.text(font, fit(m.getName(), right - nameX), nameX, cy + 5, Theme.fade(nameColor, fade), true);
+			g.text(font, fit(m.getTitle(), right - nameX), nameX, cy + 5, Theme.fade(nameColor, fade), true);
 			addHit(new Hit(HitType.MODULE, x, cy, x + W, cy + ROW_H, p, m, null, 0), top, bottom);
 			addHit(new Hit(HitType.FAVORITE, starX - 2, cy, starX + 10, cy + ROW_H, p, m, null, 0), top, bottom);
 			if (overStar) {
-				tooltip = m.isFavorite() ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+				tooltip = Lang.tr(m.isFavorite() ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen");
 			} else if (hovered) {
 				tooltip = m.getDescription();
 			}
@@ -728,7 +737,7 @@ public class ClickGuiScreen extends Screen {
 			}
 		} else if (s instanceof ModeSetting mode) {
 			boolean open = EXPANDED_MODES.contains(mode);
-			String value = fit(mode.get(), (rx - lx) * 2 / 3 - 10);
+			String value = fit(Lang.tr(mode.get()), (rx - lx) * 2 / 3 - 10);
 			int vw = font.width(value) + 10;
 			labelSpace = rx - lx - vw - 5;
 			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, hovered ? 0.5f : 0.25f), fade),
@@ -769,15 +778,26 @@ public class ClickGuiScreen extends Screen {
 			}
 		}
 
-		String label = fit(s.getName(), labelSpace);
+		boolean changed = !s.isDefault();
+		String label = fit(s.getTitle(), labelSpace - (changed ? 11 : 0));
 		g.text(font, label, lx, sy + 3, labelColor, false);
+		boolean overReset = false;
+		if (changed) {
+			// Geänderte Werte haben einen Pfeil hinter dem Namen, der sie zurücksetzt
+			int resetX = lx + font.width(label) + 3;
+			overReset = hovered && my < sy + SET_H && mx >= resetX - 2 && mx < resetX + 9;
+			Draw.icon(g, Draw.Icon.RESET, resetX, sy + 3, 7, Theme.fade(overReset ? Theme.TEXT : Theme.TEXT_MUTED, fade));
+			addHit(new Hit(HitType.RESET, resetX - 2, sy, resetX + 9, sy + SET_H, p, m, s, 0), top, bottom);
+		}
 		// Über aufgeklappten Optionen kein Tooltip, er würde sie verdecken
 		boolean optionsOpen = s instanceof ModeSetting mode && EXPANDED_MODES.contains(mode);
-		if (hovered && !optionsOpen && my < sy + (s instanceof ListSetting ? SET_H : settingHeight(s))) {
-			String description = s.getDescription() == null ? "" : s.getDescription();
+		if (overReset) {
+			tooltip = Lang.tr("Auf den Standard zurücksetzen");
+		} else if (hovered && !optionsOpen && my < sy + (s instanceof ListSetting ? SET_H : settingHeight(s))) {
+			String description = s.getDescription();
 			// Abgekürzte Namen stehen ausgeschrieben im Tooltip
-			tooltip = label.equals(s.getName()) ? description
-				: s.getName() + (description.isEmpty() ? "" : ": " + description);
+			tooltip = label.equals(s.getTitle()) ? description
+				: s.getTitle() + (description.isEmpty() ? "" : ": " + description);
 		}
 	}
 
@@ -795,7 +815,7 @@ public class ClickGuiScreen extends Screen {
 				Draw.roundRect(g, x + 7, oy, x + W - 5, oy + OPTION_H - 1, 3,
 					Theme.fade(selected ? Theme.withAlpha(accent, over ? 0x50 : 0x38) : 0x12FFFFFF, fade));
 			}
-			g.text(font, fit(name, W - 34), x + 14, oy + 2, Theme.fade(selected || over ? Theme.TEXT : Theme.TEXT_DIM, fade),
+			g.text(font, fit(Lang.tr(name), W - 34), x + 14, oy + 2, Theme.fade(selected || over ? Theme.TEXT : Theme.TEXT_DIM, fade),
 				false);
 			if (selected) {
 				Draw.icon(g, Draw.Icon.CHECK, x + W - 15, oy + 2, 7, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, 0.3f), fade));
@@ -826,7 +846,7 @@ public class ClickGuiScreen extends Screen {
 					Theme.fade(favorite ? FAVORITE : overStar ? Theme.TEXT : Theme.TEXT_MUTED, fade));
 			}
 			Draw.roundRect(g, x + 23, oy + 4, x + 27, oy + 8, 2, Theme.fade(0xFF000000 | option.rgb(), fade));
-			String name = fit(option.name(), W - 48);
+			String name = fit(Lang.tr(option.name()), W - 48);
 			g.text(font, name, x + 31, oy + 2, Theme.fade(selected || over ? Theme.TEXT : Theme.TEXT_DIM, fade), false);
 			if (selected) {
 				Draw.icon(g, Draw.Icon.CHECK, x + W - 15, oy + 2, 7, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, 0.3f), fade));
@@ -867,22 +887,46 @@ public class ClickGuiScreen extends Screen {
 		int lx = x + 10;
 		int rx = x + W - 8;
 		boolean hovered = mx >= x && mx < x + W && my >= Math.max(sy, top) && my < Math.min(sy + SET_H, bottom);
-		String value = binding == m ? "Drücken..." : (m.getKey() >= 0 ? keyName(m.getKey()) : "Keine");
+		String value = binding == m ? Lang.tr("Drücken...") : m.getKey() >= 0 ? KeyNames.display(m.getKey()) : Lang.tr("Keine");
+		boolean duplicate = duplicateKeys.contains(m.getKey());
 		int vw = font.width(value);
-		String label = m.isHoldKey() ? "Taste (halten)" : "Taste";
+		String label = Lang.tr(m.isHoldKey() ? "Taste (halten)" : "Taste");
 		g.text(font, label, lx, sy + 3, Theme.fade(hovered ? Theme.TEXT : Theme.TEXT_DIM, fade), false);
-		g.text(font, value, rx - vw, sy + 3, Theme.fade(binding == m ? Theme.accent() : Theme.TEXT_MUTED, fade), false);
+		g.text(font, value, rx - vw, sy + 3, Theme.fade(binding == m ? Theme.accent() : duplicate ? MenuScreen.WARNING : Theme.TEXT_MUTED, fade), false);
 		addHit(new Hit(HitType.KEY, x, sy, x + W, sy + SET_H, p, m, null, 0), top, bottom);
 		if (hovered) {
-			tooltip = "Klicken, dann Taste drücken. Entf = keine Taste, Esc = abbrechen.";
+			tooltip = duplicate ? Lang.tr("Diese Taste löst mehrere Dinge aus: %s", String.join(", ", KeyConflicts.of(m.getKey(), m)))
+				: Lang.tr("Klicken, dann Taste drücken. Entf = keine Taste, Esc = abbrechen.");
 		}
 	}
 
-	/** Suche unten in der Mitte, rechts daneben die Knöpfe. */
+	private record ToolButton(HitType type, Draw.Icon icon, String label, String description) {
+	}
+
+	private static final List<ToolButton> TOOLS = List.of(
+		new ToolButton(HitType.EDIT_HUD, Draw.Icon.EDIT, "HUD bearbeiten", "HUD-Elemente und Menü-Panels verschieben."),
+		new ToolButton(HitType.PACKS, Draw.Icon.RENDER, "Packs", "Texture, Resource, Data und Shader Packs wechseln."),
+		new ToolButton(HitType.PROFILES, Draw.Icon.SAVE, "Profile", "Einstellungen unter einem Namen speichern, laden und austauschen."),
+		new ToolButton(HitType.KEYBINDS, Draw.Icon.KEYS, "Tasten", "Alle Tasten auf einen Blick, mit Warnung bei doppelten."),
+		new ToolButton(HitType.INTRO, Draw.Icon.PHANTOM, "Hilfe", "Kurze Einführung in den Client."));
+	private static final int TOOL_H = 18;
+	private static final int SEARCH_W = 150;
+
+	/** Breite der Leiste mit oder ohne Text auf den Knöpfen. */
+	private int toolbarWidth(boolean labels) {
+		int w = SEARCH_W;
+		for (ToolButton tool : TOOLS) {
+			w += GAP + (labels ? font.width(Lang.tr(tool.label())) + 24 : TOOL_H);
+		}
+		return w;
+	}
+
+	/** Unten in der Mitte: Suche und die Knöpfe, darüber ein Hinweis. */
 	private void drawToolbar(GuiGraphicsExtractor g, int mx, int my) {
-		int w = 150;
-		int h = 18;
-		int x = (viewW - w) / 2;
+		boolean labels = toolbarWidth(true) <= viewW - 20;
+		int w = SEARCH_W;
+		int h = TOOL_H;
+		int x = (viewW - toolbarWidth(labels)) / 2;
 		int y = viewH - 38;
 		float fade = openAnim;
 		boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
@@ -891,38 +935,44 @@ public class ClickGuiScreen extends Screen {
 		Draw.icon(g, Draw.Icon.SEARCH, x + 7, y + 5, 8,
 			Theme.fade(searchFocused ? Theme.accent() : hovered ? Theme.TEXT_DIM : Theme.TEXT_MUTED, fade));
 		if (search.isEmpty() && !searchFocused) {
-			g.text(font, "Modul suchen", x + 20, y + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
+			g.text(font, Lang.tr("Modul suchen"), x + 20, y + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
 		} else {
 			boolean caret = searchFocused && (System.currentTimeMillis() / 500) % 2 == 0;
 			g.text(font, search + (caret ? "_" : ""), x + 20, y + 5, Theme.fade(Theme.TEXT, fade), false);
 		}
 		hits.add(new Hit(HitType.SEARCH, x, y, x + w, y + h, null, null, null, 0));
-		int next = drawButton(g, x + w + GAP, y, h, Draw.Icon.EDIT, "HUD bearbeiten",
-			"HUD-Elemente und Menü-Panels verschieben.", HitType.EDIT_HUD, mx, my);
-		drawButton(g, next, y, h, Draw.Icon.RENDER, "Packs",
-			"Texture, Resource, Data und Shader Packs wechseln.", HitType.PACKS, mx, my);
+		int next = x + w + GAP;
+		for (ToolButton tool : TOOLS) {
+			next = drawButton(g, next, y, labels, tool, mx, my);
+		}
+		if (System.currentTimeMillis() < noticeUntil) {
+			int nw = font.width(notice) + 14;
+			int nx = (viewW - nw) / 2;
+			Draw.roundRect(g, nx, y - 21, nx + nw, y - 5, 5, Theme.TOOLTIP);
+			g.text(font, notice, nx + 7, y - 17, MenuScreen.WARNING, false);
+		}
 	}
 
 	/**
 	 * Knopf mit Symbol und Text, auf schmalen Bildschirmen nur mit Symbol.
 	 * @return x-Position rechts neben dem Knopf
 	 */
-	private int drawButton(GuiGraphicsExtractor g, int x, int y, int h, Draw.Icon icon, String label, String description,
-		HitType type, int mx, int my) {
-		boolean wide = viewW >= 560;
+	private int drawButton(GuiGraphicsExtractor g, int x, int y, boolean wide, ToolButton tool, int mx, int my) {
+		int h = TOOL_H;
+		String label = Lang.tr(tool.label());
 		int w = wide ? font.width(label) + 24 : h;
 		boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
-		float a = hover(type, hovered, 0.25f);
+		float a = hover(tool, hovered, Performance.reduced() ? 1f : 0.25f);
 		Draw.shadow(g, x, y, x + w, y + h, 6, openAnim);
 		Draw.roundRect(g, x, y, x + w, y + h, 6, Theme.fade(Theme.PANEL, openAnim));
 		Draw.roundRect(g, x, y, x + w, y + h, 6, Theme.fade(Theme.withAlpha(Theme.accent(), 0x50), openAnim * a));
-		Draw.icon(g, icon, x + (wide ? 7 : (w - 8) / 2), y + 5, 8, Theme.fade(Theme.mix(Theme.TEXT_DIM, Theme.TEXT, a), openAnim));
+		Draw.icon(g, tool.icon(), x + (wide ? 7 : (w - 8) / 2), y + 5, 8, Theme.fade(Theme.mix(Theme.TEXT_DIM, Theme.TEXT, a), openAnim));
 		if (wide) {
 			g.text(font, label, x + 18, y + 5, Theme.fade(Theme.mix(Theme.TEXT_DIM, Theme.TEXT, a), openAnim), false);
 		}
-		hits.add(new Hit(type, x, y, x + w, y + h, null, null, null, 0));
+		hits.add(new Hit(tool.type(), x, y, x + w, y + h, null, null, null, 0));
 		if (hovered) {
-			tooltip = description;
+			tooltip = Lang.tr(tool.description());
 		}
 		return x + w + GAP;
 	}
@@ -934,7 +984,7 @@ public class ClickGuiScreen extends Screen {
 		Draw.icon(g, Draw.Icon.PHANTOM, x, y - 1, 10, Theme.fade(Theme.accent(), openAnim));
 		g.text(font, PhantomClient.NAME, x + 13, y, Theme.fade(Theme.TEXT, openAnim), true);
 		g.text(font, version, viewW - font.width(version) - 5, y, Theme.fade(Theme.TEXT_MUTED, openAnim), true);
-		g.text(font, "Links: an/aus  •  Rechts: Optionen  •  Mitte: Taste", 6, y, Theme.fade(Theme.TEXT_MUTED, openAnim),
+		g.text(font, Lang.tr("Links: an/aus  •  Rechts: Optionen  •  Mitte: Taste"), 6, y, Theme.fade(Theme.TEXT_MUTED, openAnim),
 			true);
 	}
 
@@ -945,46 +995,7 @@ public class ClickGuiScreen extends Screen {
 		if (dragging != null || activeSlider != null || activeColor != null) {
 			return;
 		}
-		List<FormattedCharSequence> lines = font.split(Component.literal(tooltip), 220);
-		int w = 0;
-		for (FormattedCharSequence line : lines) {
-			w = Math.max(w, font.width(line));
-		}
-		w += 12;
-		int h = lines.size() * 10 + 7;
-		int x = Math.max(2, Math.min(mx + 10, viewW - w - 2));
-		int y = my + 12 + h > viewH ? my - h - 4 : my + 12;
-		Draw.shadow(g, x, y, x + w, y + h, 4, 1f);
-		Draw.roundRect(g, x, y, x + w, y + h, 4, Theme.TOOLTIP);
-		Draw.roundRect(g, x + 2, y + 4, x + 3, y + h - 4, 0, Theme.accent());
-		for (int i = 0; i < lines.size(); i++) {
-			g.text(font, lines.get(i), x + 7, y + 4 + i * 10, Theme.TEXT, false);
-		}
-	}
-
-	private static String keyName(int key) {
-		String special = switch (key) {
-			case GLFW.GLFW_KEY_RIGHT_SHIFT -> "RSHIFT";
-			case GLFW.GLFW_KEY_LEFT_SHIFT -> "LSHIFT";
-			case GLFW.GLFW_KEY_RIGHT_CONTROL -> "RCTRL";
-			case GLFW.GLFW_KEY_LEFT_CONTROL -> "LCTRL";
-			case GLFW.GLFW_KEY_RIGHT_ALT -> "RALT";
-			case GLFW.GLFW_KEY_LEFT_ALT -> "LALT";
-			case GLFW.GLFW_KEY_TAB -> "TAB";
-			case GLFW.GLFW_KEY_CAPS_LOCK -> "CAPS";
-			case GLFW.GLFW_KEY_SPACE -> "SPACE";
-			case GLFW.GLFW_KEY_INSERT -> "INS";
-			case GLFW.GLFW_KEY_HOME -> "HOME";
-			case GLFW.GLFW_KEY_END -> "END";
-			case GLFW.GLFW_KEY_PAGE_UP -> "PGUP";
-			case GLFW.GLFW_KEY_PAGE_DOWN -> "PGDN";
-			default -> null;
-		};
-		if (special != null) {
-			return special;
-		}
-		String name = InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString().toUpperCase(Locale.ROOT);
-		return name.length() > 8 ? name.substring(0, 8) : name;
+		MenuScreen.drawTooltip(g, font, tooltip, mx, my, viewW, viewH);
 	}
 
 	// ---------------------------------------------------------------- Panels im Modus "HUD bearbeiten"
@@ -1139,6 +1150,7 @@ public class ClickGuiScreen extends Screen {
 						mx, my, button);
 				}
 			}
+			case RESET -> hit.setting().reset();
 			case BOOL -> ((BoolSetting) hit.setting()).toggle();
 			case NUMBER -> {
 				NumberSetting n = (NumberSetting) hit.setting();
@@ -1204,6 +1216,9 @@ public class ClickGuiScreen extends Screen {
 			case SEARCH -> searchFocused = true;
 			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(this));
 			case PACKS -> minecraft.setScreen(new PacksScreen(this));
+			case PROFILES -> minecraft.setScreen(new ProfilesScreen(this));
+			case KEYBINDS -> minecraft.setScreen(new KeybindsScreen(this));
+			case INTRO -> minecraft.setScreen(new WelcomeScreen(this));
 		}
 	}
 
@@ -1229,6 +1244,16 @@ public class ClickGuiScreen extends Screen {
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
+	private void bind(Module m, int key) {
+		m.setKey(key);
+		duplicateKeys = KeyConflicts.duplicates();
+		List<String> others = KeyConflicts.of(key, m);
+		if (!others.isEmpty()) {
+			notice = Lang.tr("Taste %s ist doppelt belegt: %s", KeyNames.display(key), m.getTitle() + ", " + String.join(", ", others));
+			noticeUntil = System.currentTimeMillis() + 6000;
+		}
+	}
+
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		int key = event.key();
@@ -1236,11 +1261,8 @@ public class ClickGuiScreen extends Screen {
 		if (binding != null) {
 			if (key == GLFW.GLFW_KEY_ESCAPE) {
 				binding = null;
-			} else if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
-				binding.setKey(-1);
-				binding = null;
 			} else {
-				binding.setKey(key);
+				bind(binding, key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE ? -1 : key);
 				binding = null;
 			}
 			return true;

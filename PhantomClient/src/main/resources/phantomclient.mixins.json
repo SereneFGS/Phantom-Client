@@ -8,6 +8,7 @@
     "CameraMixin",
     "ClientCommonPacketListenerImplMixin",
     "ClientInputMixin",
+    "ClientLevelMixin",
     "ClientPacketListenerMixin",
     "ConnectionMixin",
     "CreateWorldScreenMixin",
@@ -39,7 +40,11 @@
     "ParticleEngineMixin",
     "PlayerMixin",
     "ScreenEffectRendererMixin",
-    "SectionOcclusionGraphMixin"
+    "SectionOcclusionGraphMixin",
+    "SodiumBlockContextMixin",
+    "SodiumBlockRendererMixin",
+    "SodiumFluidRendererMixin",
+    "SodiumSectionManagerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -32,7 +32,8 @@ module.exports = {
   releaseJarPattern: /^(?:phantom|tryhide)-client-\d+\.\d+\.\d+\.jar$/i,
 
   // Werden beim ersten SPIELEN einmal installiert (Modrinth-Namen). Danach gehören sie dir, wie jeder andere Mod
-  defaultMods: ["xaeros-minimap", "xaeros-world-map"],
+  // Iris vor Sodium: Iris bringt die Sodium-Version mit, mit der es läuft
+  defaultMods: ["iris", "sodium", "lithium", "xaeros-minimap", "xaeros-world-map"],
 
   // Datenversion und Pack-Formate von Minecraft 26.1.2, aus der version.json in der Minecraft-Jar.
   // lastOld: bis zu diesem Format reicht pack_format, danach sind min_format und max_format Pflicht

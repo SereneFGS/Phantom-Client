@@ -51,14 +51,13 @@ public class SpawnerFinder extends BlockEntityFinder {
 	}
 
 	@Override
-	protected void onFound(BlockEntity be, Entry entry) {
+	protected void onFound(BlockPos pos, String name, Entry entry) {
 		if (level != mc.level) {
 			level = mc.level; // andere Welt oder Dimension, andere Koordinaten
 			reported.clear();
 		}
-		BlockPos pos = be.getBlockPos();
-		if (entry == spawners && message.isOn() && reported.add(pos.immutable())) {
-			Chat.info(nameOf(be) + " bei " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
+		if (entry == spawners && message.isOn() && reported.add(pos)) {
+			Chat.info("%s bei %s %s %s", name, pos.getX(), pos.getY(), pos.getZ());
 		}
 	}
 }

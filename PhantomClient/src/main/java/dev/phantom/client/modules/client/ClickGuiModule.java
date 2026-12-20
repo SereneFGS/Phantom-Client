@@ -9,8 +9,17 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Lang;
 
 public class ClickGuiModule extends Module {
+	public final ModeSetting language = add(new ModeSetting("Sprache", "Sprache des Clients / language of the client.", "Deutsch",
+		"Deutsch", "English") {
+		@Override
+		public void set(String value) {
+			super.set(value);
+			Lang.setEnglish(value.equals("English"));
+		}
+	});
 	public final ModeSetting preset = add(new ModeSetting("Farbschema", "Fertige Farben oder eigene Farben.", "Lila",
 		"Lila", "Ozean", "Smaragd", "Feuer", "Gold", "Rosa", "Eigene"));
 	public final ColorSetting accent = add(new ColorSetting("Akzentfarbe", "Hauptfarbe des Clients.", 0xFF8B5CFF))
@@ -26,12 +35,14 @@ public class ClickGuiModule extends Module {
 		"Größe dieses Menüs, unabhängig von der GUI-Größe in Minecraft. Wirkt beim nächsten Öffnen.", "Automatisch",
 		"Automatisch", "Klein", "Mittel", "Groß", "Sehr groß"));
 	public final BoolSetting dim = add(new BoolSetting("Abdunkeln", "Dunkelt das Spiel hinter dem GUI ab.", true));
+	public final BoolSetting blur = add(new BoolSetting("Unschärfe",
+		"Macht das Spiel hinter den Menüs unscharf. Wie stark, steht in den Minecraft-Optionen unter Barrierefreiheit.", true));
 	public final NumberSetting panelRows = add(new NumberSetting("Panel-Höhe",
 		"So viele Module zeigt ein Panel auf einmal. Den Rest erreichst du mit dem Mausrad.", 8, 4, 30, 1));
 	public final BoolSetting singlePanel = add(new BoolSetting("Nur ein Panel offen",
 		"Klappst du ein Panel per Rechtsklick auf, klappen die anderen zu.", true));
 	public final BoolSetting descriptions = add(
-		new BoolSetting("Beschreibungen", "Zeigt beim Drüberfahren eine Beschreibung des Moduls.", true));
+		new BoolSetting("Beschreibungen", "Zeigt beim Drüberfahren, was ein Modul oder eine Einstellung macht.", true));
 
 	public ClickGuiModule() {
 		super("ClickGUI", "Öffnet dieses Menü. Taste im Menü per Mittelklick ändern.", Category.CLIENT);

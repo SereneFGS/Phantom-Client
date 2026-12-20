@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ServerData;
 
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.util.PopTracker;
+import dev.phantom.client.util.Lang;
 
 /** Infos zur aktuellen Sitzung: Spielzeit, Server, Tode, gelaufene Strecke, Totems. */
 public class SessionInfo extends HudModule {
@@ -76,28 +77,20 @@ public class SessionInfo extends HudModule {
 		if (server != null && server.ip != null) {
 			return server.ip;
 		}
-		return "Einzelspieler";
+		return Lang.tr("Einzelspieler");
 	}
 
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
 		Font font = mc.font;
-		long secs = lastLevel == null ? 0 : (System.currentTimeMillis() - start) / 1000;
-		String time = String.format(Locale.ROOT, "%02d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60);
-		String walked = distance >= 1000 ? String.format(Locale.ROOT, "%.2f km", distance / 1000.0)
-			: Math.round(distance) + " m";
-		List<String[]> rows = new ArrayList<>();
-		rows.add(new String[] {"Spielzeit", time});
-		rows.add(new String[] {"Server", serverName()});
-		rows.add(new String[] {"Tode", Integer.toString(deaths)});
-		rows.add(new String[] {"Gelaufen", walked});
-		rows.add(new String[] {"Totems", Integer.toString(Math.max(0, PopTracker.ownPops() - popsAtStart))});
-
-		int labelW = 0;
-		int valueW = 0;
-		for (String[] row : rows) {
-			labelW = Math.max(labelW, font.width(row[0]));
-			valueW = Math.max(valueW, font.width(row[1]));
+		if (textDue()) {
+			rows = buildRows();
+			labelW = 0;
+			valueW = 0;
+			for (String[] row : rows) {
+				labelW = Math.max(labelW, font.width(row[0]));
+				valueW = Math.max(valueW, font.width(row[1]));
+			}
 		}
 		int w = labelW + valueW + 18;
 		int h = rows.size() * 11 + 6;
@@ -110,5 +103,23 @@ public class SessionInfo extends HudModule {
 		}
 		width = w + 4;
 		height = h + 4;
+	}
+
+	private List<String[]> rows = List.of();
+	private int labelW;
+	private int valueW;
+
+	private List<String[]> buildRows() {
+		long secs = lastLevel == null ? 0 : (System.currentTimeMillis() - start) / 1000;
+		String time = String.format(Locale.ROOT, "%02d:%02d:%02d", secs / 3600, (secs / 60) % 60, secs % 60);
+		String walked = distance >= 1000 ? String.format(Locale.ROOT, "%.2f km", distance / 1000.0)
+			: Math.round(distance) + " m";
+		List<String[]> rows = new ArrayList<>();
+		rows.add(new String[] {Lang.tr("Spielzeit"), time});
+		rows.add(new String[] {"Server", serverName()});
+		rows.add(new String[] {Lang.tr("Tode"), Integer.toString(deaths)});
+		rows.add(new String[] {Lang.tr("Gelaufen"), walked});
+		rows.add(new String[] {"Totems", Integer.toString(Math.max(0, PopTracker.ownPops() - popsAtStart))});
+		return rows;
 	}
 }

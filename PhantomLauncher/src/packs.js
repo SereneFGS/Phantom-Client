@@ -12,6 +12,7 @@ const config = require("./config");
 const game = require("./game");
 const nbt = require("./nbt");
 const packinfo = require("./packinfo");
+const { t } = require("./lang");
 
 const LIBRARY = ""; // Weltname der Sammlung
 const AUTO_FILE = "neue-welten.json";
@@ -22,14 +23,14 @@ const idOf = (name) => "file/" + name;
 
 function checkName(name) {
   if (typeof name !== "string" || !name || name === "." || name === ".." || /[\\/:*?"<>|]/.test(name)) {
-    throw new Error("Ungültiger Name.");
+    throw new Error(t("Ungültiger Name."));
   }
   return name;
 }
 
 function checkKind(kind) {
   if (!Object.hasOwn(KIND_NAMES, kind)) {
-    throw new Error("Unbekannte Pack-Art.");
+    throw new Error(t("Unbekannte Pack-Art."));
   }
 }
 
@@ -163,8 +164,7 @@ async function isWorldOpen(gameDir, world) {
 
 async function requireWorldClosed(gameDir, world) {
   if (await isWorldOpen(gameDir, world)) {
-    throw new Error("Diese Welt ist gerade in Minecraft geöffnet. Verlass sie zuerst oder wechsle die Packs im Spiel "
-      + "(Rechts-Shift → Packs).");
+    throw new Error(t("Diese Welt ist gerade in Minecraft geöffnet. Verlass sie zuerst oder wechsle die Packs im Spiel (Rechts-Shift → Packs)."));
   }
 }
 
@@ -172,7 +172,7 @@ async function readLevel(gameDir, world) {
   const file = nbt.parse(await fs.readFile(levelFile(gameDir, world)));
   const data = file.root.get("Data");
   if (!data || data.type !== nbt.COMPOUND) {
-    throw new Error("Die level.dat dieser Welt ist nicht lesbar.");
+    throw new Error(t("Die level.dat dieser Welt ist nicht lesbar."));
   }
   const packs = data.value.get("DataPacks");
   const map = packs && packs.type === nbt.COMPOUND ? packs.value : new Map();
@@ -343,7 +343,7 @@ async function change(gameDir, kind, world, name, edit) {
   await requireChangeable(gameDir, kind, world);
   const files = await listFiles(folder(gameDir, kind, world));
   if (!files.includes(name)) {
-    throw new Error("Dieses Pack gibt es nicht mehr.");
+    throw new Error(t("Dieses Pack gibt es nicht mehr."));
   }
   const enabled = await enabledNames(gameDir, kind, world, files);
   await saveEnabled(gameDir, kind, world, await edit(enabled), files);
@@ -406,31 +406,31 @@ async function add(gameDir, kind, world, sources) {
     try {
       const isFolder = (await fs.stat(source)).isDirectory();
       if (!isFolder && !/\.zip$/i.test(name)) {
-        throw new Error("Nur ZIP-Dateien und Ordner sind Packs.");
+        throw new Error(t("Nur ZIP-Dateien und Ordner sind Packs."));
       }
       const { kinds } = await packinfo.info(source);
       if (kinds.length === 0) {
-        throw new Error("Darin ist kein Pack zu erkennen.");
+        throw new Error(t("Darin ist kein Pack zu erkennen."));
       }
       const target = kinds.includes(kind) ? kind : kinds[0];
       const dir = folder(gameDir, target, target === "data" ? world : undefined);
       const targetName = isFolder ? name : name.replace(/\.zip$/i, ".zip"); // Minecraft erkennt nur kleines .zip
       if (path.resolve(source) === path.resolve(dir, targetName) || await exists(path.join(dir, targetName))) {
-        throw new Error("Ein Pack mit diesem Namen gibt es dort schon.");
+        throw new Error(t("Ein Pack mit diesem Namen gibt es dort schon."));
       }
       if (path.resolve(dir).startsWith(path.resolve(source) + path.sep)) {
-        throw new Error("Dieser Ordner enthält den Spielordner.");
+        throw new Error(t("Dieser Ordner enthält den Spielordner."));
       }
       await copyPack(source, dir, targetName);
-      added.push(target === kind ? targetName : `${targetName} (unter ${KIND_NAMES[target]})`);
+      added.push(target === kind ? targetName : t("%s (unter %s)", targetName, KIND_NAMES[target]));
     } catch (error) {
       problems.push(`${name}: ${error.message}`);
     }
   }
   if (added.length === 0) {
-    throw new Error(problems.join(" ") || "Nichts ausgewählt.");
+    throw new Error(problems.join(" ") || t("Nichts ausgewählt."));
   }
-  return { message: [`Hinzugefügt: ${added.join(", ")}.`, ...problems].join(" ") };
+  return { message: [t("Hinzugefügt: %s.", added.join(", ")), ...problems].join(" ") };
 }
 
 /** Kopiert ein Data Pack aus der Sammlung in eine Welt. */
@@ -438,7 +438,7 @@ async function addFromLibrary(gameDir, world, name) {
   checkName(world);
   const dir = folder(gameDir, "data", world);
   if (await exists(path.join(dir, checkName(name)))) {
-    throw new Error("Dieses Pack ist schon in der Welt.");
+    throw new Error(t("Dieses Pack ist schon in der Welt."));
   }
   await copyPack(path.join(folder(gameDir, "data", LIBRARY), name), dir, name);
 }
@@ -471,7 +471,7 @@ async function remove(gameDir, kind, world, name, trash) {
   try {
     await trash(path.join(dir, name));
   } catch {
-    throw new Error("Das Pack ließ sich nicht löschen. Vielleicht benutzt Minecraft es gerade.");
+    throw new Error(t("Das Pack ließ sich nicht löschen. Vielleicht benutzt Minecraft es gerade."));
   }
 }
 

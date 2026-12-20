@@ -19,6 +19,8 @@ public class Watermark extends HudModule {
 	public final BoolSetting showFps = add(new BoolSetting("FPS", "Zeigt die FPS neben dem Logo.", true));
 	public final BoolSetting showTime = add(new BoolSetting("Uhrzeit", "Zeigt die aktuelle Uhrzeit.", false));
 
+	private final List<String> info = new ArrayList<>();
+
 	public Watermark() {
 		super("Watermark", "Client-Logo oben links.", 0.0, 0.0);
 		setEnabledSilently(true);
@@ -32,13 +34,15 @@ public class Watermark extends HudModule {
 
 		String first = PhantomClient.NAME.substring(0, PhantomClient.NAME.indexOf(' '));
 		String second = PhantomClient.NAME.substring(first.length() + 1);
-		List<String> info = new ArrayList<>();
-		info.add(PhantomClient.VERSION);
-		if (showFps.isOn()) {
-			info.add(mc.getFps() + " fps");
-		}
-		if (showTime.isOn()) {
-			info.add(LocalTime.now().format(TIME));
+		if (textDue()) {
+			info.clear();
+			info.add(PhantomClient.VERSION);
+			if (showFps.isOn()) {
+				info.add(mc.getFps() + " fps");
+			}
+			if (showTime.isOn()) {
+				info.add(LocalTime.now().format(TIME));
+			}
 		}
 
 		int h = 17;

@@ -58,42 +58,66 @@ public final class Config {
 		JsonObject root = new JsonObject();
 		JsonObject modules = new JsonObject();
 		for (Module m : Modules.all()) {
-			JsonObject obj = new JsonObject();
-			if (m.savesState()) {
-				obj.addProperty("enabled", m.isEnabled());
-			}
-			obj.addProperty("key", m.getKey());
-			if (m.isFavorite()) {
-				obj.addProperty("favorite", true);
-			}
-			JsonObject settings = new JsonObject();
-			for (Setting<?> s : m.getSettings()) {
-				settings.add(s.getName(), s.toJson());
-			}
-			obj.add("settings", settings);
-			modules.add(m.getName(), obj);
+			modules.add(m.getName(), moduleToJson(m));
 		}
 		root.add("modules", modules);
 		root.add(PANELS_KEY, ClickGuiScreen.savePanels());
-
+		root.addProperty("introShown", introShown);
+		root.addProperty("profile", Profiles.active());
 		try {
-			// Erst in eine zweite Datei schreiben. Stürzt das Spiel dabei ab, bleibt die alte heil
-			Files.createDirectories(file().getParent());
-			Path temp = file().resolveSibling(file().getFileName() + ".tmp");
-			try (Writer w = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-				GSON.toJson(root, w);
-			}
-			Files.move(temp, file(), StandardCopyOption.REPLACE_EXISTING);
+			write(file(), root);
 		} catch (IOException e) {
 			PhantomClient.LOGGER.warn("Konnte Konfiguration nicht speichern", e);
 		}
 	}
 
+	/** Schreibt erst in eine zweite Datei. Stürzt das Spiel dabei ab, bleibt die alte heil. */
+	static void write(Path path, JsonObject root) throws IOException {
+		Files.createDirectories(path.getParent());
+		Path temp = path.resolveSibling(path.getFileName() + ".tmp");
+		try (Writer w = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
+			GSON.toJson(root, w);
+		}
+		Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	static JsonObject moduleToJson(Module m) {
+		JsonObject obj = new JsonObject();
+		if (m.savesState()) {
+			obj.addProperty("enabled", m.isEnabled());
+		}
+		obj.addProperty("key", m.getKey());
+		if (m.isFavorite()) {
+			obj.addProperty("favorite", true);
+		}
+		JsonObject settings = new JsonObject();
+		for (Setting<?> s : m.getSettings()) {
+			settings.add(s.getName(), s.toJson());
+		}
+		obj.add("settings", settings);
+		return obj;
+	}
+
+	/** Wurde die Einführung schon gezeigt? Wer den Client schon benutzt hat, braucht sie nicht. */
+	private static boolean introShown;
+
+	/** @return true genau einmal: beim allerersten Start */
+	public static boolean takeIntro() {
+		boolean show = !introShown;
+		introShown = true;
+		return show;
+	}
+
 	public static void load() {
 		Path path = file();
 		if (!Files.exists(path)) {
+			// Erster Start: Sprache vom Launcher übernehmen
+			if ("en".equals(System.getProperty("phantom.language"))) {
+				Modules.CLICK_GUI.language.set("English");
+			}
 			return;
 		}
+		introShown = true;
 		try (Reader r = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
 			JsonElement parsed = JsonParser.parseReader(r);
 			if (!parsed.isJsonObject()) {
@@ -114,6 +138,12 @@ public final class Config {
 					}
 				}
 			}
+			if (root.has("introShown")) {
+				introShown = bool(root, "introShown");
+			}
+			if (root.has("profile") && root.get("profile").isJsonPrimitive()) {
+				Profiles.setActive(root.get("profile").getAsString());
+			}
 			if (root.has(PANELS_KEY) && root.get(PANELS_KEY).isJsonObject()) {
 				ClickGuiScreen.loadPanels(root.getAsJsonObject(PANELS_KEY));
 			}
@@ -133,6 +163,15 @@ public final class Config {
 	}
 
 	private static void loadModule(Module m, JsonObject obj) {
+		settingsFromJson(m, obj);
+		m.setFavorite(bool(obj, "favorite"));
+		if (m.savesState() && obj.has("enabled")) {
+			m.setEnabledSilently(bool(obj, "enabled"));
+		}
+	}
+
+	/** Einstellungen und Taste eines Moduls. Was fehlt, bleibt, wie es ist. */
+	static void settingsFromJson(Module m, JsonObject obj) {
 		if (obj.has("settings") && obj.get("settings").isJsonObject()) {
 			JsonObject settings = obj.getAsJsonObject("settings");
 			for (Setting<?> s : m.getSettings()) {
@@ -145,9 +184,9 @@ public final class Config {
 		if (obj.has("key")) {
 			m.setKey(obj.get("key").getAsInt());
 		}
-		m.setFavorite(obj.has("favorite") && obj.get("favorite").getAsBoolean());
-		if (m.savesState() && obj.has("enabled")) {
-			m.setEnabledSilently(obj.get("enabled").getAsBoolean());
-		}
+	}
+
+	static boolean bool(JsonObject obj, String key) {
+		return obj.has(key) && obj.get(key).isJsonPrimitive() && obj.get(key).getAsBoolean();
 	}
 }

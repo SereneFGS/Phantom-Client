@@ -16,6 +16,7 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
 import dev.phantom.client.gui.Draw;
+import dev.phantom.client.util.Lang;
 
 /** Warnt, wenn Rüstung oder das Item in der Hand fast kaputt ist. */
 public class DurabilityWarning extends Module {
@@ -74,7 +75,7 @@ public class DurabilityWarning extends Module {
 				continue;
 			}
 			warned.put(slot, true);
-			String text = slotName(slot) + " (" + stack.getHoverName().getString() + ") hat nur noch " + percent + "%!";
+			String text = Lang.tr("%s (%s) hat nur noch %s%%!", Lang.tr(slotName(slot)), stack.getHoverName().getString(), percent);
 			if (chat.isOn()) {
 				Chat.info("\u00a7c" + text);
 			}

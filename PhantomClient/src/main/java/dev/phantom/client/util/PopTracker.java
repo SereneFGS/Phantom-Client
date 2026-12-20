@@ -55,8 +55,11 @@ public final class PopTracker {
 		if (module == null || !module.isEnabled() || (self && !module.own.isOn())) {
 			return;
 		}
-		String who = self ? "Du hast" : "\u00a7e" + player.getName().getString() + "\u00a7r hat";
-		Chat.info(who + " \u00a7c" + count + "\u00a7r " + (count == 1 ? "Totem" : "Totems") + " verbraucht.");
+		if (self) {
+			Chat.info("Du hast §c%s§r Totems verbraucht.", count);
+		} else {
+			Chat.info("§e%s§r hat §c%s§r Totems verbraucht.", player.getName().getString(), count);
+		}
 	}
 
 	public static void tick() {
@@ -79,8 +82,11 @@ public final class PopTracker {
 			var module = Modules.POP_COUNTER;
 			boolean self = player == mc.player;
 			if (module != null && module.isEnabled() && module.deaths.isOn() && (!self || module.own.isOn())) {
-				String who = self ? "Du bist" : "\u00a7e" + NAMES.getOrDefault(e.getKey(), "?") + "\u00a7r ist";
-				Chat.info(who + " nach \u00a7c" + e.getValue() + "\u00a7r Totems gestorben.");
+				if (self) {
+					Chat.info("Du bist nach §c%s§r Totems gestorben.", e.getValue());
+				} else {
+					Chat.info("§e%s§r ist nach §c%s§r Totems gestorben.", NAMES.getOrDefault(e.getKey(), "?"), e.getValue());
+				}
 			}
 			it.remove();
 		}

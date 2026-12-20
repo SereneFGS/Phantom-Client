@@ -4,7 +4,10 @@ const fsSync = require("fs");
 const path = require("path");
 const { spawn, execFile } = require("child_process");
 const config = require("./config");
+const jarinfo = require("./jarinfo");
+const { isLocked } = require("./errors");
 const { getJson, download } = require("./net");
+const { t } = require("./lang");
 
 const versionId = `fabric-loader-${config.loaderVersion}-${config.minecraftVersion}`;
 
@@ -29,6 +32,17 @@ async function listDir(dir) {
 // Fabric
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Ist Fabric vollständig da? Eine halbe oder leere JSON-Datei zählt nicht. */
+function fabricReady(mcDir) {
+  const base = path.join(mcDir, "versions", versionId, versionId);
+  try {
+    const profile = JSON.parse(fsSync.readFileSync(base + ".json", "utf8"));
+    return Array.isArray(profile.libraries) && !!profile.mainClass && fsSync.existsSync(base + ".jar");
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Legt die Fabric-Version im Ordner versions an, genau wie der offizielle Fabric-Installer: Profil-JSON von
  * meta.fabricmc.net speichern plus eine leere Jar. Vanilla 26.1.2 und die Bibliotheken lädt der Minecraft Launcher
@@ -38,7 +52,7 @@ async function listDir(dir) {
 async function installFabric(mcDir) {
   const dir = path.join(mcDir, "versions", versionId);
   const jsonFile = path.join(dir, versionId + ".json");
-  if (await exists(jsonFile)) {
+  if (fabricReady(mcDir)) {
     return false;
   }
   const url = `https://meta.fabricmc.net/v2/versions/loader/${config.minecraftVersion}/${config.loaderVersion}/profile/json`;
@@ -53,6 +67,11 @@ async function installFabric(mcDir) {
 // Fabric API
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Gibt es die Jar, und lässt sie sich lesen? */
+async function isIntact(file) {
+  return await exists(file) && !!(await jarinfo.read(file));
+}
+
 /**
  * Holt die neueste Fabric API für die Minecraft-Version von Modrinth. Ältere Fabric-API-Jars werden entfernt.
  * @returns {Promise<boolean>} true, wenn eine neue Datei geladen wurde
@@ -62,15 +81,25 @@ async function installFabricApi(modsDir) {
     game_versions: JSON.stringify([config.minecraftVersion]),
     loaders: JSON.stringify(["fabric"]),
   });
-  const versions = await getJson(`https://api.modrinth.com/v2/project/fabric-api/version?${query}`);
+  let versions;
+  try {
+    versions = await getJson(`https://api.modrinth.com/v2/project/fabric-api/version?${query}`);
+  } catch (error) {
+    if ((await jarinfo.readAll(modsDir)).some((jar) => config.fabricApiJarPattern.test(jar.fileName))) {
+      console.error("Fabric API", error); // die vorhandene reicht zum Spielen
+      return false;
+    }
+    throw error;
+  }
   if (!Array.isArray(versions) || versions.length === 0) {
-    throw new Error(`Keine Fabric API für Minecraft ${config.minecraftVersion} gefunden.`);
+    throw new Error(t("Keine Fabric API für Minecraft %s gefunden.", config.minecraftVersion));
   }
   const file = versions[0].files.find((f) => f.primary) || versions[0].files[0];
   const fileName = path.basename(file.filename);
-  const isNew = !(await exists(path.join(modsDir, fileName)));
+  const target = path.join(modsDir, fileName);
+  const isNew = !(await isIntact(target));
   if (isNew) {
-    await download(file.url, path.join(modsDir, fileName));
+    await download(file.url, target, { name: "Fabric API", hash: `sha512:${file.hashes.sha512}` });
   }
   for (const old of await listDir(modsDir)) {
     if (old !== fileName && config.fabricApiJarPattern.test(old)) {
@@ -99,8 +128,8 @@ async function removeOtherClients(modsDir, keep) {
       try {
         await fs.rm(path.join(modsDir, f), { force: true });
       } catch (error) {
-        if (["EBUSY", "EPERM", "EACCES"].includes(error.code)) {
-          throw new Error(`${f} wird gerade benutzt. Schließ zuerst Minecraft.`);
+        if (isLocked(error)) {
+          throw new Error(t("%s wird gerade benutzt. Schließ zuerst Minecraft.", f));
         }
         throw error;
       }
@@ -145,19 +174,20 @@ async function replaceClient(modsDir, name, write) {
 }
 
 /**
- * Lädt die Client-Jar aus einem GitHub-Release, falls sie noch nicht da ist.
+ * Lädt die Client-Jar aus einem GitHub-Release, falls sie noch nicht da oder beschädigt ist.
  * @returns {Promise<boolean>} true, wenn eine neue Version geladen wurde
  */
 async function installClient(modsDir, asset) {
   const name = path.basename(asset.name);
   if (!config.clientJarPattern.test(name)) {
-    throw new Error(`Die Jar im Release muss "phantom-client-<version>.jar" heißen, nicht "${asset.name}".`);
+    throw new Error(t("Die Jar im Release muss \"phantom-client-<version>.jar\" heißen, nicht \"%s\".", asset.name));
   }
-  if (await exists(path.join(modsDir, name))) {
+  if (await isIntact(path.join(modsDir, name))) {
     await removeOtherClients(modsDir, name);
     return false;
   }
-  await replaceClient(modsDir, name, (temp) => download(asset.url, temp));
+  await replaceClient(modsDir, name, (temp) =>
+    download(asset.url, temp, { name: `Phantom Client ${name.replace(/^.*?-client-|\.jar$/gi, "")}`, hash: asset.hash }));
   return true;
 }
 
@@ -181,10 +211,23 @@ function currentGameDir(mcDir) {
   return !fsSync.existsSync(dir) && fsSync.existsSync(old) ? old : dir;
 }
 
-function javaArgs(ramGb) {
-  // Die Standard-Argumente des Minecraft Launchers, nur mit eigenem Arbeitsspeicher
-  return `-Xmx${ramGb}G -XX:+UnlockExperimentalVMOptions -XX:+UseG1GC -XX:G1NewSizePercent=20 `
-    + "-XX:G1ReservePercent=20 -XX:MaxGCPauseMillis=50 -XX:G1HeapRegionSize=32M";
+function javaArgs({ ramGb, language }) {
+  return [
+    // Gleich die Hälfte holen, damit der Speicher nicht mitten im Spiel wachsen muss
+    `-Xms${Math.max(1, Math.floor(ramGb / 2))}G`,
+    `-Xmx${ramGb}G`,
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+IgnoreUnrecognizedVMOptions", // ein anderes Java startet dann trotzdem
+    "-XX:+UseG1GC",
+    "-XX:MaxGCPauseMillis=50",
+    "-XX:G1NewSizePercent=20",
+    "-XX:G1ReservePercent=20",
+    // 32 MB, der Wert des Minecraft Launchers, teilt wenig Speicher in zu wenige Stücke
+    `-XX:G1HeapRegionSize=${ramGb > 8 ? 16 : 8}M`,
+    "-XX:+UseCompactObjectHeaders", // Objekte brauchen weniger Platz, ab Java 25
+    "-XX:+PerfDisableSharedMem", // keine Ruckler durch die Messdatei von Java auf der Festplatte
+    ...(language === "en" ? ["-Dphantom.language=en"] : []), // Vorgabe für den ersten Start des Clients
+  ].join(" ");
 }
 
 async function readProfiles(mcDir) {
@@ -197,13 +240,13 @@ async function readProfiles(mcDir) {
 }
 
 /** Muss das Profil neu geschrieben werden (fehlt, andere Version, anderer Arbeitsspeicher ...)? */
-async function profileNeedsUpdate(mcDir, gameDir, ramGb) {
+async function profileNeedsUpdate(mcDir, gameDir, options) {
   const data = await readProfiles(mcDir);
   const profile = data && data.profiles && data.profiles[config.profileId];
   return !profile
     || profile.lastVersionId !== versionId
     || profile.gameDir !== gameDir
-    || profile.javaArgs !== javaArgs(ramGb)
+    || profile.javaArgs !== javaArgs(options)
     || !profile.icon;
 }
 
@@ -212,21 +255,21 @@ async function profileNeedsUpdate(mcDir, gameDir, ramGb) {
  * angelegt. Andere Profile bleiben unverändert. Ein altes Tryhide-Profil wird samt Spielordner (Welten, Server, Mods)
  * übernommen: Ordner und Profil wechseln zusammen, damit das Profil nie auf einen falschen Ordner zeigt.
  */
-async function writeProfile(mcDir, ramGb, iconDataUri) {
+async function writeProfile(mcDir, options, iconDataUri) {
   const gameDir = path.join(mcDir, config.gameDirName);
   const oldDir = currentGameDir(mcDir);
   if (oldDir !== gameDir) {
     try {
       await fs.rename(oldDir, gameDir);
     } catch (error) {
-      if (["EBUSY", "EPERM", "EACCES"].includes(error.code)) {
-        throw new Error("Der Spielordner wird gerade benutzt. Schließ zuerst Minecraft und offene Ordnerfenster.");
+      if (isLocked(error)) {
+        throw new Error(t("Der Spielordner wird gerade benutzt. Schließ zuerst Minecraft und offene Ordnerfenster."));
       }
       throw error;
     }
   }
   try {
-    await saveProfile(mcDir, gameDir, ramGb, iconDataUri);
+    await saveProfile(mcDir, gameDir, options, iconDataUri);
   } catch (error) {
     if (oldDir !== gameDir) {
       await fs.rename(gameDir, oldDir);
@@ -235,7 +278,7 @@ async function writeProfile(mcDir, ramGb, iconDataUri) {
   }
 }
 
-async function saveProfile(mcDir, gameDir, ramGb, iconDataUri) {
+async function saveProfile(mcDir, gameDir, options, iconDataUri) {
   const file = path.join(mcDir, "launcher_profiles.json");
   let data = await readProfiles(mcDir);
   if (await exists(file)) {
@@ -259,7 +302,7 @@ async function saveProfile(mcDir, gameDir, ramGb, iconDataUri) {
     lastVersionId: versionId,
     gameDir,
     icon: iconDataUri,
-    javaArgs: javaArgs(ramGb),
+    javaArgs: javaArgs(options),
   };
   await fs.mkdir(gameDir, { recursive: true });
   await fs.writeFile(file, JSON.stringify(data, null, 2));
@@ -281,6 +324,8 @@ function officialLauncherRunning() {
   });
 }
 
+const STORE_PACKAGE = "Microsoft.4297127D64EC6_8wekyb3d8bbwe";
+
 function launcherCandidates() {
   const programFilesX86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const programFiles = process.env.ProgramFiles || "C:\\Program Files";
@@ -292,6 +337,16 @@ function launcherCandidates() {
   ];
 }
 
+/** Eigener Pfad aus den Einstellungen oder einer der üblichen Orte, sonst null. */
+function findOfficialLauncher(customPath) {
+  return [customPath, ...launcherCandidates()].find((p) => p && fsSync.existsSync(p)) || null;
+}
+
+/** Ist der Launcher aus dem Microsoft Store installiert? */
+function hasStoreLauncher() {
+  return !!process.env.LOCALAPPDATA && fsSync.existsSync(path.join(process.env.LOCALAPPDATA, "Packages", STORE_PACKAGE));
+}
+
 /**
  * Öffnet den offiziellen Minecraft Launcher: eigener Pfad aus den Einstellungen, dann die üblichen
  * Installationsorte, zuletzt die Version aus dem Microsoft Store.
@@ -301,12 +356,15 @@ function openOfficialLauncher(customPath) {
   if (process.platform !== "win32") {
     return false;
   }
-  const exe = [customPath, ...launcherCandidates()].find((p) => p && fsSync.existsSync(p));
+  const exe = findOfficialLauncher(customPath);
+  if (!exe && !hasStoreLauncher()) {
+    return false;
+  }
   try {
     if (exe) {
       spawn(exe, [], { detached: true, stdio: "ignore" }).unref();
     } else {
-      spawn("explorer.exe", ["shell:AppsFolder\\Microsoft.4297127D64EC6_8wekyb3d8bbwe!Minecraft"], {
+      spawn("explorer.exe", [`shell:AppsFolder\\${STORE_PACKAGE}!Minecraft`], {
         detached: true,
         stdio: "ignore",
       }).unref();
@@ -320,6 +378,9 @@ function openOfficialLauncher(customPath) {
 module.exports = {
   versionId,
   exists,
+  fabricReady,
+  findOfficialLauncher,
+  hasStoreLauncher,
   installFabric,
   installFabricApi,
   isDevJar,

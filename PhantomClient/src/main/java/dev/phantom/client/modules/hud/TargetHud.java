@@ -15,6 +15,7 @@ import dev.phantom.client.gui.Theme;
 import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.util.PvpStats;
+import dev.phantom.client.util.Lang;
 
 /**
  * Zeigt Infos zu deinem aktuellen Gegner: Name, Leben, Rüstung, Entfernung.
@@ -92,13 +93,13 @@ public class TargetHud extends HudModule {
 		String diff;
 		int diffColor;
 		if (health < myHealth - 0.5f) {
-			diff = "Vorteil";
+			diff = Lang.tr("Vorteil");
 			diffColor = 0x69F0AE;
 		} else if (health > myHealth + 0.5f) {
-			diff = "Nachteil";
+			diff = Lang.tr("Nachteil");
 			diffColor = 0xFF5252;
 		} else {
-			diff = "Gleich";
+			diff = Lang.tr("Gleich");
 			diffColor = 0xFFD740;
 		}
 		String info = String.format(Locale.ROOT, "%.1f\u2764  %.1fm", health, dist);

@@ -27,6 +27,7 @@ import dev.phantom.client.util.Blocks;
 import dev.phantom.client.util.Placement;
 import dev.phantom.client.util.Rotations;
 import dev.phantom.client.util.SlotSwap;
+import dev.phantom.client.util.Lang;
 
 /**
  * Baut beim Laufen Blöcke unter dich.
@@ -427,7 +428,7 @@ public class Scaffold extends Module {
 		}
 		Font font = mc.font;
 		int slot = Placement.findSlot(Blocks::isBuildingBlock);
-		String text = slot < 0 ? "Keine Blöcke" : Integer.toString(count);
+		String text = slot < 0 ? Lang.tr("Keine Blöcke") : Integer.toString(count);
 		int w = font.width(text) + (slot < 0 ? 10 : 26);
 		int x = g.guiWidth() / 2 - w / 2;
 		int y = g.guiHeight() / 2 + 12;

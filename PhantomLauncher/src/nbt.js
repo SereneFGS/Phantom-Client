@@ -4,6 +4,7 @@
 // Ein Wert ist { type, value }: compound (10) → Map, list (9) → { item, values }, sonst Buffer.
 // Schlüssel der Maps sind byteweise gelesen (latin1); die von Minecraft bestehen nur aus einfachen Buchstaben.
 const zlib = require("zlib");
+const { t } = require("./lang");
 
 const BYTE = 1;
 const STRING = 8;
@@ -19,7 +20,7 @@ function parse(file) {
 
   const take = (length) => {
     if (length < 0 || pos + length > data.length) {
-      throw new Error("Die NBT-Datei ist beschädigt.");
+      throw new Error(t("Die NBT-Datei ist beschädigt."));
     }
     pos += length;
     return data.subarray(pos - length, pos);
@@ -55,11 +56,11 @@ function parse(file) {
       }
       return map;
     }
-    throw new Error("Die NBT-Datei ist beschädigt.");
+    throw new Error(t("Die NBT-Datei ist beschädigt."));
   }
 
   if (take(1)[0] !== COMPOUND) {
-    throw new Error("Das ist keine NBT-Datei.");
+    throw new Error(t("Das ist keine NBT-Datei."));
   }
   const name = takeName();
   return { name, gzipped, root: readValue(COMPOUND) };

@@ -4,10 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Two independent projects, connected only by the client jar and version numbers:
 
-- `PhantomClient/`: Fabric client mod (Java 25, Minecraft 26.1.2) with ClickGUI, HUD and about 100 modules.
+- `PhantomClient/`: Fabric client mod (Java 25, Minecraft 26.1.2) with ClickGUI, HUD and about 120 modules.
 - `PhantomLauncher/`: Electron app that installs Fabric, Fabric API and the client jar, then opens the official Minecraft Launcher.
 
-UI text, setting names, log messages, comments and READMEs are in German; identifiers are in English. Java uses tabs. Keep to this.
+UI text, setting names, log messages, comments and READMEs are written in German in the code; identifiers are in English. Both projects translate at display time (see **Language**). Java uses tabs. Keep to this.
 
 ## Commands
 
@@ -33,7 +33,7 @@ To try a local client jar through the launcher: Einstellungen → "Jar selbst au
 
 ## Client architecture
 
-`PhantomClient.onInitializeClient` registers everything and drives all modules: `onTick` (end of client tick), `onRender3D` (`LevelRenderEvents.END_MAIN`) and `onRender2D` (through `HudRenderer`). Only enabled modules are called, and a `RuntimeException` in one is logged without stopping the others.
+`PhantomClient.onInitializeClient` registers everything. `module/ModuleRunner` drives the modules: `onTick` (end of client tick), `onInteract`, `onRender3D` (`LevelRenderEvents.END_MAIN`) and `onRender2D` (through `HudRenderer`). It keeps a list per hook with only the enabled modules that override it, so disabled modules cost nothing. Errors are logged, shown as a notification, and after 10 errors in 10 seconds the module is switched off. Mixins call modules through `ModuleRunner.guard` or `ModuleRunner.ask(module, fallback, ...)` for the same protection.
 
 **Modules** (`module/`, `modules/<category>/`) extend `Module`, or one of these:
 - `ActionModule`: runs once when enabled, then turns itself off (meant for key binds).
@@ -43,7 +43,15 @@ To add a module, create the class and `register` it in `Modules.init()`. If a mi
 
 **Settings** are fields declared as `add(new BoolSetting(...))`, and likewise for Number, Mode, Color and List. A new setting type also needs handling in `ClickGuiScreen`, which switches on `instanceof`.
 
-**Config** (`config/phantomclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values.
+**Performance rules:**
+- Never scan blocks or block entities per frame. `util/ChunkWatcher` reports loaded, unloaded and changed chunks; `util/ChunkScanner` searches blocks in the background; `BlockEntityFinder` (StorageESP, SpawnerFinder) caches finds per chunk. Teleporting fires no unload event, and `level.hasChunk` is always true on the client, so check with `level.getChunkSource().hasChunk`.
+- Draw many HUD shapes through one `gui/QuadBatch`; each separate GUI element is compared with all others.
+- No new objects per frame. HUD text is rebuilt only when `HudModule.textDue()` says so.
+- `modules/client/Performance` ("Leistung") holds the FPS mode and the search intervals. Its "Modul-Zeiten anzeigen" overlay shows the time per module.
+
+**Language:** `util/Lang.tr("German text", values...)` translates through `assets/phantomclient/lang_en.json` (key = German text, `%s` in the same order). Module and setting names, descriptions and modes are translated automatically by `getTitle()`. Add an entry for every new text; a missing one stays German. Logic, config and `getName()` always use the German name.
+
+**Config** (`config/phantomclient.json`) is keyed by the displayed module and setting names, and mode values are stored as their displayed text. Renaming any of them silently drops users' saved values. `config/Profiles` stores several module configurations as files in `config/phantomclient-profile`; the Client category is not part of a profile.
 
 **Loading config skips `onEnable`**: it uses `setEnabledSilently`. A module that is restored as enabled must not depend on state set up in `onEnable`; initialise it lazily or override `savesState()` to return false.
 
@@ -58,7 +66,9 @@ Every attack, manual or from a module, goes through `MultiPlayerGameMode.attack`
 
 `ConnectionMixin` runs on the network thread, so anything it calls (`BackTrack.intercept`, `PopTracker`) must be thread-safe. Packet handlers in `ClientPacketListener` run first on the network thread and again on the game thread; `ClientPacketListenerMixin` only acts on the latter.
 
-Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indigo (an internal class, targeted by name), fluids, lightmap and occlusion.
+Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indigo and Sodium (`Sodium*Mixin`, internal classes targeted by name with `@Pseudo` and `require = 0`), fluids, lightmap and occlusion. The launcher ships Sodium, Iris and Lithium, so check rendering changes with and without them.
+
+**Screens** extend `gui/MenuScreen` (packs, profiles, key overview, introduction); `ClickGuiScreen` is separate.
 
 **Rendering:** `Render3D` takes world coordinates, batches boxes and lines for the frame, and draws them in `flush()`. Its `seeThrough` flag selects the pipeline without a depth test. `PhantomRenderTypes.init()` must run early so the pipelines are registered before the first resource reload.
 
@@ -73,8 +83,10 @@ Waypoints, block search, junk list and macros each have a manager class with its
 ## Launcher architecture
 
 - `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
+- Texts go through `t("German text", values...)` (`src/lang.js`, in the window `renderer/lang.js`) and are translated by `src/lang_en.json`; fixed texts in `index.html` are looked up there too. The launcher passes `-Dphantom.language=en` as the client's default for its first start.
+- Throw `Error` with a readable text for expected problems. `src/errors.js` turns technical errors into readable ones, `src/log.js` copies every `console.error` to `launcher.log` in the user data folder. Downloads (`src/net.js`) report their progress to the window by themselves.
 - The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.phantom`) and the call in `renderer/app.js`.
-- The "Mods" area (`src/mods.js`, `src/modrinth.js`, `renderer/mods.js`) treats the mods folder as the truth about what is installed. `src/modlist.js` caches what each jar is (Modrinth IDs, dependencies) in `mods.json` in the user data folder, matched by SHA-512; unknown jars are looked up through Modrinth's `version_files`. Anything that changes the mods folder goes through `exclusive()` in `main.js`. Play may only replace jars matching `fabricApiJarPattern` or `clientJarPattern`; every other mod changes only on a click in the Mods area. Never commit third-party mod jars.
+- The "Mods" area (`src/mods.js`, `src/modrinth.js`, `renderer/mods.js`) treats the mods folder as the truth about what is installed. `src/modlist.js` caches what each jar is (Modrinth IDs, dependencies) in `mods.json` in the user data folder, matched by SHA-512; unknown jars are looked up through Modrinth's `version_files`. Anything that changes the mods folder goes through `exclusive()` in `main.js`. Play may only replace jars matching `fabricApiJarPattern` or `clientJarPattern`; every other mod changes only on a click in the Mods area. The bundled mods (`defaultMods`, `src/defaults.js`) are downloaded from Modrinth once on the first play and then belong to the user; an existing Sodium is never replaced for Iris. Never commit third-party mod jars.
 - Packs (`src/packs.js`, `src/packinfo.js`, `renderer/packs.js`) edit `options.txt`, `level.dat` and the Iris config, so they only write while the game is closed (`src/game.js`). In the game, `PacksScreen` and `packs/` do the same job; the data pack library (`datapacks/` and `neue-welten.json` in the game directory) is shared by both, so keep the format in step. `src/shadermods.js` switches Iris and Sodium by renaming to `.jar.aus`, and Sodium stays on the version Iris depends on.
 - Modrinth API rules: keep the identifying `userAgent` in `src/config.js`, batch and cache lookups, and stay under 300 requests per minute.
 - Launcher self-updates (`src/updater.js`, electron-updater) only run in the packaged app. Every release must carry `latest.yml` and the installer's `.blockmap`, and the installer name must not contain spaces (GitHub renames such files, which breaks `latest.yml`). A locally built installer has the `package.json` version, so it updates itself to the latest release.

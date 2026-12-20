@@ -1,29 +1,32 @@
 // Oberfläche des Launchers. Läuft ohne Node-Zugriff, alles geht über window.phantom (siehe preload.js).
 "use strict";
 
-const api = window.phantom;
-const $ = (id) => document.getElementById(id);
 
 let currentSettings = null;
 let releasePage = null;
 let toastTimer = null;
+let totalRamGb = 0;
 
 function setStatus(text, kind) {
   const el = $("statusText");
-  el.textContent = text || "Bereit";
+  el.textContent = text || t("Bereit");
   el.className = "status-text" + (kind ? " " + kind : "");
 }
 
 function setProgress(percent) {
-  $("barFill").style.width = Math.max(0, Math.min(100, percent || 0)) + "%";
+  const width = Math.max(0, Math.min(100, percent || 0)) + "%";
+  $("barFill").style.width = width;
+  $("toastBar").style.width = width;
 }
 
-function toast(text) {
+/** Kurze Meldung unten. download: mit Ladebalken, bleibt bis zur nächsten Meldung stehen. */
+function toast(text, download) {
   const el = $("toast");
-  el.textContent = text;
+  $("toastText").textContent = text;
+  $("toastTrack").classList.toggle("hidden", !download);
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 3500);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), download ? 20000 : 2500 + text.length * 45);
 }
 
 // --- Neuigkeiten: Release-Text von GitHub als einfaches Markdown (ohne innerHTML, damit nichts eingeschleust wird)
@@ -75,36 +78,35 @@ function renderMarkdown(container, markdown) {
 }
 
 async function loadNews() {
-  $("newsTitle").textContent = "Wird geladen …";
+  $("newsTitle").textContent = t("Wird geladen …");
   $("newsDate").textContent = "";
   $("newsBody").replaceChildren();
   $("btnGithub").classList.add("hidden");
 
   const result = await api.release();
   if (!result.ok) {
-    $("newsTitle").textContent = "GitHub nicht erreichbar";
+    $("newsTitle").textContent = t("GitHub nicht erreichbar");
     renderMarkdown($("newsBody"), result.error || "");
     return;
   }
   const release = result.release;
   if (!release) {
-    $("newsTitle").textContent = "Noch kein Release";
+    $("newsTitle").textContent = t("Noch kein Release");
     renderMarkdown($("newsBody"),
-      `Im Repository **${currentSettings.githubRepo}** gibt es noch kein Release.\n\n`
-      + "Lege auf GitHub ein Release an und hänge die Datei phantom-client-<version>.jar an. "
-      + "Bis dahin kannst du die Jar unter Einstellungen selbst auswählen.");
+      t("Im Repository **%s** gibt es noch kein Release.", currentSettings.githubRepo) + "\n\n"
+      + t("Bis dahin kannst du die Client-Jar unter Einstellungen selbst auswählen."));
     return;
   }
   $("newsTitle").textContent = release.name || release.version;
   if (release.publishedAt) {
-    $("newsDate").textContent = new Date(release.publishedAt).toLocaleDateString("de-DE", {
+    $("newsDate").textContent = new Date(release.publishedAt).toLocaleDateString(locale(), {
       day: "numeric", month: "long", year: "numeric",
     });
   }
-  renderMarkdown($("newsBody"), release.notes || "Keine Beschreibung.");
+  renderMarkdown($("newsBody"), release.notes || t("Keine Beschreibung."));
   if (!release.asset) {
     const warn = document.createElement("p");
-    warn.textContent = "Achtung: An diesem Release hängt keine phantom-client-…jar.";
+    warn.textContent = t("Achtung: An diesem Release hängt keine phantom-client-…jar.");
     $("newsBody").prepend(warn);
   }
   releasePage = release.pageUrl;
@@ -119,21 +121,34 @@ function showSettings(settings) {
   $("ramSlider").value = settings.ramGb;
   $("ramValue").textContent = settings.ramGb + " GB";
   $("repoInput").value = settings.githubRepo;
-  $("launcherPath").textContent = settings.launcherPath || "Wird automatisch gesucht";
+  $("launcherPath").textContent = settings.launcherPath || t("Wird automatisch gesucht");
   $("devMode").checked = settings.devMode;
+  $("languageSelect").value = settings.language;
+  showRamHint();
+}
+
+function showRamHint() {
+  const ram = parseInt($("ramSlider").value, 10);
+  $("ramValue").textContent = ram + " GB";
+  $("ramHint").textContent = ram > 8
+    ? t("So viel braucht der Client nicht. Zu viel Speicher macht das Aufräumen von Java langsamer.")
+    : ram < 3 ? t("Das ist knapp, es kann ruckeln.")
+      : t("Empfohlen: 4 GB, mit vielen Mods oder großer Sichtweite 6 GB. Dein PC hat %s GB.", totalRamGb);
 }
 
 async function refreshState() {
   const state = await api.state();
+  totalRamGb = state.totalRamGb;
+  $("ramSlider").max = Math.max(state.maxRamGb, state.settings.ramGb);
   showSettings(state.settings);
   $("mcVersion").textContent = state.minecraftVersion;
   $("profileName").textContent = state.profileName;
   $("launcherVersion").textContent = "Launcher " + state.launcherVersion;
   // Version aus dem Dateinamen, damit hier immer steht, was wirklich im Mods-Ordner liegt
   const version = /^(?:phantom|tryhide)-client-(.+)\.jar$/i.exec(state.installedClient || "")?.[1];
-  $("installedClient").textContent = !version ? "noch nicht" : /^\d/.test(version) ? `v${version}` : version;
+  $("installedClient").textContent = !version ? t("noch nicht") : /^\d/.test(version) ? `v${version}` : version;
   if (!state.minecraftFound) {
-    setStatus("Kein Minecraft-Ordner gefunden. Starte einmal den offiziellen Launcher.", "error");
+    setStatus(t("Kein Minecraft-Ordner gefunden. Starte einmal den offiziellen Launcher."), "error");
   }
 }
 
@@ -145,10 +160,10 @@ async function updateClient() {
   if (!result.ok) {
     return; // ohne Internet steht das schon bei den Neuigkeiten, SPIELEN versucht es wieder
   }
-  $("clientHint").textContent = result.pending ? `Update auf ${result.pending} beim nächsten SPIELEN` : "";
+  $("clientHint").textContent = result.pending ? t("Update auf %s beim nächsten SPIELEN", result.pending) : "";
   $("clientHint").classList.toggle("hidden", !result.pending);
   if (result.updated) {
-    toast(`Client ${result.updated} wurde installiert.`);
+    toast(t("Client %s wurde installiert.", result.updated));
     await refreshState();
   }
 }
@@ -157,7 +172,7 @@ async function updateClient() {
 
 $("btnPlay").addEventListener("click", async () => {
   $("btnPlay").disabled = true;
-  setStatus("Wird vorbereitet …");
+  setStatus(t("Wird vorbereitet …"));
   setProgress(3);
   const result = await api.play();
   $("btnPlay").disabled = false;
@@ -174,7 +189,10 @@ $("btnPlay").addEventListener("click", async () => {
   await refreshState();
 });
 
-api.onProgress(({ text, percent }) => {
+api.onProgress(({ text, percent, download }) => {
+  if (download && document.querySelector(".modal:not(.hidden)")) {
+    toast(text, true); // der Balken auf der Startseite ist gerade verdeckt
+  }
   if (text) {
     setStatus(text);
   }
@@ -195,23 +213,38 @@ $("btnSettings").addEventListener("click", () => {
   $("settingsModal").classList.remove("hidden");
 });
 $("btnSettingsClose").addEventListener("click", () => $("settingsModal").classList.add("hidden"));
-$("ramSlider").addEventListener("input", () => {
-  $("ramValue").textContent = $("ramSlider").value + " GB";
-});
+$("ramSlider").addEventListener("input", showRamHint);
+
+/** Speichert Einstellungen. Klappt das nicht, sagt eine Meldung, warum. */
+async function save(changes) {
+  const result = await api.saveSettings(changes);
+  if (!result.ok) {
+    toast(result.error);
+  }
+  return result.settings;
+}
 
 $("btnSaveSettings").addEventListener("click", async () => {
   const repoBefore = currentSettings.githubRepo;
-  const saved = await api.saveSettings({
+  const languageBefore = currentSettings.language;
+  const saved = await save({
     ramGb: parseInt($("ramSlider").value, 10),
     githubRepo: $("repoInput").value,
     devMode: $("devMode").checked,
+    language: $("languageSelect").value,
   });
+  if (!saved) {
+    return;
+  }
+  if (saved.language !== languageBefore) {
+    return; // der Hauptprozess lädt die Seite in der neuen Sprache neu
+  }
   showSettings(saved);
   $("settingsModal").classList.add("hidden");
   if ($("repoInput").value.trim() && saved.githubRepo !== $("repoInput").value.trim()) {
-    toast("Das Repository muss so aussehen: Name/Repo");
+    toast(t("Das Repository muss so aussehen: Name/Repo"));
   } else {
-    toast("Gespeichert");
+    toast(t("Gespeichert"));
   }
   if (saved.githubRepo !== repoBefore) {
     loadNews();
@@ -219,22 +252,77 @@ $("btnSaveSettings").addEventListener("click", async () => {
 });
 
 $("btnPickLauncher").addEventListener("click", async () => showSettings(await api.pickLauncher()));
-$("btnResetLauncher").addEventListener("click", async () => showSettings(await api.saveSettings({ launcherPath: "" })));
+$("btnResetLauncher").addEventListener("click", async () => {
+  const saved = await save({ launcherPath: "" });
+  if (saved) {
+    showSettings(saved);
+  }
+});
 
 $("btnPickJar").addEventListener("click", async () => {
   const result = await api.pickJar();
-  if (result.ok) {
-    toast("Client übernommen: " + result.name + (result.hint ? ". " + result.hint : ""));
+  if (!result.ok) {
+    toast(result.error);
+  } else if (result.name) {
+    toast(t("Client übernommen: %s", result.name) + (result.hint ? ". " + result.hint : ""));
     await refreshState();
     await updateClient();
   }
 });
 
+// --- Prüfung: ist alles da, was man zum Spielen braucht?
+
+async function runCheck() {
+  $("checkList").replaceChildren();
+  $("checkStatus").textContent = t("Wird geprüft …");
+  const result = await api.check();
+  if (!result.ok) {
+    $("checkStatus").textContent = result.error;
+    return;
+  }
+  $("checkStatus").textContent = result.items.some((item) => item.state === "missing")
+    ? t("Hier fehlt etwas, das du selbst beheben musst.")
+    : result.items.some((item) => item.state === "later")
+      ? t("Der Rest wird automatisch geladen.") : t("Alles vorhanden, du kannst spielen.");
+  $("checkList").replaceChildren(...result.items.map((item) => {
+    const row = document.createElement("div");
+    row.className = "check-row " + item.state;
+    for (const [name, text] of [
+      ["check-mark", { ok: "✓", later: "↓", missing: "!" }[item.state]], ["check-title", item.title], ["check-info", item.info]]) {
+      const el = document.createElement("span");
+      el.className = name;
+      el.textContent = text;
+      row.append(el);
+    }
+    return row;
+  }));
+}
+
+$("btnCheck").addEventListener("click", () => {
+  $("settingsModal").classList.add("hidden");
+  $("checkModal").classList.remove("hidden");
+  runCheck();
+});
+$("btnCheckAgain").addEventListener("click", runCheck);
+$("btnCheckClose").addEventListener("click", () => $("checkModal").classList.add("hidden"));
+$("btnLog").addEventListener("click", async () => {
+  const result = await api.openLog();
+  if (!result.ok) {
+    toast(result.error);
+  }
+});
+
+// --- Unerwartete Fehler, aus dem Hauptprozess und aus der Oberfläche
+
+api.onError((text) => toast(text));
+window.addEventListener("unhandledrejection", (event) => {
+  toast(t("Unerwarteter Fehler: %s. Mehr dazu steht im Log, siehe Einstellungen.", event.reason?.message || event.reason));
+});
+
 // --- Update des Launchers
 
 function showUpdate(version) {
-  $("updateText").textContent = `Version ${version} von Phantom Client ist geladen. Jetzt neu starten? `
-    + "Mit „Später“ wird sie installiert, sobald du den Launcher schließt.";
+  $("updateText").textContent = t("Version %s von Phantom Client ist geladen. Jetzt neu starten? Mit „Später“ wird sie installiert, sobald du den Launcher schließt.", version);
   $("updateModal").classList.remove("hidden");
 }
 
@@ -250,6 +338,7 @@ $("btnUpdateNow").addEventListener("click", async () => {
 // --- Start
 
 (async () => {
+  await languageReady;
   const version = await api.update.version(); // falls das Update schon vor der Oberfläche fertig war
   if (version) {
     showUpdate(version);

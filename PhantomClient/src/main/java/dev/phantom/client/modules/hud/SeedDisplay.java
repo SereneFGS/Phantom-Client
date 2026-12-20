@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.util.Lang;
 
 /** Zeigt den Seed der Welt. Nur im Einzelspieler bekannt. Befehl /tseed kopiert ihn. */
 public class SeedDisplay extends HudModule {
@@ -44,7 +45,7 @@ public class SeedDisplay extends HudModule {
 			return;
 		}
 		Font font = mc.font;
-		String value = seed == null ? "unbekannt (Server)" : Long.toString(seed);
+		String value = seed == null ? Lang.tr("unbekannt (Server)") : Long.toString(seed);
 		String label = "Seed ";
 		int w = font.width(label + value) + 10;
 		int h = 14;
@@ -65,7 +66,7 @@ public class SeedDisplay extends HudModule {
 					return 0;
 				}
 				Minecraft.getInstance().keyboardHandler.setClipboard(Long.toString(seed));
-				ctx.getSource().sendFeedback(Chat.prefixed("Seed \u00a7e" + seed + "\u00a7r in die Zwischenablage kopiert."));
+				ctx.getSource().sendFeedback(Chat.prefixed("Seed §e%s§r in die Zwischenablage kopiert.", seed));
 				return 1;
 			})));
 	}

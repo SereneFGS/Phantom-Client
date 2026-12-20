@@ -22,6 +22,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.phantom.client.modules.render.Wallhack;
 import dev.phantom.client.render.PhantomRenderTypes;
 
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 
 @Mixin(LivingEntityRenderer.class)
@@ -34,7 +35,7 @@ public abstract class LivingEntityRendererMixin {
 		at = @At("TAIL"))
 	private void phantom$chamsColors(LivingEntity entity, LivingEntityRenderState state, float partialTicks,
 		CallbackInfo ci) {
-		state.setData(Wallhack.KEY, Modules.WALLHACK == null ? null : Modules.WALLHACK.colorsFor(entity));
+		state.setData(Wallhack.KEY, ModuleRunner.ask(Modules.WALLHACK, null, m -> m.colorsFor(entity)));
 	}
 
 	/** Wallhack: den Körper zusätzlich farbig zeichnen. Vor den Rüstungs-Ebenen steht die Position schon fest. */

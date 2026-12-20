@@ -6,8 +6,9 @@ Eigenes Launcher-Fenster für den Phantom Client. Beim Klick auf **SPIELEN**:
 2. installiert Fabric Loader 0.20.1 für Minecraft 26.1.2 (nur beim ersten Mal)
 3. lädt die passende Fabric API von Modrinth
 4. lädt die neueste Client-Jar aus deinen GitHub-Releases (nur wenn es eine neue gibt)
-5. legt im offiziellen Minecraft Launcher das Profil **„Phantom Client“** an
-6. öffnet den offiziellen Launcher – dort nur noch auf **Spielen** drücken
+5. lädt beim ersten Mal die mitgelieferten Mods (siehe unten)
+6. legt im offiziellen Minecraft Launcher das Profil **„Phantom Client“** an
+7. öffnet den offiziellen Launcher – dort nur noch auf **Spielen** drücken
 
 Der Client landet in `.minecraft\phantom\mods`, getrennt von deinen anderen Mods.
 Der Login läuft weiter über den offiziellen Launcher (Stufe 2 macht das später selbst).
@@ -26,10 +27,9 @@ Liste mit den Modrinth-IDs steht in `%APPDATA%\Phantom Client\mods.json` und üb
 
 - **Eigene Mods:** Jar-Dateien von der Festplatte hinzufügen
 
-**Xaero's Minimap** und **Xaero's World Map** installiert der Launcher beim ersten **SPIELEN** von Modrinth mit. Wer sie
-entfernt, bekommt sie nicht noch einmal.
-
-Mit Sodium funktioniert Xray voraussichtlich nur im Modus „Boxen“.
+Beim ersten **SPIELEN** installiert der Launcher diese Mods von Modrinth mit: **Sodium** und **Lithium** (mehr FPS),
+**Iris** (Shader), **Xaero's Minimap** und **Xaero's World Map**. Wer einen entfernt oder ausschaltet, bekommt ihn nicht
+noch einmal. Ein schon vorhandenes Sodium tauscht der Launcher nicht ungefragt gegen eine andere Version aus.
 
 Die Mods gehören ihren Entwicklern. Ihre Jars gehören deshalb nicht in dieses Repository.
 
@@ -48,6 +48,16 @@ dafür den Knopf „Packs“ im ClickGUI.
 - **Import:** übernimmt Einstellungen, Packs, Shader, Data Packs der Welten und die Serverliste aus der normalen
   `.minecraft`
 - **Screenshots:** öffnet den Ordner mit deinen Bildern
+
+## Einstellungen und Hilfe
+
+- **Arbeitsspeicher:** 4 GB sind Standard. Mit vielen Mods oder großer Sichtweite 6 GB, mehr bringt selten etwas. Die
+  Java-Argumente sind darauf abgestimmt, dass Java seltener und kürzer aufräumt
+- **Sprache:** Deutsch oder Englisch. Startet der Client zum ersten Mal, übernimmt er sie
+- **Installation prüfen:** zeigt, ob Minecraft, Java, Fabric, Client und alle Mods samt Abhängigkeiten da sind
+- **Log öffnen:** Fehler stehen in `%APPDATA%\Phantom Client\launcher.log`
+
+Beim Herunterladen zeigt ein Balken Dateiname und Größe. Beschädigte Downloads erkennt der Launcher an der Prüfsumme.
 
 ## Starten (Entwicklung)
 
@@ -145,6 +155,11 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/importer.js` | Import aus der normalen `.minecraft` |
 | `src/game.js` | erkennt, ob das Spiel läuft |
 | `src/zip.js`, `src/nbt.js` | Zip- und NBT-Dateien (`level.dat`) lesen und schreiben |
+| `src/defaults.js` | mitgelieferte Mods einmalig installieren |
+| `src/check.js` | „Installation prüfen“ |
+| `src/errors.js`, `src/log.js` | verständliche Fehlermeldungen, `launcher.log` |
+| `src/lang.js`, `src/lang_en.json` | Übersetzung |
+| `src/net.js` | Anfragen und Downloads mit Fortschritt |
 | `src/updater.js` | automatische Updates des Launchers |
 | `src/github.js` | neuestes Release abfragen |
 | `src/settings.js` | Einstellungen speichern |

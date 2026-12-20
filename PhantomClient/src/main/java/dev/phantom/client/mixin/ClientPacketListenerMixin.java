@@ -11,8 +11,11 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 
 import dev.phantom.client.module.Modules;
+import dev.phantom.client.module.ModuleRunner;
+import dev.phantom.client.util.ChunkWatcher;
 
 /**
  * Velocity: Bewegung vor und nach Rückstoß-Paketen vergleichen.
@@ -42,7 +45,8 @@ public abstract class ClientPacketListenerMixin {
 	@Inject(method = "handleSetEntityMotion", at = @At("RETURN"), require = 0)
 	private void phantom$afterMotion(ClientboundSetEntityMotionPacket packet, CallbackInfo ci) {
 		if (phantom$onGameThread() && Modules.VELOCITY != null) {
-			Modules.VELOCITY.apply(phantom$motionBefore);
+			Vec3 before = phantom$motionBefore;
+			ModuleRunner.guard(Modules.VELOCITY, m -> m.apply(before));
 			phantom$motionBefore = null;
 		}
 	}
@@ -57,8 +61,17 @@ public abstract class ClientPacketListenerMixin {
 	@Inject(method = "handleExplosion", at = @At("RETURN"), require = 0)
 	private void phantom$afterExplosion(ClientboundExplodePacket packet, CallbackInfo ci) {
 		if (phantom$onGameThread() && Modules.VELOCITY != null) {
-			Modules.VELOCITY.apply(phantom$explosionBefore);
+			Vec3 before = phantom$explosionBefore;
+			ModuleRunner.guard(Modules.VELOCITY, m -> m.apply(before));
 			phantom$explosionBefore = null;
+		}
+	}
+
+	/** Such-Module: neue Daten für einen Block, z. B. die Monsterart eines Spawners. */
+	@Inject(method = "handleBlockEntityData", at = @At("RETURN"), require = 0)
+	private void phantom$blockData(ClientboundBlockEntityDataPacket packet, CallbackInfo ci) {
+		if (phantom$onGameThread()) {
+			ChunkWatcher.blockDataChanged(packet.getPos());
 		}
 	}
 }

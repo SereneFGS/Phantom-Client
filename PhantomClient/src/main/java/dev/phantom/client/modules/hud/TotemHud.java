@@ -7,6 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import dev.phantom.client.setting.BoolSetting;
+import dev.phantom.client.util.Lang;
 
 /**
  * Zeigt, wie viele Totems du hast, und warnt, wenn die Nebenhand leer ist. Nachlegen musst du selbst.
@@ -50,7 +51,7 @@ public class TotemHud extends HudModule {
 		if (warning.isOn() && !inOffhand && count > 0) {
 			boolean blink = (System.currentTimeMillis() / 400) % 2 == 0;
 			if (blink) {
-				String warn = "KEIN TOTEM IN DER NEBENHAND";
+				String warn = Lang.tr("KEIN TOTEM IN DER NEBENHAND");
 				int sw = g.guiWidth();
 				int sh = g.guiHeight();
 				g.text(font, warn, (sw - font.width(warn)) / 2, sh / 2 + 18, 0xFFFF5252, true);

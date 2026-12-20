@@ -7,26 +7,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
 
-import dev.phantom.client.PhantomClient;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.ChunkScanner;
+import dev.phantom.client.modules.client.Performance;
+import dev.phantom.client.setting.Setting;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Zeigt Erze durch Wände (Boxen um jeden Erzblock). Sucht im Hintergrund Chunk für Chunk.
@@ -55,7 +52,7 @@ public class Xray extends Module {
 		}
 	}
 
-	private record Hit(BlockPos pos, Ore ore) {
+	private record Hit(AABB box, BlockPos pos, Ore ore) {
 	}
 
 	private final Map<Ore, BoolSetting> enabledOres = new HashMap<>();
@@ -82,23 +79,18 @@ public class Xray extends Module {
 	private static final Ore NONE_MARKER = null;
 	private static final Set<Block> NOT_ORE = ConcurrentHashMap.newKeySet();
 
-	private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
-		Thread t = new Thread(r, "Phantom-Xray");
-		t.setDaemon(true);
-		t.setPriority(Thread.MIN_PRIORITY);
-		return t;
-	});
-
-	private final Map<Long, List<Hit>> results = new ConcurrentHashMap<>();
-	private final Map<Long, Long> scannedAt = new HashMap<>();
-	private Future<?> running;
-	private Object lastLevel;
-	private List<Hit> visible = new ArrayList<>();
+	private final ChunkScanner<Hit> scanner = new ChunkScanner<>(state -> oreOf(state.getBlock()) != null,
+		(pos, state) -> new Hit(new AABB(pos), pos, oreOf(state.getBlock())));
+	private List<Hit> visible = List.of();
 	private int sortTimer;
+	private int shownChanges = -1;
+	private int shownSettings = -1;
+	private Vec3 sortedAt = Vec3.ZERO;
 
 	private static final Map<Block, String> PATHS = new ConcurrentHashMap<>();
 	private volatile boolean transparent;
 	private String renderedState = "";
+	private int checkedSettings = -1;
 
 	public Xray() {
 		super("Xray", "Macht die Welt durchsichtig, sodass nur Erze sichtbar bleiben (oder Boxen um Erze).", Category.RENDER);
@@ -177,13 +169,8 @@ public class Xray extends Module {
 	}
 
 	private void clear() {
-		if (running != null) {
-			running.cancel(true);
-			running = null;
-		}
-		results.clear();
-		scannedAt.clear();
-		visible = new ArrayList<>();
+		scanner.stop();
+		visible = List.of();
 	}
 
 	private static Ore oreOf(Block block) {
@@ -213,118 +200,32 @@ public class Xray extends Module {
 			clear();
 			return;
 		}
-		if (lastLevel != mc.level) {
-			lastLevel = mc.level;
-			clear();
-		}
-
 		// Einstellungen geändert? Dann Chunks neu bauen.
-		String stateNow = stateKey();
+		int settings = Setting.version();
+		String stateNow = settings == checkedSettings ? renderedState : stateKey();
+		checkedSettings = settings;
 		if (!stateNow.equals(renderedState)) {
 			renderedState = stateNow;
 			transparent = !mode.is("Boxen");
 			reloadChunks();
 		}
 		if (mode.is("Durchsichtig")) {
-			visible = new ArrayList<>();
+			visible = List.of();
 			return;
 		}
 
-		ChunkPos center = mc.player.chunkPosition();
-		int r = chunkRange.getInt();
-
-		// Ergebnisse außerhalb der Reichweite verwerfen
-		results.keySet().removeIf(key -> {
-			int cx = (int) (key & 0xFFFFFFFFL);
-			int cz = (int) (key >>> 32);
-			return Math.abs(cx - center.x()) > r + 1 || Math.abs(cz - center.z()) > r + 1;
-		});
-		scannedAt.keySet().removeIf(key -> !results.containsKey(key) && isFar(key, center, r));
-
-		// Nächsten Chunk suchen, der (neu) gescannt werden muss
-		if (running == null || running.isDone()) {
-			long now = System.currentTimeMillis();
-			LevelChunk next = null;
-			long nextKey = 0;
-			double best = Double.MAX_VALUE;
-			for (int dx = -r; dx <= r; dx++) {
-				for (int dz = -r; dz <= r; dz++) {
-					int cx = center.x() + dx;
-					int cz = center.z() + dz;
-					if (!mc.level.hasChunk(cx, cz)) {
-						continue;
-					}
-					long key = key(cx, cz);
-					Long at = scannedAt.get(key);
-					if (at != null && now - at < 8000) {
-						continue;
-					}
-					double d = dx * dx + dz * dz + (at == null ? 0 : 1000);
-					if (d < best) {
-						best = d;
-						next = mc.level.getChunk(cx, cz);
-						nextKey = key;
-					}
-				}
-			}
-			if (next != null) {
-				scannedAt.put(nextKey, now);
-				final LevelChunk chunk = next;
-				final long k = nextKey;
-				running = executor.submit(() -> {
-					try {
-						results.put(k, scan(chunk));
-					} catch (RuntimeException e) {
-						PhantomClient.LOGGER.debug("Xray-Scan fehlgeschlagen", e);
-					}
-				});
-			}
+		scanner.tick(chunkRange.getInt());
+		if (--sortTimer > 0) {
+			return;
 		}
-
-		if (--sortTimer <= 0) {
-			sortTimer = 10;
+		sortTimer = Performance.searchTicks();
+		Vec3 pos = mc.player.position();
+		if (shownChanges != scanner.changes() || shownSettings != Setting.version() || pos.distanceToSqr(sortedAt) > 4) {
+			shownChanges = scanner.changes();
+			shownSettings = Setting.version();
+			sortedAt = pos;
 			rebuildVisible();
 		}
-	}
-
-	private static boolean isFar(long key, ChunkPos center, int r) {
-		int cx = (int) (key & 0xFFFFFFFFL);
-		int cz = (int) (key >>> 32);
-		return Math.abs(cx - center.x()) > r + 1 || Math.abs(cz - center.z()) > r + 1;
-	}
-
-	private static long key(int cx, int cz) {
-		return (cx & 0xFFFFFFFFL) | ((long) cz << 32);
-	}
-
-	private List<Hit> scan(LevelChunk chunk) {
-		List<Hit> hits = new ArrayList<>();
-		LevelChunkSection[] sections = chunk.getSections();
-		int baseX = chunk.getPos().getMinBlockX();
-		int baseZ = chunk.getPos().getMinBlockZ();
-		int minY = chunk.getMinY();
-		for (int i = 0; i < sections.length; i++) {
-			if (Thread.currentThread().isInterrupted()) {
-				return hits;
-			}
-			LevelChunkSection section = sections[i];
-			if (section == null || section.hasOnlyAir()
-				|| !section.maybeHas(state -> oreOf(state.getBlock()) != null)) {
-				continue;
-			}
-			for (int y = 0; y < 16; y++) {
-				for (int z = 0; z < 16; z++) {
-					for (int x = 0; x < 16; x++) {
-						BlockState state = section.getBlockState(x, y, z);
-						Ore ore = oreOf(state.getBlock());
-						if (ore != null) {
-							hits.add(new Hit(new BlockPos(baseX + x, minY + i * 16 + y, baseZ + z), ore));
-						}
-					}
-				}
-			}
-		}
-		return hits;
 	}
 
 	private void rebuildVisible() {
@@ -335,7 +236,7 @@ public class Xray extends Module {
 			}
 		}
 		List<Hit> all = new ArrayList<>();
-		for (List<Hit> list : results.values()) {
+		for (List<Hit> list : scanner.results()) {
 			for (Hit h : list) {
 				if (wanted.contains(h.ore())) {
 					all.add(h);
@@ -365,13 +266,7 @@ public class Xray extends Module {
 		int fa = fillAlpha.getInt();
 		int oa = outlineAlpha.getInt();
 		for (Hit h : visible) {
-			AABB box = new AABB(h.pos());
-			if (fa > 0) {
-				r.fillBox(box, (fa << 24) | h.ore().rgb, true);
-			}
-			if (oa > 0) {
-				r.outlineBox(box, (oa << 24) | h.ore().rgb, 1.5f, true);
-			}
+			r.box(h.box(), (fa << 24) | h.ore().rgb, (oa << 24) | h.ore().rgb, 1.5f, true);
 		}
 	}
 }

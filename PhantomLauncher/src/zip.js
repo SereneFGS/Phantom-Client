@@ -1,6 +1,7 @@
 // Kleiner ZIP-Leser für Packs und Mod-Jars: Inhaltsverzeichnis lesen und einzelne kleine Dateien entpacken.
 const fs = require("fs/promises");
 const zlib = require("zlib");
+const { t } = require("./lang");
 
 const END_SIGNATURE = 0x06054b50;
 const ENTRY_SIGNATURE = 0x02014b50;
@@ -10,7 +11,7 @@ async function readAt(handle, position, length) {
   const buffer = Buffer.alloc(length);
   const { bytesRead } = await handle.read(buffer, 0, length, position);
   if (bytesRead !== length) {
-    throw new Error("Die ZIP-Datei ist unvollständig.");
+    throw new Error(t("Die ZIP-Datei ist unvollständig."));
   }
   return buffer;
 }
@@ -30,12 +31,12 @@ async function open(file) {
       end--;
     }
     if (end < 0) {
-      throw new Error("Das ist keine gültige ZIP-Datei.");
+      throw new Error(t("Das ist keine gültige ZIP-Datei."));
     }
     const directorySize = tail.readUInt32LE(end + 12);
     const directoryOffset = tail.readUInt32LE(end + 16);
     if (directoryOffset + directorySize > size) {
-      throw new Error("Diese ZIP-Datei ist beschädigt oder zu groß.");
+      throw new Error(t("Diese ZIP-Datei ist beschädigt oder zu groß."));
     }
     const directory = await readAt(handle, directoryOffset, directorySize);
     const entries = new Map();
@@ -50,7 +51,7 @@ async function open(file) {
         offset: directory.readUInt32LE(pos + 42),
       });
       if (entries.size > MAX_ENTRIES) {
-        throw new Error("Die ZIP-Datei enthält zu viele Dateien.");
+        throw new Error(t("Die ZIP-Datei enthält zu viele Dateien."));
       }
       pos += 46 + nameLength + directory.readUInt16LE(pos + 30) + directory.readUInt16LE(pos + 32);
     }

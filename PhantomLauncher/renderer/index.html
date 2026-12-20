@@ -80,7 +80,25 @@
       <label class="field">
         <span class="field-label">Arbeitsspeicher: <strong id="ramValue">4 GB</strong></span>
         <input id="ramSlider" type="range" min="2" max="16" step="1" value="4">
+        <span id="ramHint" class="field-label"></span>
       </label>
+
+      <label class="field">
+        <span class="field-label">Sprache / Language</span>
+        <select id="languageSelect">
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+        </select>
+        <span class="field-label">Im Spiel stellst du sie im Menü unter ClickGUI um.</span>
+      </label>
+
+      <div class="field">
+        <span class="field-label">Etwas geht nicht?</span>
+        <div class="row">
+          <button id="btnCheck" class="ghost-btn">Installation prüfen</button>
+          <button id="btnLog" class="ghost-btn">Log öffnen</button>
+        </div>
+      </div>
 
       <label class="field">
         <span class="field-label">GitHub-Repository mit den Client-Releases</span>
@@ -109,6 +127,20 @@
 
       <div class="modal-foot">
         <button id="btnSaveSettings" class="primary-btn">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="checkModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Installation</h2>
+        <button id="btnCheckClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+      <div id="checkStatus" class="mods-hint"></div>
+      <div id="checkList"></div>
+      <div class="modal-foot">
+        <button id="btnCheckAgain" class="ghost-btn">Noch einmal prüfen</button>
       </div>
     </div>
   </div>
@@ -212,7 +244,10 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden">
+    <div id="toastText"></div>
+    <div id="toastTrack" class="bar toast-bar hidden"><div id="toastBar" class="bar-fill"></div></div>
+  </div>
 
   <svg width="0" height="0" class="defs" aria-hidden="true">
     <defs>
@@ -228,6 +263,7 @@
     </defs>
   </svg>
 
+  <script src="lang.js"></script>
   <script src="app.js"></script>
   <script src="mods.js"></script>
   <script src="packs.js"></script>

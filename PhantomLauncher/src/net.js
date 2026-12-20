@@ -1,9 +1,19 @@
 // Kleine Helfer fürs Internet: JSON abrufen und Dateien herunterladen.
 const crypto = require("crypto");
-const fs = require("fs/promises");
+const fs = require("fs");
 const { userAgent } = require("./config");
+const { t } = require("./lang");
 
-async function request(url, accept, body) {
+const TIMEOUT = 20000; // so lange darf der Server höchstens schweigen
+
+let onProgress = () => {};
+
+/** @param {(name: string, received: number, total: number) => void} listener total ist 0, wenn die Größe unbekannt ist */
+function setProgressListener(listener) {
+  onProgress = listener;
+}
+
+async function request(url, { accept, body, signal } = {}) {
   const res = await fetch(url, {
     method: body ? "POST" : "GET",
     headers: {
@@ -13,52 +23,83 @@ async function request(url, accept, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
     redirect: "follow",
+    signal: signal || AbortSignal.timeout(TIMEOUT),
   });
-  if (res.status === 429) {
+  // GitHub meldet das Anfragelimit als 403
+  if (res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0")) {
     // Anfragelimit erreicht: nicht weiter anfragen, sondern sagen, wann es wieder geht
     const seconds = parseInt(res.headers.get("x-ratelimit-reset"), 10);
-    const error = new Error(`Zu viele Anfragen an ${new URL(url).host}. Versuch es in `
-      + (seconds > 0 && seconds <= 60 ? `${seconds} Sekunden` : "ein paar Minuten") + " noch einmal.");
-    error.status = 429;
+    const { host } = new URL(url);
+    const error = new Error(seconds > 0 && seconds <= 60
+      ? t("Zu viele Anfragen an %s. Versuch es in %s Sekunden noch einmal.", host, seconds)
+      : t("Zu viele Anfragen an %s. Versuch es in ein paar Minuten noch einmal.", host));
+    error.status = res.status;
+    throw error;
+  }
+  if (!res.ok) {
+    const { host } = new URL(url);
+    const error = new Error(res.status >= 500
+      ? t("%s hat gerade eine Störung (Fehler %s). Versuch es später noch einmal.", host, res.status)
+      : t("Fehler %s bei %s", res.status, host));
+    error.status = res.status;
     throw error;
   }
   return res;
 }
 
-async function readJson(url, res) {
-  if (!res.ok) {
-    const error = new Error(`Fehler ${res.status} bei ${new URL(url).host}`);
-    error.status = res.status;
-    throw error;
-  }
-  return res.json();
-}
-
 async function getJson(url, accept) {
-  return readJson(url, await request(url, accept || "application/json"));
+  return (await request(url, { accept: accept || "application/json" })).json();
 }
 
 async function postJson(url, body) {
-  return readJson(url, await request(url, "application/json", body));
+  return (await request(url, { accept: "application/json", body })).json();
 }
 
 /**
  * Lädt eine Datei herunter. Erst in eine .part-Datei, damit nie eine halbe Jar im Mods-Ordner liegt.
- * Mit sha512 wird vorher die Prüfsumme verglichen.
+ * @param {{name?: string, hash?: string}} options name: Anzeigename, hash: erwartete Prüfsumme, z. B. "sha512:ab12…"
  */
-async function download(url, dest, sha512) {
-  const res = await request(url);
-  if (!res.ok) {
-    throw new Error(`Download fehlgeschlagen (${res.status}) bei ${new URL(url).host}`);
-  }
-  const data = Buffer.from(await res.arrayBuffer());
-  if (sha512 && crypto.createHash("sha512").update(data).digest("hex") !== sha512) {
-    throw new Error("Die heruntergeladene Datei ist beschädigt. Versuch es noch einmal.");
-  }
+async function download(url, dest, { name, hash } = {}) {
+  const [algorithm, expected] = hash ? hash.split(":") : ["sha512", null];
+  const digest = crypto.createHash(algorithm);
   const temp = dest + ".part";
-  await fs.writeFile(temp, data);
-  await fs.rename(temp, dest);
-  return data.length;
+  const stalled = new AbortController();
+  let timer = null;
+  const restartTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stalled.abort(), TIMEOUT);
+  };
+  let out = null;
+  try {
+    restartTimer();
+    const res = await request(url, { signal: stalled.signal });
+    const total = parseInt(res.headers.get("content-length"), 10) || 0;
+    out = await fs.promises.open(temp, "w");
+    let received = 0;
+    let lastReport = 0;
+    for await (const chunk of res.body) {
+      restartTimer();
+      digest.update(chunk);
+      await out.write(chunk);
+      received += chunk.length;
+      if (Date.now() - lastReport > 80 || received === total) {
+        lastReport = Date.now();
+        onProgress(name || "", received, total);
+      }
+    }
+    await out.close();
+    out = null;
+    if (expected && digest.digest("hex") !== expected) {
+      throw new Error(t("Die heruntergeladene Datei ist beschädigt. Versuch es noch einmal."));
+    }
+    await fs.promises.rename(temp, dest);
+  } finally {
+    clearTimeout(timer);
+    if (out) {
+      await out.close().catch(() => {});
+    }
+    await fs.promises.rm(temp, { force: true });
+  }
 }
 
-module.exports = { getJson, postJson, download };
+module.exports = { setProgressListener, getJson, postJson, download };

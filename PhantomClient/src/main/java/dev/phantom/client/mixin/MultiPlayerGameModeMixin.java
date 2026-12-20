@@ -17,6 +17,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.Placement;
 import dev.phantom.client.util.Smash;
+import dev.phantom.client.module.ModuleRunner;
+import dev.phantom.client.modules.combat.WTap;
 
 /**
  * Hängt sich an jeden Schlag ({@code MultiPlayerGameMode.attack}), egal ob von dir, KillAura, TriggerBot oder
@@ -37,22 +39,14 @@ public abstract class MultiPlayerGameModeMixin {
 
 	@Inject(method = "attack", at = @At("HEAD"), cancellable = true, require = 0)
 	private void phantom$beforeAttack(Player player, Entity target, CallbackInfo ci) {
-		if (Modules.HIT_SELECT != null && Modules.HIT_SELECT.shouldBlock(target)) {
+		if (ModuleRunner.ask(Modules.HIT_SELECT, false, m -> m.shouldBlock(target))) {
 			ci.cancel();
 			return;
 		}
-		if (Modules.AUTO_SWAP != null) {
-			Modules.AUTO_SWAP.beforeAttack(target);
-		}
-		if (Modules.AUTO_SHIELD_BREAK != null) {
-			Modules.AUTO_SHIELD_BREAK.beforeAttack(target); // nach AutoSwap, damit die Axt gewinnt
-		}
-		if (Modules.WTAP != null) {
-			Modules.WTAP.beforeAttack(target);
-		}
-		if (Modules.CRITICALS != null) {
-			Modules.CRITICALS.beforeAttack(target);
-		}
+		ModuleRunner.guard(Modules.AUTO_SWAP, m -> m.beforeAttack(target));
+		ModuleRunner.guard(Modules.AUTO_SHIELD_BREAK, m -> m.beforeAttack(target)); // nach AutoSwap, damit die Axt gewinnt
+		ModuleRunner.guard(Modules.WTAP, m -> m.beforeAttack(target));
+		ModuleRunner.guard(Modules.CRITICALS, m -> m.beforeAttack(target));
 		if (player instanceof LocalPlayer self) {
 			Smash.beforeAttack(self, target); // zuletzt, dann steht die Waffe fest
 		}
@@ -60,11 +54,7 @@ public abstract class MultiPlayerGameModeMixin {
 
 	@Inject(method = "attack", at = @At("RETURN"), require = 0)
 	private void phantom$afterAttack(Player player, Entity target, CallbackInfo ci) {
-		if (Modules.WTAP != null) {
-			Modules.WTAP.afterAttack();
-		}
-		if (Modules.BACK_TRACK != null) {
-			Modules.BACK_TRACK.onAttack(target);
-		}
+		ModuleRunner.guard(Modules.WTAP, WTap::afterAttack);
+		ModuleRunner.guard(Modules.BACK_TRACK, m -> m.onAttack(target));
 	}
 }

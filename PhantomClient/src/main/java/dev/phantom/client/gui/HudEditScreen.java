@@ -15,6 +15,7 @@ import dev.phantom.client.config.Config;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.modules.hud.HudModule;
+import dev.phantom.client.util.Lang;
 
 /**
  * Modus "HUD bearbeiten": Nur hier lassen sich die HUD-Elemente verschieben. Sie rasten an den Bildschirmrändern und
@@ -128,7 +129,7 @@ public class HudEditScreen extends Screen {
 		g.guiRenderState.up();
 		for (Box box : boxes) {
 			if (box == hovered || box.hud() == dragging) {
-				String name = box.hud().getName() + (box.hud().isEnabled() ? "" : " (aus)");
+				String name = box.hud().getTitle() + (box.hud().isEnabled() ? "" : Lang.tr(" (aus)"));
 				int w = font.width(name) + 8;
 				int x = Math.clamp(box.x() + (box.w() - w) / 2, 2, Math.max(2, width - w - 2));
 				int y = box.y() >= 16 ? box.y() - 15 : Math.min(box.y() + box.h() + 2, height - 14);
@@ -141,10 +142,10 @@ public class HudEditScreen extends Screen {
 
 		if (dragging == null && !panels.isMovingPanel()) {
 			int y = buttonsY();
-			Draw.centered(g, font, "HUD bearbeiten", width / 2, y - 30, Theme.TEXT);
-			Draw.centered(g, font, "Ziehen: verschieben  •  Rechtsklick: ein/aus  •  Esc: fertig", width / 2, y - 17, Theme.TEXT_DIM);
-			button(g, 0, Draw.Icon.CHECK, "Fertig", mouseX, mouseY);
-			button(g, 1, Draw.Icon.RESET, "Zurücksetzen", mouseX, mouseY);
+			Draw.centered(g, font, Lang.tr("HUD bearbeiten"), width / 2, y - 30, Theme.TEXT);
+			Draw.centered(g, font, Lang.tr("Ziehen: verschieben  •  Rechtsklick: ein/aus  •  Esc: fertig"), width / 2, y - 17, Theme.TEXT_DIM);
+			button(g, 0, Draw.Icon.CHECK, Lang.tr("Fertig"), mouseX, mouseY);
+			button(g, 1, Draw.Icon.RESET, Lang.tr("Zurücksetzen"), mouseX, mouseY);
 		}
 	}
 

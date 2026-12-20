@@ -22,7 +22,7 @@ public class Freecam extends Module {
 	public final BoolSetting hideHand = add(new BoolSetting("Hand ausblenden", "Blendet die eigene Hand aus.", true));
 	public final BoolSetting markPlayer = add(
 		new BoolSetting("Spieler markieren", "Zeigt eine Box um deinen echten Körper.", true));
-	public final ColorSetting markColor = add(new ColorSetting("Markierungsfarbe", "", 0xC0FFFFFF))
+	public final ColorSetting markColor = add(new ColorSetting("Markierungsfarbe", "Farbe der Box um deinen Körper.", 0xC0FFFFFF))
 		.visibleWhen(markPlayer::isOn);
 	public final BoolSetting disableOnDamage = add(
 		new BoolSetting("Aus bei Schaden", "Schaltet Freecam aus, wenn du Schaden bekommst.", true));

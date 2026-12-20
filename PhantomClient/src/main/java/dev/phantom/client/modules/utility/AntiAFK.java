@@ -14,9 +14,9 @@ import dev.phantom.client.util.Rotations;
 /** Bewegt dich ab und zu ein bisschen, damit du nicht wegen AFK gekickt wirst. */
 public class AntiAFK extends Module {
 	public final NumberSetting interval = add(new NumberSetting("Abstand", "Sekunden zwischen den Aktionen.", 30, 5, 240, 5).suffix("s"));
-	public final BoolSetting jump = add(new BoolSetting("Springen", "", true));
+	public final BoolSetting jump = add(new BoolSetting("Springen", "Ab und zu springen.", true));
 	public final BoolSetting rotate = add(new BoolSetting("Umschauen", "Dreht dich ein kleines Stück.", true));
-	public final BoolSetting swing = add(new BoolSetting("Arm schwingen", "", true));
+	public final BoolSetting swing = add(new BoolSetting("Arm schwingen", "Ab und zu den Arm schwingen.", true));
 
 	private final Random random = new Random();
 	private int timer;

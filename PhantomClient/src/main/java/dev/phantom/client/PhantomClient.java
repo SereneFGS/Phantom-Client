@@ -21,17 +21,20 @@ import dev.phantom.client.config.Config;
 import dev.phantom.client.gui.ClickGuiScreen;
 import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.macros.MacroManager;
-import dev.phantom.client.module.Module;
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.modules.hud.SeedDisplay;
 import dev.phantom.client.render.PhantomRenderTypes;
+import dev.phantom.client.modules.client.Performance;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.render.ShulkerTooltip;
+import dev.phantom.client.util.ChunkWatcher;
 import dev.phantom.client.util.PopTracker;
 import dev.phantom.client.util.PvpStats;
 import dev.phantom.client.util.Rotations;
 import dev.phantom.client.util.Smash;
 import dev.phantom.client.waypoints.WaypointManager;
+import dev.phantom.client.gui.WelcomeScreen;
 
 public class PhantomClient implements ClientModInitializer {
 	public static final String MOD_ID = "phantomclient";
@@ -41,12 +44,15 @@ public class PhantomClient implements ClientModInitializer {
 		.getMetadata().getVersion().getFriendlyString();
 	public static final Logger LOGGER = LoggerFactory.getLogger("Phantom Client");
 
+	private static final Render3D RENDER = new Render3D();
+
 	private static boolean openGuiRequested;
 	private static int autosaveTimer;
 
 	@Override
 	public void onInitializeClient() {
 		PhantomRenderTypes.init();
+		ChunkWatcher.init();
 		Modules.init();
 		Config.copyOldFiles();
 		Config.load();
@@ -70,25 +76,16 @@ public class PhantomClient implements ClientModInitializer {
 
 		LevelRenderEvents.END_MAIN.register(context -> {
 			Minecraft mc = Minecraft.getInstance();
-			if (mc.player == null || mc.level == null) {
+			if (mc.player == null || mc.level == null || !ModuleRunner.drawsInWorld()) {
 				return;
 			}
 			Vec3 camera = context.levelState().cameraRenderState.pos;
 			float partialTicks = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			float yaw = mc.gameRenderer.getMainCamera().yRot();
 			float pitch = mc.gameRenderer.getMainCamera().xRot();
-			Render3D render = new Render3D(context.poseStack(), context.bufferSource(), camera, yaw, pitch,
-				partialTicks);
-			for (Module m : Modules.all()) {
-				if (m.isEnabled()) {
-					try {
-						m.onRender3D(render);
-					} catch (RuntimeException e) {
-						LOGGER.error("Fehler beim Rendern von {}", m.getName(), e);
-					}
-				}
-			}
-			render.flush();
+			RENDER.begin(context.poseStack(), context.bufferSource(), camera, yaw, pitch, partialTicks);
+			ModuleRunner.renderWorld(RENDER);
+			RENDER.flush();
 		});
 
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> Config.save());
@@ -101,6 +98,7 @@ public class PhantomClient implements ClientModInitializer {
 		PvpStats.tick();
 		PopTracker.tick();
 		Smash.tick();
+		Performance.tick();
 		if (openGuiRequested) {
 			openGuiRequested = false;
 			if (mc.screen == null) {
@@ -109,15 +107,11 @@ public class PhantomClient implements ClientModInitializer {
 			}
 		}
 
-		for (Module m : Modules.all()) {
-			if (m.isEnabled()) {
-				try {
-					m.onTick();
-				} catch (RuntimeException e) {
-					LOGGER.error("Fehler im Tick von {}", m.getName(), e);
-				}
-			}
+		if (mc.player != null && mc.screen == null && mc.getOverlay() == null && Config.takeIntro()) {
+			mc.setScreen(new WelcomeScreen(null));
 		}
+
+		ModuleRunner.tick();
 
 		if (++autosaveTimer >= 20 * 60) {
 			autosaveTimer = 0;

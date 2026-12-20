@@ -124,13 +124,13 @@ public final class BlockSearchList {
 							String raw = StringArgumentType.getString(ctx, "block");
 							Identifier id = parse(raw);
 							if (id == null) {
-								ctx.getSource().sendError(Chat.prefixed("Unbekannter Block: " + raw));
+								ctx.getSource().sendError(Chat.prefixed("Unbekannter Block: %s", raw));
 								return 0;
 							}
 							IDS.add(id.toString());
 							changed();
 							Modules.BLOCK_SEARCH.blocks.setSelected(BlockSearch.customName(id.toString()), true);
-							ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + id + "\u00a7r wird jetzt gesucht."));
+							ctx.getSource().sendFeedback(Chat.prefixed("§e%s§r wird jetzt gesucht.", id));
 							return 1;
 						})))
 				.then(ClientCommands.literal("remove")
@@ -151,10 +151,10 @@ public final class BlockSearchList {
 							String key = id == null ? raw : id.toString();
 							if (IDS.remove(key)) {
 								changed();
-								ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + key + "\u00a7r entfernt."));
+								ctx.getSource().sendFeedback(Chat.prefixed("§e%s§r entfernt.", key));
 								return 1;
 							}
-							ctx.getSource().sendError(Chat.prefixed(key + " ist nicht in der Liste."));
+							ctx.getSource().sendError(Chat.prefixed("%s ist nicht in der Liste.", key));
 							return 0;
 						})))
 				.then(ClientCommands.literal("list").executes(ctx -> {
@@ -162,14 +162,14 @@ public final class BlockSearchList {
 						ctx.getSource().sendFeedback(Chat.prefixed("Keine eigenen Blöcke. /bsuche add <Block>"));
 						return 1;
 					}
-					ctx.getSource().sendFeedback(Chat.prefixed("Eigene Blöcke: \u00a7e" + String.join("\u00a77, \u00a7e", IDS)));
+					ctx.getSource().sendFeedback(Chat.prefixed("Eigene Blöcke: %s", "§e" + String.join("\u00a77, \u00a7e", IDS)));
 					return IDS.size();
 				}))
 				.then(ClientCommands.literal("clear").executes(ctx -> {
 					int n = IDS.size();
 					IDS.clear();
 					changed();
-					ctx.getSource().sendFeedback(Chat.prefixed(n + " eigene Blöcke entfernt."));
+					ctx.getSource().sendFeedback(Chat.prefixed("%s eigene Blöcke entfernt.", n));
 					return n;
 				}))));
 	}

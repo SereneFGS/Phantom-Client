@@ -79,7 +79,7 @@ public class Dupe extends Module {
 					player.drop(copy, false);
 				}
 			}
-			mc.execute(() -> Chat.info(n * count + "x \u00a7e" + name + "\u00a7r kopiert."));
+			mc.execute(() -> Chat.info("%sx §e%s§r kopiert.", n * count, name));
 		});
 	}
 }

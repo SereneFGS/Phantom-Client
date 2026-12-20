@@ -6,6 +6,8 @@ import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.modules.client.Performance;
+import dev.phantom.client.setting.Setting;
 
 /**
  * HUD-Element, das sich im Modus "HUD bearbeiten" (HudEditScreen) verschieben lässt.
@@ -20,8 +22,8 @@ public abstract class HudModule extends Module {
 
 	protected HudModule(String name, String description, double defaultX, double defaultY) {
 		super(name, description, Category.HUD);
-		posX = add(new NumberSetting("X", "", defaultX, 0, 1, 0)).visibleWhen(() -> false);
-		posY = add(new NumberSetting("Y", "", defaultY, 0, 1, 0)).visibleWhen(() -> false);
+		posX = add(new NumberSetting("X", "Platz auf dem Bildschirm, lässt sich unter \"HUD bearbeiten\" ziehen.", defaultX, 0, 1, 0)).visibleWhen(() -> false);
+		posY = add(new NumberSetting("Y", "Platz auf dem Bildschirm, lässt sich unter \"HUD bearbeiten\" ziehen.", defaultY, 0, 1, 0)).visibleWhen(() -> false);
 	}
 
 	/** Zeichnet das Element an (x, y) und setzt width/height. */
@@ -61,6 +63,24 @@ public abstract class HudModule extends Module {
 			return;
 		}
 		draw(g, getX(g.guiWidth()), getY(g.guiHeight()), partialTicks);
+	}
+
+	private int textTick = Integer.MIN_VALUE;
+	private int textSettings = -1;
+
+	/**
+	 * Müssen die Texte neu gebaut werden? Das ist alle paar Ticks so (Leistung → Texte alle) und sofort nach einer
+	 * geänderten Einstellung. Nur einmal pro Bild aufrufen.
+	 */
+	protected final boolean textDue() {
+		int tick = mc.player == null ? 0 : mc.player.tickCount;
+		int age = tick - textTick;
+		if (age >= 0 && age < Performance.textTicks() && textSettings == Setting.version()) {
+			return false;
+		}
+		textTick = tick;
+		textSettings = Setting.version();
+		return true;
 	}
 
 	/** Dunkler Kasten im Client-Stil. */

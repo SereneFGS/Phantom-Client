@@ -13,7 +13,7 @@ import dev.phantom.client.gui.Theme;
 import dev.phantom.client.setting.BoolSetting;
 
 public class PotionHud extends HudModule {
-	public final BoolSetting background = add(new BoolSetting("Hintergrund", "", true));
+	public final BoolSetting background = add(new BoolSetting("Hintergrund", "Dunkler Kasten hinter dem Text.", true));
 
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
@@ -21,20 +21,25 @@ public class PotionHud extends HudModule {
 		super("PotionHUD", "Zeigt aktive Effekte mit Restzeit.", 0.99, 0.45);
 	}
 
+	private final List<String> names = new ArrayList<>();
+	private final List<String> times = new ArrayList<>();
+	private final List<Integer> colors = new ArrayList<>();
+
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
 		Font font = mc.font;
-		List<String> names = new ArrayList<>();
-		List<String> times = new ArrayList<>();
-		List<Integer> colors = new ArrayList<>();
-
-		float tickrate = mc.level.tickRateManager().tickrate();
-		for (MobEffectInstance effect : mc.player.getActiveEffects()) {
-			int amp = effect.getAmplifier();
-			String level = amp >= 0 && amp < ROMAN.length ? ROMAN[amp] : " " + (amp + 1);
-			names.add(I18n.get(effect.getEffect().value().getDescriptionId()) + level);
-			times.add(MobEffectUtil.formatDuration(effect, 1.0f, tickrate).getString());
-			colors.add(0xFF000000 | effect.getEffect().value().getColor());
+		if (textDue()) {
+			names.clear();
+			times.clear();
+			colors.clear();
+			float tickrate = mc.level.tickRateManager().tickrate();
+			for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+				int amp = effect.getAmplifier();
+				String level = amp >= 0 && amp < ROMAN.length ? ROMAN[amp] : " " + (amp + 1);
+				names.add(I18n.get(effect.getEffect().value().getDescriptionId()) + level);
+				times.add(MobEffectUtil.formatDuration(effect, 1.0f, tickrate).getString());
+				colors.add(0xFF000000 | effect.getEffect().value().getColor());
+			}
 		}
 
 		if (names.isEmpty()) {

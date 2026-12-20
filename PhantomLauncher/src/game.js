@@ -2,6 +2,7 @@
 // alten Stand überschreiben.
 const { execFile } = require("child_process");
 const path = require("path");
+const { t } = require("./lang");
 
 function isRunning(gameDir) {
   if (process.platform !== "win32") {
@@ -22,8 +23,7 @@ function isRunning(gameDir) {
 
 async function requireClosed(gameDir) {
   if (await isRunning(gameDir)) {
-    throw new Error("Minecraft läuft gerade. Schließ es zuerst oder wechsle die Packs im Spiel "
-      + "(Rechts-Shift → Packs).");
+    throw new Error(t("Minecraft läuft gerade. Schließ es zuerst oder wechsle die Packs im Spiel (Rechts-Shift → Packs)."));
   }
 }
 

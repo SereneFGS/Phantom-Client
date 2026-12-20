@@ -27,7 +27,7 @@ public class AutoBuild extends Module {
 	public final ModeSetting template = add(new ModeSetting("Vorlage", "Was gebaut wird.", "Plattform 3x3",
 		"Plattform 3x3", "Plattform 5x5", "Wand 5x3", "Säule", "Treppe", "Ring 7x7"));
 	public final NumberSetting perTick = add(new NumberSetting("Tempo", "Blöcke pro Tick.", 1, 1, 4, 1));
-	public final NumberSetting pillarHeight = add(new NumberSetting("Säulenhöhe", "", 5, 2, 20, 1))
+	public final NumberSetting pillarHeight = add(new NumberSetting("Säulenhöhe", "So viele Blöcke hoch wird die Säule.", 5, 2, 20, 1))
 		.visibleWhen(() -> template.is("Säule"));
 
 	private final List<BlockPos> plan = new ArrayList<>();

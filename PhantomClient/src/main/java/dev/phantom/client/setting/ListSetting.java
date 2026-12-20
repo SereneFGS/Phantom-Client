@@ -1,5 +1,7 @@
 package dev.phantom.client.setting;
 
+import dev.phantom.client.util.Lang;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -83,10 +85,10 @@ public class ListSetting extends Setting<Set<String>> {
 		List<String> names = new ArrayList<>();
 		for (Option option : options.get()) {
 			if (isSelected(option.name())) {
-				names.add(option.name());
+				names.add(Lang.tr(option.name()));
 			}
 		}
-		return names.isEmpty() ? "Keine" : names.size() == 1 ? names.getFirst() : names.size() + " gewählt";
+		return names.isEmpty() ? Lang.tr("Keine") : names.size() == 1 ? names.getFirst() : Lang.tr("%s gewählt", names.size());
 	}
 
 	private static JsonArray array(Collection<String> names) {

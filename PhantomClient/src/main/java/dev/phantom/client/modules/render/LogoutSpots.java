@@ -16,7 +16,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.modules.combat.AntiBot;
@@ -26,6 +25,8 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
+import dev.phantom.client.gui.LabelText;
+import dev.phantom.client.gui.QuadBatch;
 
 /**
  * Merkt sich, wo ein Spieler in deiner Nähe den Server verlassen hat.
@@ -42,7 +43,7 @@ public class LogoutSpots extends Module {
 		"Nach so vielen Minuten verschwindet die Stelle. 0 = bleibt bis zum Verlassen des Servers.", 15, 0, 120, 5)
 		.suffix(" min"));
 	public final ColorSetting color = add(new ColorSetting("Farbe", "Farbe des Umrisses.", 0xFFFFB74D));
-	public final NumberSetting scale = add(new NumberSetting("Schildgröße", "", 1.0, 0.5, 2.0, 0.1).suffix("x"));
+	public final NumberSetting scale = add(new NumberSetting("Schildgröße", "Größe der Schilder.", 1.0, 0.5, 2.0, 0.1).suffix("x"));
 	public final BoolSetting message = add(
 		new BoolSetting("Nachricht", "Im Chat melden, wer sich wo ausgeloggt hat.", true));
 
@@ -53,7 +54,7 @@ public class LogoutSpots extends Module {
 		int missing;
 	}
 
-	private record Spot(String name, AABB box, float health, String time, long created, ResourceKey<Level> dimension) {
+	private record Spot(LabelText label, AABB box, long created, ResourceKey<Level> dimension) {
 	}
 
 	private final Map<UUID, Seen> seen = new HashMap<>();
@@ -121,12 +122,12 @@ public class LogoutSpots extends Module {
 	}
 
 	private void addSpot(UUID id, Seen s) {
-		spots.put(id, new Spot(s.name, s.box, s.health, LocalTime.now().format(TIME), System.currentTimeMillis(),
+		spots.put(id, new Spot(new LabelText().set(s.name, Math.round(s.health) + " HP, " + LocalTime.now().format(TIME)), s.box,
+			System.currentTimeMillis(),
 			mc.level.dimension()));
 		if (message.isOn()) {
 			Vec3 c = s.box.getCenter();
-			Chat.info("\u00a7e" + s.name + "\u00a7r hat sich bei \u00a7e" + Math.round(c.x) + " " + Math.round(s.box.minY) + " "
-				+ Math.round(c.z) + "\u00a7r ausgeloggt.");
+			Chat.info("§e%s§r hat sich bei §e%s %s %s§r ausgeloggt.", s.name, Math.round(c.x), Math.round(s.box.minY), Math.round(c.z));
 		}
 	}
 
@@ -134,8 +135,7 @@ public class LogoutSpots extends Module {
 	public void onRender3D(Render3D r) {
 		for (Spot spot : spots.values()) {
 			if (spot.dimension() == mc.level.dimension()) {
-				r.fillBox(spot.box(), 0x30000000 | color.getRgb(), true);
-				r.outlineBox(spot.box(), 0xE0000000 | color.getRgb(), 1.5f, true);
+				r.box(spot.box(), 0x30000000 | color.getRgb(), 0xE0000000 | color.getRgb(), 1.5f, true);
 			}
 		}
 	}
@@ -146,6 +146,7 @@ public class LogoutSpots extends Module {
 			return;
 		}
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
+		QuadBatch batch = QuadBatch.begin();
 		for (Spot spot : spots.values()) {
 			if (spot.dimension() != mc.level.dimension()) {
 				continue;
@@ -153,10 +154,9 @@ public class LogoutSpots extends Module {
 			Vec3 c = spot.box().getCenter();
 			double[] s = projector.project(c.x, spot.box().maxY + 0.35, c.z);
 			if (s != null) {
-				Draw.label(g, mc.font, (float) s[0], (float) s[1], scale.getFloat(), color.getRgb(), spot.name(),
-					Math.round(spot.health()) + " HP, " + spot.time() + " Uhr");
-				g.guiRenderState.up();
+				batch.label(spot.label(), (float) s[0], (float) s[1], scale.getFloat(), color.getRgb());
 			}
 		}
+		batch.end(g);
 	}
 }

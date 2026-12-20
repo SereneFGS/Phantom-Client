@@ -6,6 +6,7 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -30,6 +31,7 @@ import dev.phantom.client.PhantomClient;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.Chat;
 import dev.phantom.client.util.KeyNames;
+import dev.phantom.client.util.Lang;
 
 /** Makros: Taste → Chat-Nachricht oder Befehl. */
 public final class MacroManager {
@@ -67,6 +69,20 @@ public final class MacroManager {
 		} else {
 			connection.sendChat(text);
 		}
+	}
+
+	/** Alle Makros: Taste → Text. */
+	public static Map<Integer, String> all() {
+		return Collections.unmodifiableMap(MACROS);
+	}
+
+	/** Legt ein Makro auf eine andere Taste. to = -1 löscht es. */
+	public static void move(int from, int to) {
+		String text = MACROS.remove(from);
+		if (text != null && to >= 0) {
+			MACROS.put(to, text);
+		}
+		save();
 	}
 
 	public static void save() {
@@ -126,16 +142,14 @@ public final class MacroManager {
 							String keyName = StringArgumentType.getString(ctx, "taste");
 							int key = KeyNames.parse(keyName);
 							if (key < 0) {
-								ctx.getSource().sendError(Chat.prefixed("Unbekannte Taste: " + keyName
-									+ ". Beispiele: R, F6, NUM1, LALT"));
+								ctx.getSource().sendError(Chat.prefixed("Unbekannte Taste: %s. Beispiele: R, F6, NUM1, LALT", keyName));
 								return 0;
 							}
 							String text = StringArgumentType.getString(ctx, "text");
 							MACROS.put(key, text);
 							save();
-							ctx.getSource().sendFeedback(Chat.prefixed("Makro \u00a7e" + KeyNames.name(key)
-								+ "\u00a7r: " + text + (Modules.MACROS != null && !Modules.MACROS.isEnabled()
-									? " \u00a77(Modul Makros einschalten)" : "")));
+							ctx.getSource().sendFeedback(Chat.prefixed("Makro §e%s§r: %s", KeyNames.name(key), text
+								+ (Modules.MACROS.isEnabled() ? "" : " §7" + Lang.tr("(Modul Makros einschalten)"))));
 							return 1;
 						}))))
 				.then(ClientCommands.literal("remove")
@@ -172,7 +186,7 @@ public final class MacroManager {
 					int n = MACROS.size();
 					MACROS.clear();
 					save();
-					ctx.getSource().sendFeedback(Chat.prefixed(n + " Makros gelöscht."));
+					ctx.getSource().sendFeedback(Chat.prefixed("%s Makros gelöscht.", n));
 					return n;
 				}))));
 	}

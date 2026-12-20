@@ -9,6 +9,7 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.particles.ParticleOptions;
 
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 
 /** Partikel-Modul: ausgewählte Partikelarten gar nicht erst erzeugen. */
@@ -18,7 +19,7 @@ public abstract class ParticleEngineMixin {
 		at = @At("HEAD"), cancellable = true)
 	private void phantom$hideParticle(ParticleOptions options, double x, double y, double z, double xa, double ya,
 		double za, CallbackInfoReturnable<Particle> cir) {
-		if (Modules.PARTICLES != null && Modules.PARTICLES.shouldHide(options)) {
+		if (ModuleRunner.ask(Modules.PARTICLES, false, m -> m.shouldHide(options))) {
 			cir.setReturnValue(null);
 		}
 	}

@@ -102,8 +102,7 @@ public class HoleESP extends Module {
 	public void onRender3D(Render3D r) {
 		for (Hole hole : holes) {
 			int rgb = (hole.bedrock() ? bedrockColor : mixedColor).getRgb();
-			r.fillBox(hole.box(), (60 << 24) | rgb, false);
-			r.outlineBox(hole.box(), (220 << 24) | rgb, 1.5f, false);
+			r.box(hole.box(), (60 << 24) | rgb, (220 << 24) | rgb, 1.5f, false);
 		}
 	}
 }

@@ -5,6 +5,7 @@ const path = require("path");
 const game = require("./game");
 const nbt = require("./nbt");
 const packs = require("./packs");
+const { t } = require("./lang");
 
 /** Jede Sicherung bekommt ihr Datum, sonst überschriebe ein zweiter Import die erste. */
 const backup = (file) =>
@@ -106,15 +107,15 @@ async function importAll(mcDir, gameDir) {
   });
   await step("Data Packs", async () => {
     const { worlds, library } = await importDataPacks(mcDir, gameDir);
-    return [worlds && `${count(worlds, "Data Pack", "Data Packs")} in gleichnamigen Welten`,
-      library && `${count(library, "Data Pack", "Data Packs")} in der Sammlung`].filter(Boolean).join(", ");
+    return [worlds && t("%s in gleichnamigen Welten", count(worlds, "Data Pack", "Data Packs")),
+      library && t("%s in der Sammlung", count(library, "Data Pack", "Data Packs"))].filter(Boolean).join(", ");
   });
-  await step("Serverliste", async () => {
+  await step(t("Serverliste"), async () => {
     const number = await importServers(mcDir, gameDir);
     return number && count(number, "Server", "Server");
   });
   // Zuletzt, damit die dort eingeschalteten Packs schon da sind
-  await step("Einstellungen", async () => {
+  await step(t("Einstellungen"), async () => {
     const source = path.join(mcDir, "options.txt");
     const target = path.join(gameDir, "options.txt");
     if (!(await packs.exists(source))) {
@@ -126,11 +127,11 @@ async function importAll(mcDir, gameDir) {
     }
     await packs.writeSafely(target, await fs.readFile(source));
     await packs.keepSelected(gameDir, before);
-    return "Minecraft-Einstellungen";
+    return t("Minecraft-Einstellungen");
   });
 
-  const message = done.length > 0 ? `Übernommen: ${done.join(", ")}.` : "Es gab nichts Neues zu übernehmen.";
-  return { message: failed.length > 0 ? `${message} Nicht geklappt: ${failed.join(", ")}.` : message };
+  const message = done.length > 0 ? t("Übernommen: %s.", done.join(", ")) : t("Es gab nichts Neues zu übernehmen.");
+  return { message: failed.length > 0 ? `${message} ${t("Nicht geklappt: %s.", failed.join(", "))}` : message };
 }
 
 module.exports = { importAll };

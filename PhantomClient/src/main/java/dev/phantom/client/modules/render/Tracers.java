@@ -21,8 +21,8 @@ import dev.phantom.client.setting.NumberSetting;
  * Dünne Linien zu Spielern (und optional Mobs), durch Wände sichtbar.
  */
 public class Tracers extends Module {
-	public final BoolSetting players = add(new BoolSetting("Spieler", "", true));
-	public final BoolSetting monsters = add(new BoolSetting("Monster", "", false));
+	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler anzeigen.", true));
+	public final BoolSetting monsters = add(new BoolSetting("Monster", "Feindliche Mobs anzeigen.", false));
 	public final BoolSetting animals = add(new BoolSetting("Tiere", "Friedliche Mobs: Tiere, Dorfbewohner, Golems.", false));
 	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
 		"Fest: eine Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest", "Entfernung",
@@ -34,7 +34,7 @@ public class Tracers extends Module {
 	public final ModeSetting start = add(
 		new ModeSetting("Startpunkt", "Wo die Linien beginnen.", "Fadenkreuz", "Fadenkreuz", "Füße"));
 	public final ModeSetting target = add(new ModeSetting("Ziel", "Wohin die Linie zeigt.", "Körper", "Füße", "Körper", "Kopf"));
-	public final NumberSetting range = add(new NumberSetting("Reichweite", "", 256, 16, 512, 8).suffix("m"));
+	public final NumberSetting range = add(new NumberSetting("Reichweite", "Maximale Entfernung.", 256, 16, 512, 8).suffix("m"));
 
 	public Tracers() {
 		super("Tracers", "Dünne Linien zu Spielern, auch durch Wände.", Category.RENDER);

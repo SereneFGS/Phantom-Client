@@ -2,9 +2,7 @@ package dev.phantom.client.modules.hud;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import com.google.gson.JsonObject;
@@ -26,6 +24,9 @@ import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ListSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.gui.QuadBatch;
+import dev.phantom.client.module.ModuleRunner;
+import dev.phantom.client.setting.Setting;
 
 /** Liste der aktiven Module, nur mit Namen, das längste oben. Links am Bildschirm ist sie linksbündig. */
 public class ArrayListHud extends HudModule {
@@ -52,11 +53,23 @@ public class ArrayListHud extends HudModule {
 	public final ListSetting hiddenModules = add(new ListSetting("Module ausblenden",
 		"Diese Module nicht anzeigen.", true, Set.of(), ArrayListHud::moduleOptions));
 
-	/** Ein eingeblendetes Modul samt Breite seiner Zeile. */
-	private record Row(Component name, int width, float shown) {
+	/** Ein Modul, das gerade zu sehen ist oder noch ausgeblendet wird, samt Breite seiner Zeile. */
+	private static final class Row {
+		final Module module;
+		Component name;
+		int width;
+		boolean listed;
+		float shown;
+
+		Row(Module module) {
+			this.module = module;
+		}
 	}
 
-	private final Map<Module, Float> anim = new HashMap<>();
+	/** Längste Zeile zuerst. Neu gebaut wird nur, wenn ein Modul an- oder ausgeht oder sich eine Einstellung ändert. */
+	private final List<Row> rows = new ArrayList<>();
+	private int builtModules = -1;
+	private int builtSettings = -1;
 
 	public ArrayListHud() {
 		super("ArrayList", "Zeigt die Namen aller aktiven Module, standardmäßig oben rechts.", 1.0, 0.0);
@@ -138,23 +151,37 @@ public class ArrayListHud extends HudModule {
 		return accentSource.is("Eigene Farbe") ? 0xFF000000 | accentColor.getRgb() : Theme.accent(row * 0.03f);
 	}
 
+	private void rebuildRows() {
+		for (Module m : Modules.all()) {
+			if (m.showsInArrayList() && isListed(m) && rows.stream().noneMatch(row -> row.module == m)) {
+				rows.add(new Row(m));
+			}
+		}
+		Style style = font.is("Modern") ? MODERN : Style.EMPTY;
+		for (Row row : rows) {
+			row.listed = isListed(row.module);
+			row.name = Component.literal(row.module.getTitle()).withStyle(style);
+			row.width = mc.font.width(row.name) + 10 + BAR_W;
+		}
+		rows.sort(Comparator.comparingInt((Row row) -> row.width).reversed().thenComparing(row -> row.module.getName()));
+	}
+
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
 		Font mcFont = mc.font;
-		Style style = font.is("Modern") ? MODERN : Style.EMPTY;
-		List<Row> rows = new ArrayList<>();
-		for (Module m : Modules.all()) {
-			if (!m.showsInArrayList()) {
-				continue;
-			}
-			float shown = Draw.approach(anim.getOrDefault(m, 0f), isListed(m) ? 1f : 0f, HudRenderer.frameSeconds(), 10f);
-			anim.put(m, shown);
-			if (shown > 0.01f) {
-				Component name = Component.literal(m.getName()).withStyle(style);
-				rows.add(new Row(name, mcFont.width(name) + 10 + BAR_W, shown));
+		if (builtModules != ModuleRunner.version() || builtSettings != Setting.version()) {
+			builtModules = ModuleRunner.version();
+			builtSettings = Setting.version();
+			rebuildRows();
+		}
+		float seconds = HudRenderer.frameSeconds();
+		for (int i = rows.size() - 1; i >= 0; i--) {
+			Row row = rows.get(i);
+			row.shown = Draw.approach(row.shown, row.listed ? 1f : 0f, seconds, 10f);
+			if (!row.listed && row.shown <= 0.01f) {
+				rows.remove(i);
 			}
 		}
-		rows.sort(Comparator.comparingInt(Row::width).reversed().thenComparing(row -> row.name().getString()));
 
 		boolean right = rightSide();
 		float rowY = y + MARGIN;
@@ -171,26 +198,40 @@ public class ArrayListHud extends HudModule {
 
 		int edge = right ? x + width - MARGIN : x + MARGIN;
 		int widest = 40;
+		float firstY = rowY;
+		QuadBatch batch = QuadBatch.begin();
 		for (int i = 0; i < rows.size(); i++) {
 			Row row = rows.get(i);
-			float shown = row.shown();
-			widest = Math.max(widest, row.width());
+			float shown = row.shown;
+			widest = Math.max(widest, row.width);
 			int top = Math.round(rowY);
 			rowY += ROW_H * shown;
 			int bottom = Math.max(top, Math.round(rowY));
 			int slide = Math.round((1f - shown) * 14);
-			int x1 = right ? edge - row.width() + slide : edge - slide;
-			int x2 = x1 + row.width();
+			int x1 = right ? edge - row.width + slide : edge - slide;
+			int x2 = x1 + row.width;
 			int accent = accent(i);
 			int bar = right ? x2 - BAR_W : x1;
-			g.fill(x1, top, x2, bottom, Theme.fade(Theme.withAlpha(0x0B0B10, background.getInt() * 255 / 100), shown));
-			g.fill(bar, top, bar + BAR_W, bottom, Theme.fade(accent, shown));
+			batch.fill(x1, top, x2, bottom, Theme.fade(Theme.withAlpha(0x0B0B10, background.getInt() * 255 / 100), shown));
+			batch.fill(bar, top, bar + BAR_W, bottom, Theme.fade(accent, shown));
+		}
+		batch.end(g);
+
+		rowY = firstY;
+		for (int i = 0; i < rows.size(); i++) {
+			Row row = rows.get(i);
+			float shown = row.shown;
+			int top = Math.round(rowY);
+			rowY += ROW_H * shown;
+			int slide = Math.round((1f - shown) * 14);
+			int x1 = right ? edge - row.width + slide : edge - slide;
+			int accent = accent(i);
 			int color = switch (textColor.get()) {
 				case "Akzent" -> accent;
 				case "Welle" -> Theme.wave(i * 0.07f);
 				default -> Theme.TEXT;
 			};
-			g.text(mcFont, row.name(), right ? x1 + 5 : x1 + BAR_W + 5, top + 2, Theme.fade(color, shown),
+			g.text(mcFont, row.name, right ? x1 + 5 : x1 + BAR_W + 5, top + 2, Theme.fade(color, shown),
 				font.is("Minecraft"));
 		}
 		width = widest + MARGIN;

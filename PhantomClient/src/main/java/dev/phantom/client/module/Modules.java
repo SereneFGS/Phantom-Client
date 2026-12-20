@@ -6,6 +6,7 @@ import java.util.List;
 
 import dev.phantom.client.modules.client.ClickGuiModule;
 import dev.phantom.client.modules.client.NotificationsModule;
+import dev.phantom.client.modules.client.Performance;
 import dev.phantom.client.modules.combat.AimAssist;
 import dev.phantom.client.modules.combat.AntiBot;
 import dev.phantom.client.modules.combat.AutoShieldBreak;
@@ -138,6 +139,7 @@ public final class Modules {
 	private static final List<Module> ALL = new ArrayList<>();
 
 	public static ClickGuiModule CLICK_GUI;
+	public static Performance PERFORMANCE;
 	public static NotificationsModule NOTIFICATIONS;
 	public static ESP ENTITY_ESP;
 	public static StorageESP STORAGE_ESP;
@@ -319,6 +321,7 @@ public final class Modules {
 		register(new SessionInfo());
 
 		CLICK_GUI = register(new ClickGuiModule());
+		PERFORMANCE = register(new Performance());
 		NOTIFICATIONS = register(new NotificationsModule());
 	}
 
@@ -382,19 +385,6 @@ public final class Modules {
 	}
 
 	/** Gehaltene Module beim Öffnen eines Screens loslassen. */
-	/** Ruft {@link Module#onInteract} für alle eingeschalteten Module auf. */
-	public static void onInteract() {
-		for (Module m : all()) {
-			if (m.isEnabled()) {
-				try {
-					m.onInteract();
-				} catch (RuntimeException e) {
-					dev.phantom.client.PhantomClient.LOGGER.error("Fehler beim Klicken von {}", m.getName(), e);
-				}
-			}
-		}
-	}
-
 	public static void releaseHoldKeys() {
 		for (Module m : ALL) {
 			if (m.isHoldKey() && m.isEnabled()) {

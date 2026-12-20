@@ -13,7 +13,7 @@ import dev.phantom.client.util.PvpStats;
  * Kleines X am Fadenkreuz, wenn du etwas triffst.
  */
 public class Hitmarker extends Module {
-	public final ColorSetting color = add(new ColorSetting("Farbe", "", 0xFFFFFFFF));
+	public final ColorSetting color = add(new ColorSetting("Farbe", "Farbe der Anzeige.", 0xFFFFFFFF));
 	public final NumberSetting duration = add(
 		new NumberSetting("Dauer", "Wie lange das X sichtbar bleibt.", 300, 100, 1000, 50).suffix("ms"));
 

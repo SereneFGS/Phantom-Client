@@ -12,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Projection;
@@ -22,6 +21,9 @@ import dev.phantom.client.setting.ListSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
 import dev.phantom.client.waypoints.WaypointManager;
+import dev.phantom.client.gui.LabelText;
+import dev.phantom.client.gui.QuadBatch;
+import dev.phantom.client.util.Lang;
 
 /**
  * Findet die nächsten Strukturen (Dorf, Festung, Antike Stadt usw.). Nur im Einzelspieler, weil der Server den Seed nicht
@@ -192,7 +194,7 @@ public class StructureFinder extends Module {
 		originZ = mc.player.getZ();
 		if (type.dim != dim) {
 			if (announce) {
-				Chat.info(type.label + " gibt es nur " + type.dim.text + ".");
+				Chat.info("%s gibt es nur %s.", Lang.tr(type.label), Lang.tr(type.dim.text));
 			}
 			return;
 		}
@@ -216,12 +218,11 @@ public class StructureFinder extends Module {
 		}
 		found = list;
 		if (announce && list.isEmpty()) {
-			Chat.info("Keine Struktur \"" + type.label + "\" im Umkreis von " + range + " Blöcken gefunden.");
+			Chat.info("Keine Struktur \"%s\" im Umkreis von %s Blöcken gefunden.", Lang.tr(type.label), range);
 		}
 		for (Found f : list) {
 			if (announce) {
-				Chat.info("\u00a7e" + type.label + "\u00a7r bei \u00a7eX " + f.x() + " Z " + f.z() + "\u00a7r ("
-					+ Math.round(horizontalDistance(f)) + " Blöcke).");
+				Chat.info("§e%s§r bei §eX %s Z %s§r (%s Blöcke).", Lang.tr(type.label), f.x(), f.z(), Math.round(horizontalDistance(f)));
 			}
 			if (waypoint.isOn() && saved.add(f)) {
 				WaypointManager.addAt(type.label, f.x(), (int) Math.floor(mc.player.getY()), f.z());
@@ -264,20 +265,21 @@ public class StructureFinder extends Module {
 			return;
 		}
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
+		QuadBatch batch = QuadBatch.begin();
 		// Nächste zuletzt, damit ihr Schild oben liegt
 		for (Found f : found.reversed()) {
-			drawLabel(g, projector, f);
-			g.guiRenderState.up();
+			drawLabel(batch, projector, f);
 		}
+		batch.end(g);
 	}
 
-	private void drawLabel(GuiGraphicsExtractor g, Projection.Projector projector, Found f) {
+	private void drawLabel(QuadBatch batch, Projection.Projector projector, Found f) {
 		double[] s = projector.project(f.x() + 0.5, mc.player.getY() + 6, f.z() + 0.5);
 		if (s == null) {
 			return;
 		}
 		double dist = horizontalDistance(f);
 		String distText = dist >= 1000 ? String.format(Locale.ROOT, "%.1f km", dist / 1000.0) : Math.round(dist) + "m";
-		Draw.label(g, mc.font, (float) s[0], (float) s[1], 1f, f.type().rgb, f.type().label, distText);
+		batch.label(new LabelText().set(Lang.tr(f.type().label), distText), (float) s[0], (float) s[1], 1f, f.type().rgb);
 	}
 }

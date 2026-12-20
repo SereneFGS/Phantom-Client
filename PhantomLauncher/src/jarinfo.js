@@ -5,7 +5,8 @@ const zip = require("./zip");
 
 const cache = new Map(); // Pfad → { stamp, info }
 
-/** @returns {Promise<{id: string, version: string, depends: object, breaks: object} | null>} null = kein Fabric-Mod */
+/** @returns {Promise<{id: string, version: string, depends: object, breaks: object, provides: string[],
+ *   nested: string[]} | null>} null = kein Fabric-Mod */
 async function read(file) {
   const stat = await fs.stat(file);
   const stamp = `${stat.size}|${stat.mtimeMs}`;
@@ -21,7 +22,9 @@ async function read(file) {
     // Manche Mods haben echte Zeilenumbrüche in Texten, das ist streng genommen kein JSON
     const mod = content && JSON.parse(content.toString("utf8").replace(/^\uFEFF/, "").replace(/[\r\n\t]+/g, " "));
     if (mod && typeof mod.id === "string") {
-      info = { id: mod.id, version: String(mod.version || ""), depends: mod.depends || {}, breaks: mod.breaks || {} };
+      info = { id: mod.id, version: String(mod.version || ""), depends: mod.depends || {}, breaks: mod.breaks || {},
+        provides: Array.isArray(mod.provides) ? mod.provides : [],
+        nested: (Array.isArray(mod.jars) ? mod.jars : []).map((jar) => String(jar.file)) };
     }
   } catch {
     // keine lesbare Jar

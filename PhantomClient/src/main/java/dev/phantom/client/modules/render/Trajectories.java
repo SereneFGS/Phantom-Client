@@ -29,8 +29,8 @@ import dev.phantom.client.setting.NumberSetting;
  * (rot, wenn ein Wesen getroffen wird).
  */
 public class Trajectories extends Module {
-	public final ColorSetting color = add(new ColorSetting("Farbe", "", 0xFF7C4DFF));
-	public final NumberSetting width = add(new NumberSetting("Linienbreite", "", 2.0, 1.0, 5.0, 0.5));
+	public final ColorSetting color = add(new ColorSetting("Farbe", "Farbe der Anzeige.", 0xFF7C4DFF));
+	public final NumberSetting width = add(new NumberSetting("Linienbreite", "Dicke der Linien.", 2.0, 1.0, 5.0, 0.5));
 
 	/** Startgeschwindigkeit, Schwerkraft und Wurfwinkel-Versatz eines Geschosses. */
 	private record Spec(double speed, double gravity, float pitchOffset) {
@@ -63,11 +63,11 @@ public class Trajectories extends Module {
 		Vec3 own = player.getDeltaMovement();
 		velocity = velocity.add(own.x, player.onGround() ? 0 : own.y, own.z);
 
-		List<LivingEntity> targets = new ArrayList<>();
+		List<AABB> targets = new ArrayList<>();
 		for (Entity entity : mc.level.entitiesForRendering()) {
 			if (entity instanceof LivingEntity living && living != player && living.isAlive()
 				&& player.distanceTo(living) < 160) {
-				targets.add(living);
+				targets.add(living.getBoundingBox().inflate(0.3));
 			}
 		}
 
@@ -81,8 +81,8 @@ public class Trajectories extends Module {
 			// In 4 kleinen Teilschritten prüfen, damit schnelle Pfeile nicht durch dünne Wände fliegen.
 			for (int sub = 1; sub <= 4; sub++) {
 				Vec3 point = prev.add(velocity.scale(sub / 4.0));
-				for (LivingEntity target : targets) {
-					if (target.getBoundingBox().inflate(0.3).contains(point)) {
+				for (AABB target : targets) {
+					if (target.contains(point)) {
 						hitEntity = true;
 					}
 				}

@@ -29,6 +29,18 @@ Im ClickGUI:
 - **Listen** (Block-Suche, Struktur-Suche): anklicken = auswählen, Stern = Favorit, steht dann oben
 - **Packs** (unten): Texture Packs, Resource Packs, Data Packs und Shader wechseln, ohne ins Minecraft-Menü zu müssen
 - Einfach lostippen = Suche
+- **Pfeil neben einer Einstellung**: auf den Standardwert zurücksetzen. Erscheint nur, wenn sie geändert ist
+- **Maus über Modul oder Einstellung**: kurze Beschreibung
+- **Profile** (unten): mehrere Configs wie „PvP“ oder „Farmen“ speichern, laden, umbenennen, importieren und exportieren
+- **Tasten** (unten): alle Keybinds an einem Ort, doppelt belegte sind markiert
+- **Hilfe** (unten): die Einführung vom ersten Start noch einmal
+
+Die Sprache (Deutsch/Englisch) und die Unschärfe im Hintergrund stehen im Modul „ClickGUI“.
+
+### Mehr FPS
+Im Modul **Leistung** (Client) gibt es den **FPS-Modus**: ohne Animationen, Unschärfe und aufwendige Effekte. Dort stellst du auch ein, wie oft Such-Module neu rechnen, und kannst dir die Zeit pro Modul anzeigen lassen. Ausgeschaltete Module kosten nichts. Der Client läuft mit Sodium, Lithium und Iris, die der Launcher mitbringt.
+
+Hat ein Modul einen Fehler, läuft das Spiel weiter: Es kommt eine Meldung unten rechts, Details stehen im Log. Tritt der Fehler ständig auf, schaltet sich das Modul aus.
 
 ### Items aus dem ganzen Inventar
 AutoTotem, Offhand, FastCrystal, FastAnchor, AutoEat, AutoGapple und AutoTool holen Items auch aus dem restlichen Inventar, ohne dass du es öffnest. Das geht über einen Tausch-Klick und lässt sich pro Modul abschalten (bei AutoTool ist es anfangs aus). Ist die Hotbar voll, wird dafür ein anderer Slot getauscht, am liebsten einer mit Blöcken. Solange eine Kiste offen ist, passiert nichts.
@@ -66,7 +78,7 @@ Einstellungen: `config/phantomclient.json`, Wegpunkte: `config/phantomclient-way
 **Player**: AutoTool (Effizienz zählt mit), AutoEat, FastPlace (Pause einstellbar), ChestStealer (Müll liegen lassen), Dupe (nur Einzelspieler), AutoRefill (Kampf-Items nur auf Wunsch), InventoryCleaner (auch schlechtere Rüstung und Werkzeuge), FastBreak, AutoMine, AutoSort, AutoBuild (Plattform, Wand, Säule, Treppe, Ring), Scaffold (Legit mit echter Kameradrehung oder Silent, Tower, Keep Y, Expand), Clutch (rettet beim Fallen mit einem Block), AirPlace (Blöcke in die Luft setzen), VeinMiner (ganze Erzader abbauen), AutoMend (Mending-Items mit Erfahrungsfläschchen reparieren), AutoFarm, AutoArmor (bewertet Material und Verzauberungen), ArmorSwitch (Elytra ⇄ Brustplatte per Taste), AutoHeal, AutoSoup, AutoPot, ThrowPot (per Taste), AutoGapple, AutoPearl (per Taste), AutoSwap (beste Waffe beim Schlagen), Refill (Suppen, Tränke, Goldäpfel, Kristalle, Perlen, Totems in die Hotbar)
 **Utility**: AutoFish, AutoReconnect, MLG (Wassereimer), AutoRespawn, AntiAFK, PopCounter, Makros, Panic, Todespunkt, Haltbarkeits-Warnung, Effekt-Warnung, Timer (Spieltempo), AutoLogout (bei wenig Leben oder Spielern in der Nähe)
 **HUD**: Watermark, ArrayList (nur Modulnamen; Ecke, Farben, Schrift und ausgeblendete Module einstellbar), Info, Keystrokes, ArmorHUD, PotionHUD, TargetHUD, Reach-Anzeige, Combo, Totem-Anzeige, Hitmarker, Seed-Anzeige (nur Einzelspieler), Radar, DirectionHUD, SessionInfo
-**Client**: ClickGUI (Farbschemata: Lila, Ozean, Smaragd, Feuer, Gold, Rosa, Eigene), Notifications
+**Client**: ClickGUI (Farbschemata: Lila, Ozean, Smaragd, Feuer, Gold, Rosa, Eigene; Sprache, Unschärfe), Leistung (FPS-Modus, Suchabstände, Kosten pro Modul), Notifications (Meldungen unten rechts, abschaltbar)
 
 Die Schrift der ArrayList ist Poppins (SIL Open Font License, `assets/phantomclient/font/poppins-license.txt`).
 

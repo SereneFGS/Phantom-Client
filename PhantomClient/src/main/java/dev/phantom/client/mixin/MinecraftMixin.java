@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 
+import dev.phantom.client.module.ModuleRunner;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.modules.render.ESP;
 
@@ -28,7 +29,7 @@ public abstract class MinecraftMixin {
 	/** Vor den echten Mausklicks: hier klicken die Module. */
 	@Inject(method = "handleKeybinds()V", at = @At("HEAD"))
 	private void phantom$interact(CallbackInfo ci) {
-		Modules.onInteract();
+		ModuleRunner.interact();
 	}
 
 	/** Timer: kürzere Tick-Dauer = schnelleres Spiel. */

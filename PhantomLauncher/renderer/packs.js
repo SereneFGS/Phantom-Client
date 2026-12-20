@@ -2,6 +2,7 @@
 "use strict";
 
 (() => {
+  // Deutsch, übersetzt wird beim Anzeigen: die Sprache ist hier noch nicht geladen
   const HINTS = {
     texture: "Packs, die nur Texturen ändern. Das oberste Pack gewinnt.",
     resource: "Packs mit Sounds, Modellen oder Sprachen. Das oberste Pack gewinnt.",
@@ -72,17 +73,17 @@
   function packRow(pack, index, enabledCount) {
     const actions = [];
     if (pack.enabled && kind !== "shader" && enabledCount > 1) {
-      const up = button("▲", "Nach oben", () => run(() => api.packs.move(kind, world, pack.name, -1)));
-      const down = button("▼", "Nach unten", () => run(() => api.packs.move(kind, world, pack.name, 1)));
+      const up = button("▲", t("Nach oben"), () => run(() => api.packs.move(kind, world, pack.name, -1)));
+      const down = button("▼", t("Nach unten"), () => run(() => api.packs.move(kind, world, pack.name, 1)));
       up.disabled ||= index === 0;
       down.disabled ||= index === enabledCount - 1;
       actions.push(up, down);
     }
     if (kind === "data" && world !== LIBRARY) {
-      actions.push(checkbox("Neue Welten", pack.auto, (on) => run(() => api.packs.setAuto(world, pack.name, on))));
+      actions.push(checkbox(t("Neue Welten"), pack.auto, (on) => run(() => api.packs.setAuto(world, pack.name, on))));
     }
     actions.push(
-      button("Entfernen", "In den Papierkorb legen", () => run(() => api.packs.remove(kind, world, pack.name))),
+      button(t("Entfernen"), t("In den Papierkorb legen"), () => run(() => api.packs.remove(kind, world, pack.name))),
       checkbox("", pack.enabled, (on) => run(() => api.packs.setEnabled(kind, world, pack.name, on))),
     );
     return row(pack, actions);
@@ -96,7 +97,7 @@
     $("packEmpty").classList.toggle("hidden", packs.length > 0);
     $("libraryHeading").classList.toggle("hidden", library.length === 0);
     $("libraryList").replaceChildren(...library.map((pack) => row(pack,
-      [button("Hinzufügen", "In diese Welt kopieren", () => run(() => api.packs.addFromLibrary(world, pack.name)))])));
+      [button(t("Hinzufügen"), t("In diese Welt kopieren"), () => run(() => api.packs.addFromLibrary(world, pack.name)))])));
     for (const id of ["btnPackZip", "btnPackFolder", "btnImport", "irisSwitch", "sodiumSwitch"]) {
       $(id).disabled = working;
     }
@@ -108,7 +109,7 @@
     if (!worlds.some((w) => w.folder === world)) {
       world = worlds.length > 0 && world !== LIBRARY ? worlds[0].folder : LIBRARY;
     }
-    $("worldSelect").replaceChildren(...[{ folder: LIBRARY, name: "Sammlung (für neue Welten)" }, ...worlds].map((w) => {
+    $("worldSelect").replaceChildren(...[{ folder: LIBRARY, name: t("Sammlung (für neue Welten)") }, ...worlds].map((w) => {
       const option = element("option", "", w.name === w.folder || !w.folder ? w.name : `${w.name} (${w.folder})`);
       option.value = w.folder;
       return option;
@@ -140,7 +141,7 @@
     }
     last = result.ok ? result : { packs: [] };
     $("packHint").textContent = !result.ok ? result.error
-      : kind === "data" && world === LIBRARY ? LIBRARY_HINT : HINTS[kind];
+      : kind === "data" && world === LIBRARY ? t(LIBRARY_HINT) : t(HINTS[kind]);
     render();
   }
 
@@ -184,12 +185,12 @@
   });
   $("irisSwitch").addEventListener("change", () => {
     const on = $("irisSwitch").checked;
-    toast(on ? "Iris wird eingerichtet …" : "Iris wird ausgeschaltet …");
+    toast(on ? t("Iris wird eingerichtet …") : t("Iris wird ausgeschaltet …"));
     run(() => api.shaderMods.setIris(on));
   });
   $("sodiumSwitch").addEventListener("change", () => {
     const on = $("sodiumSwitch").checked;
-    toast(on ? "Sodium wird eingerichtet …" : "Sodium wird ausgeschaltet …");
+    toast(on ? t("Sodium wird eingerichtet …") : t("Sodium wird ausgeschaltet …"));
     run(() => api.shaderMods.setSodium(on));
   });
   $("btnPackZip").addEventListener("click", () => run(() => api.packs.pick(kind, world, false)));
@@ -203,7 +204,7 @@
   $("btnImportCancel").addEventListener("click", () => $("importModal").classList.add("hidden"));
   $("btnImportStart").addEventListener("click", () => {
     $("importModal").classList.add("hidden");
-    toast("Wird übernommen …");
+    toast(t("Wird übernommen …"));
     run(() => api.importMinecraft());
   });
 

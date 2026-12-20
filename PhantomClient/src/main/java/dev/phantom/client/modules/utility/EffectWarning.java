@@ -20,19 +20,20 @@ import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Chat;
 import dev.phantom.client.gui.Draw;
+import dev.phantom.client.util.Lang;
 
 /** Warnt, kurz bevor ein Trank-Effekt abläuft und wenn er abgelaufen ist. Trinken musst du selbst. */
 public class EffectWarning extends Module {
-	public final BoolSetting strength = add(new BoolSetting("Stärke", "", true));
-	public final BoolSetting speed = add(new BoolSetting("Schnelligkeit", "", true));
-	public final BoolSetting fireRes = add(new BoolSetting("Feuerresistenz", "", true));
+	public final BoolSetting strength = add(new BoolSetting("Stärke", "Vor dem Ende von Stärke warnen.", true));
+	public final BoolSetting speed = add(new BoolSetting("Schnelligkeit", "Vor dem Ende von Schnelligkeit warnen.", true));
+	public final BoolSetting fireRes = add(new BoolSetting("Feuerresistenz", "Vor dem Ende von Feuerresistenz warnen.", true));
 	public final BoolSetting others = add(new BoolSetting("Andere Effekte", "Auch alle anderen Effekte melden.", false));
 	public final NumberSetting lead = add(new NumberSetting("Vorwarnung", "So viele Sekunden vorher warnen (0 = aus).", 10, 0, 60, 1)
 		.suffix("s"));
 	public final BoolSetting onExpire = add(new BoolSetting("Beim Ablauf", "Auch melden, wenn der Effekt weg ist.", true));
 	public final BoolSetting sound = add(new BoolSetting("Ton", "Warnton abspielen.", true));
 	public final BoolSetting screen = add(new BoolSetting("Auf dem Bildschirm", "Meldung in der Bildschirmmitte.", true));
-	public final BoolSetting chat = add(new BoolSetting("Im Chat", "", false));
+	public final BoolSetting chat = add(new BoolSetting("Im Chat", "Warnung auch im Chat.", false));
 
 	private final Set<String> warned = new HashSet<>();
 	private Map<String, String> lastActive = new HashMap<>();
@@ -103,7 +104,7 @@ public class EffectWarning extends Module {
 			int left = effect.getDuration();
 			if (leadTicks > 0 && left <= leadTicks) {
 				if (warned.add(path)) {
-					warn(name + " läuft in " + Math.max(1, (left + 19) / 20) + " s ab!");
+					warn(Lang.tr("%s läuft in %s s ab!", name, Math.max(1, (left + 19) / 20)));
 				}
 			} else {
 				warned.remove(path);
@@ -112,7 +113,7 @@ public class EffectWarning extends Module {
 		if (onExpire.isOn()) {
 			for (Map.Entry<String, String> e : lastActive.entrySet()) {
 				if (!active.containsKey(e.getKey())) {
-					warn(e.getValue() + " ist abgelaufen!");
+					warn(Lang.tr("%s ist abgelaufen!", e.getValue()));
 				}
 			}
 		}

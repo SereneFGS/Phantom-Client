@@ -33,8 +33,7 @@ public class DeathPoint extends Module {
 			String name = keepOld.isOn() ? "Tod " + (++counter) : "Tod";
 			WaypointManager.addAt(name, x, y, z);
 			if (chat.isOn()) {
-				Chat.info("Gestorben bei \u00a7eX " + x + " Y " + y + " Z " + z + "\u00a7r. Wegpunkt \u00a7e" + name
-					+ "\u00a7r gesetzt.");
+				Chat.info("Gestorben bei §eX %s Y %s Z %s§r. Wegpunkt §e%s§r gesetzt.", x, y, z, name);
 			}
 		}
 		wasDead = dead;

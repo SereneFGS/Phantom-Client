@@ -27,7 +27,7 @@ public abstract class BlockStateBaseMixin {
 	/** Xray: keine Abdunklung durch Nachbarblöcke (Ambient Occlusion), damit Erze hell sind. */
 	@Inject(
 		method = "getShadeBrightness(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F",
-		at = @At("RETURN"),
+		at = @At("HEAD"), // vor Iris, das den Wert am Ende selbst ersetzt
 		cancellable = true)
 	private void phantom$xrayBright(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Float> cir) {
 		if (Modules.XRAY != null && Modules.XRAY.isTransparent()) {

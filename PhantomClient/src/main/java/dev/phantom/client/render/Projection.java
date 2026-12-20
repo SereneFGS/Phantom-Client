@@ -38,6 +38,8 @@ public final class Projection {
 		private final double tanHalf;
 		private final double aspect;
 		private final int w, h;
+		/** Wird bei jedem Aufruf überschrieben, damit beim Zeichnen kein Müll entsteht. */
+		private final double[] result = new double[3];
 
 		private Projector(int screenW, int screenH) {
 			Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
@@ -68,7 +70,7 @@ public final class Projection {
 			aspect = screenH > 0 ? screenW / (double) screenH : 1.0;
 		}
 
-		/** @return {x, y, Tiefe} oder null, wenn der Punkt hinter der Kamera liegt. */
+		/** @return {x, y, Tiefe} oder null, wenn der Punkt hinter der Kamera liegt. Gilt nur bis zum nächsten Aufruf. */
 		public double[] project(double x, double y, double z) {
 			double dx = x - cx;
 			double dy = y - cy;
@@ -81,7 +83,15 @@ public final class Projection {
 			double sy = dx * ux + dy * uy + dz * uz;
 			double ndcX = sx / (depth * tanHalf * aspect);
 			double ndcY = sy / (depth * tanHalf);
-			return new double[] {(ndcX + 1.0) * 0.5 * w, (1.0 - ndcY) * 0.5 * h, depth};
+			result[0] = (ndcX + 1.0) * 0.5 * w;
+			result[1] = (1.0 - ndcY) * 0.5 * h;
+			result[2] = depth;
+			return result;
+		}
+
+		/** Liegt der Punkt auf dem Bildschirm oder höchstens margin daneben? */
+		public boolean isOnScreen(double[] point, int margin) {
+			return point[0] > -margin && point[0] < w + margin && point[1] > -margin && point[1] < h + margin;
 		}
 	}
 }

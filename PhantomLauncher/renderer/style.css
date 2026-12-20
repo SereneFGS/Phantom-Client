@@ -663,7 +663,8 @@ button.mod-title:hover {
   margin-bottom: 12px;
 }
 
-.pack-tools select {
+.pack-tools select,
+.field select {
   flex: 1;
   padding: 8px 10px;
   border-radius: 10px;
@@ -774,4 +775,38 @@ button.mod-title:hover {
 
 .field .ghost-btn {
   align-self: flex-start;
+}
+
+/* Ladebalken in der Meldung, wenn ein Fenster die Startseite verdeckt */
+.toast-bar {
+  margin-top: 8px;
+  min-width: 260px;
+}
+
+/* Installation prüfen */
+.check-row {
+  display: grid;
+  grid-template-columns: 22px 140px 1fr;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--panel-border);
+  font-size: 13px;
+}
+
+.check-mark {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.check-row.later .check-mark {
+  color: var(--accent-2);
+}
+
+.check-row.missing .check-mark {
+  color: var(--danger);
+}
+
+.check-info {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }

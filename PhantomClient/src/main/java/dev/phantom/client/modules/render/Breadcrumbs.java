@@ -21,8 +21,8 @@ public class Breadcrumbs extends Module {
 		new NumberSetting("Länge", "Wie viele Punkte die Spur höchstens hat.", 1000, 100, 10000, 100));
 	public final NumberSetting spacing = add(
 		new NumberSetting("Abstand", "Abstand zwischen zwei Punkten.", 1.0, 0.25, 5.0, 0.25).suffix("m"));
-	public final ColorSetting color = add(new ColorSetting("Farbe", "", 0xE0FF4FD8));
-	public final NumberSetting width = add(new NumberSetting("Linienbreite", "", 2.0, 1.0, 6.0, 0.5));
+	public final ColorSetting color = add(new ColorSetting("Farbe", "Farbe der Anzeige.", 0xE0FF4FD8));
+	public final NumberSetting width = add(new NumberSetting("Linienbreite", "Dicke der Linien.", 2.0, 1.0, 6.0, 0.5));
 	public final BoolSetting throughWalls = add(new BoolSetting("Durch Wände", "Spur auch hinter Blöcken zeigen.", true));
 
 	private final Deque<Vec3> points = new ArrayDeque<>();

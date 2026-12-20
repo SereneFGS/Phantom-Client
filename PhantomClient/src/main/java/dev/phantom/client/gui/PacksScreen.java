@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.lwjgl.glfw.GLFW;
 
 import com.mojang.blaze3d.platform.NativeImage;
 
@@ -21,12 +20,10 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackRepository;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -35,6 +32,7 @@ import dev.phantom.client.packs.AutoDataPacks;
 import dev.phantom.client.packs.IrisShaders;
 import dev.phantom.client.packs.PackFile;
 import dev.phantom.client.packs.PackFile.Kind;
+import dev.phantom.client.util.Lang;
 
 /**
  * Packs im Spiel wechseln, ohne ins Vanilla-Menü zu müssen: ein Tab je Pack-Art, wie im Launcher.
@@ -42,12 +40,8 @@ import dev.phantom.client.packs.PackFile.Kind;
  * Texture und Resource Packs werden gesammelt und erst mit "Anwenden" oder beim Schließen geladen, weil Minecraft dafür
  * jedes Mal alles neu lädt. Data Packs und Shader wirken sofort.
  */
-public class PacksScreen extends Screen {
+public class PacksScreen extends MenuScreen {
 	private static final int ROW_H = 34;
-	private static final int HEAD_H = 30;
-	private static final int FOOT_H = 28;
-	private static final int PAD = 10;
-	private static final int WARNING = 0xFFFFC46B;
 	private static final String FILE = "file/";
 
 	private enum Tab {
@@ -67,17 +61,9 @@ public class PacksScreen extends Screen {
 	private record Row(String id, Path path, String name, String description, String warning, boolean enabled) {
 	}
 
-	private record Hit(int x, int y, int w, int h, Runnable action) {
-		boolean contains(double mx, double my) {
-			return mx >= x && mx < x + w && my >= y && my < y + h;
-		}
-	}
-
 	/** Der zuletzt offene Tab, bleibt bis zum Beenden des Spiels gemerkt. */
 	private static Tab tab = Tab.TEXTURE;
 
-	private final Screen parent;
-	private final List<Hit> hits = new ArrayList<>();
 	private final Map<Path, Identifier> icons = new HashMap<>();
 	private List<Row> rows = List.of();
 	/** Eingeschaltete Packs in der Reihenfolge von Minecraft (das oberste zuletzt), auch noch nicht angewendete. */
@@ -85,13 +71,11 @@ public class PacksScreen extends Screen {
 	private List<String> dataSelected = new ArrayList<>();
 	private String message = "";
 	private boolean busy;
-	private float scroll;
 	/** Verwirft Antworten des Servers zu einem Tab, den man schon verlassen hat. */
 	private int loadRun;
 
 	public PacksScreen(Screen parent) {
-		super(Component.literal("Packs"));
-		this.parent = parent;
+		super("Packs", parent, 400, 300, ROW_H);
 	}
 
 	@Override
@@ -100,11 +84,6 @@ public class PacksScreen extends Screen {
 		repository.reload();
 		selected = new ArrayList<>(repository.getSelectedIds());
 		load();
-	}
-
-	@Override
-	public boolean isPauseScreen() {
-		return false;
 	}
 
 	@Override
@@ -134,7 +113,7 @@ public class PacksScreen extends Screen {
 				minecraft.getResourcePackDirectory());
 			case SHADER -> {
 				if (!IrisShaders.isLoaded()) {
-					message = "Shader brauchen Iris. Schalte es im Launcher unter Packs → Shader Packs ein.";
+					message = Lang.tr("Shader brauchen Iris. Schalte es im Launcher unter Packs → Shader Packs ein.");
 					rows = List.of();
 					return;
 				}
@@ -151,7 +130,7 @@ public class PacksScreen extends Screen {
 		IntegratedServer server = minecraft.getSingleplayerServer();
 		if (server == null) {
 			rows = List.of();
-			message = "Data Packs gehören zur Welt. Auf einem Server bestimmt sie der Server.";
+			message = Lang.tr("Data Packs gehören zur Welt. Auf einem Server bestimmt sie der Server.");
 			return;
 		}
 		Path folder = server.getWorldPath(LevelResource.DATAPACK_DIR);
@@ -199,9 +178,9 @@ public class PacksScreen extends Screen {
 
 	private static String warning(PackCompatibility compatibility) {
 		return switch (compatibility) {
-			case TOO_OLD -> "Für eine ältere Minecraft-Version";
-			case TOO_NEW -> "Für eine neuere Minecraft-Version";
-			case UNKNOWN -> "Pack-Version nicht lesbar";
+			case TOO_OLD -> Lang.tr("Für eine ältere Minecraft-Version");
+			case TOO_NEW -> Lang.tr("Für eine neuere Minecraft-Version");
+			case UNKNOWN -> Lang.tr("Pack-Version nicht lesbar");
 			case COMPATIBLE -> "";
 		};
 	}
@@ -224,7 +203,7 @@ public class PacksScreen extends Screen {
 			if (IrisShaders.activate(row.enabled() ? "" : row.id())) {
 				load();
 			} else {
-				message = "Iris konnte den Shader nicht laden, siehe Log.";
+				message = Lang.tr("Iris konnte den Shader nicht laden, siehe Log.");
 			}
 			return;
 		}
@@ -257,7 +236,7 @@ public class PacksScreen extends Screen {
 			load();
 			if (error != null) {
 				PhantomClient.LOGGER.warn("Data Packs konnten nicht geladen werden", error);
-				message = "Ein Data Pack ist fehlerhaft, es bleibt alles wie vorher.";
+				message = Lang.tr("Ein Data Pack ist fehlerhaft, es bleibt alles wie vorher.");
 			}
 		})));
 	}
@@ -281,7 +260,7 @@ public class PacksScreen extends Screen {
 			Files.createDirectories(folder);
 			Util.getPlatform().openPath(folder);
 		} catch (IOException e) {
-			message = "Der Ordner ließ sich nicht öffnen.";
+			message = Lang.tr("Der Ordner ließ sich nicht öffnen.");
 		}
 	}
 
@@ -310,10 +289,10 @@ public class PacksScreen extends Screen {
 		Kind kind = PackFile.read(file).kind();
 		boolean sameFolder = (kind == Kind.TEXTURE || kind == Kind.RESOURCE) && (tab == Tab.TEXTURE || tab == Tab.RESOURCE);
 		if (kind != tab.kind && !sameFolder || !Files.isDirectory(file) && !name.endsWith(".zip")) {
-			return name + " passt nicht in diesen Tab.";
+			return Lang.tr("%s passt nicht in diesen Tab.", name);
 		}
 		if (Files.exists(folder.resolve(name))) {
-			return name + " gibt es schon.";
+			return Lang.tr("%s gibt es schon.", name);
 		}
 		try {
 			Files.createDirectories(folder);
@@ -321,37 +300,23 @@ public class PacksScreen extends Screen {
 			return "";
 		} catch (IOException e) {
 			PhantomClient.LOGGER.warn("{} ließ sich nicht kopieren", file, e);
-			return name + " ließ sich nicht kopieren.";
+			return Lang.tr("%s ließ sich nicht kopieren.", name);
 		}
 	}
 
 	// ---------------------------------------------------------------- Zeichnen
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
-		g.fill(0, 0, width, height, 0x90000000);
-	}
-
-	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTicks) {
-		hits.clear();
-		int w = Math.min(400, width - 16);
-		int h = Math.min(300, height - 16);
-		int x1 = (width - w) / 2;
-		int y1 = (height - h) / 2;
-		int x2 = x1 + w;
-		int y2 = y1 + h;
-		Draw.shadow(g, x1, y1, x2, y2, 8, 1f);
-		Draw.roundRect(g, x1, y1, x2, y2, 8, Theme.TOOLTIP);
-		drawTabs(g, x1 + PAD, y1 + 10, w - 2 * PAD, mx, my);
-		drawRows(g, x1, y1 + HEAD_H, x2, y2 - FOOT_H, mx, my);
+	protected void drawContent(GuiGraphicsExtractor g, int mx, int my) {
+		drawTabs(g, x1 + PAD, y1 + 10, x2 - x1 - 2 * PAD, mx, my);
+		drawRows(g, y1 + HEAD_H, y2 - FOOT_H, mx, my);
 
 		int x = button(g, x1 + PAD, y2 - 23, "Zurück", false, mx, my, this::onClose);
 		x = button(g, x, y2 - 23, "Ordner öffnen", false, mx, my, this::openFolder);
 		if (isDirty()) {
 			x = button(g, x, y2 - 23, "Anwenden", true, mx, my, this::applyResourcePacks);
 		}
-		String note = busy ? "Wird geladen …" : rows.isEmpty() ? "" : message;
+		String note = busy ? Lang.tr("Wird geladen …") : rows.isEmpty() ? "" : message;
 		g.text(font, font.plainSubstrByWidth(note, x2 - PAD - x), x + 2, y2 - 18, Theme.TEXT_DIM, false);
 	}
 
@@ -363,12 +328,11 @@ public class PacksScreen extends Screen {
 		int gap = Math.clamp((space - total) / (Tab.values().length - 1), 4, 16);
 		for (Tab t : Tab.values()) {
 			int w = font.width(t.label);
-			Hit hit = new Hit(x, y - 4, w, 18, () -> {
+			Hit hit = hit(x, y - 4, w, 18, () -> {
 				tab = t;
-				scroll = 0;
+				scrollToTop();
 				load();
 			});
-			hits.add(hit);
 			g.text(font, t.label, x, y, t == tab ? Theme.TEXT : hit.contains(mx, my) ? Theme.TEXT_DIM : Theme.TEXT_MUTED, false);
 			if (t == tab) {
 				g.fill(x, y + 11, x + w, y + 12, Theme.accent());
@@ -377,34 +341,14 @@ public class PacksScreen extends Screen {
 		}
 	}
 
-	private void drawRows(GuiGraphicsExtractor g, int x1, int top, int x2, int bottom, int mx, int my) {
+	private void drawRows(GuiGraphicsExtractor g, int top, int bottom, int mx, int my) {
 		if (rows.isEmpty()) {
-			String text = message.isEmpty() ? "Keine Packs. Zieh eine ZIP-Datei hierher." : message;
-			int y = (top + bottom) / 2 - 10;
-			for (FormattedCharSequence line : font.split(Component.literal(text), x2 - x1 - 40)) {
-				g.text(font, line, (x1 + x2 - font.width(line)) / 2, y, Theme.TEXT_DIM, false);
-				y += 11;
-			}
+			drawEmpty(g, top, bottom, message.isEmpty() ? Lang.tr("Keine Packs. Zieh eine ZIP-Datei hierher.") : message);
 			return;
 		}
-		int h = bottom - top;
-		int hidden = Math.max(0, rows.size() * ROW_H - h);
-		scroll = Math.clamp(scroll, 0, hidden);
 		int enabled = (int) rows.stream().filter(Row::enabled).count();
-		g.enableScissor(x1, top, x2, bottom);
-		for (int i = 0; i < rows.size(); i++) {
-			int y = top + i * ROW_H - Math.round(scroll);
-			if (y + ROW_H > top && y < bottom) {
-				// Ränder der sichtbaren Fläche, damit man verdeckte Teile nicht anklickt
-				drawRow(g, i, enabled, x1 + PAD, y, x2 - PAD, Math.max(y, top), Math.min(y + ROW_H, bottom), mx, my);
-			}
-		}
-		g.disableScissor();
-		if (hidden > 0) {
-			int bar = Math.max(12, h * h / (h + hidden));
-			int y = top + Math.round((h - bar) * scroll / hidden);
-			g.fill(x2 - 4, y, x2 - 2, y + bar, Theme.withAlpha(Theme.accent(), 0xA0));
-		}
+		drawList(g, top, bottom, rows.size(),
+			(i, y, hitTop, hitBottom) -> drawRow(g, i, enabled, x1 + PAD, y, x2 - PAD, hitTop, hitBottom, mx, my));
 	}
 
 	private void drawRow(GuiGraphicsExtractor g, int index, int enabled, int x1, int y, int x2, int hitTop, int hitBottom,
@@ -430,7 +374,7 @@ public class PacksScreen extends Screen {
 			right -= 32;
 		}
 		// Nach den Pfeilen eintragen, denn es gilt der erste Treffer
-		hits.add(new Hit(x1, hitTop, x2 - x1, hitBottom - hitTop, () -> toggle(row)));
+		hit(x1, hitTop, x2 - x1, hitBottom - hitTop, () -> toggle(row));
 
 		int textX = x1 + 35;
 		int textW = right - textX - 4;
@@ -449,21 +393,9 @@ public class PacksScreen extends Screen {
 	/** @param turn 0 = Pfeil nach unten, 2 = nach oben */
 	private void arrow(GuiGraphicsExtractor g, int x, int y, float turn, boolean usable, Runnable action, int hitTop,
 		int hitBottom, int mx, int my) {
-		Hit hit = new Hit(x, hitTop, 14, hitBottom - hitTop, usable ? action : () -> { });
-		hits.add(hit);
+		Hit hit = hit(x, hitTop, 14, hitBottom - hitTop, usable ? action : () -> { });
 		Draw.chevron(g, x + 2, y + 12, 10, turn,
 			!usable ? Theme.TRACK : hit.contains(mx, my) ? Theme.TEXT : Theme.TEXT_DIM);
-	}
-
-	/** @return x-Position für den nächsten Knopf */
-	private int button(GuiGraphicsExtractor g, int x, int y, String label, boolean strong, int mx, int my, Runnable action) {
-		int w = font.width(label) + 16;
-		Hit hit = new Hit(x, y, w, 17, action);
-		hits.add(hit);
-		int color = strong ? Theme.withAlpha(Theme.accent(), 0xC0) : 0x18FFFFFF;
-		Draw.roundRect(g, x, y, x + w, y + 17, 5, hit.contains(mx, my) ? Theme.mix(color, 0xFFFFFFFF, 0.15f) : color);
-		g.text(font, label, x + 8, y + 5, Theme.TEXT, false);
-		return x + w + 6;
 	}
 
 	/** Vorschaubild als Textur, null wenn das Pack keins hat. */
@@ -490,20 +422,6 @@ public class PacksScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT && !busy) {
-			for (Hit hit : hits) {
-				if (hit.contains(event.x(), event.y())) {
-					hit.action().run();
-					break;
-				}
-			}
-		}
-		return true;
-	}
-
-	@Override
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		scroll -= (float) verticalAmount * ROW_H;
-		return true;
+		return busy || super.mouseClicked(event, doubleClick);
 	}
 }

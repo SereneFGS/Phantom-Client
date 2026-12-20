@@ -17,6 +17,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.modules.client.Performance;
 
 /** Partikel anpassen: mehr Treffer-Partikel, eine Spur hinter dir und Partikelarten ausblenden. Nur bei dir sichtbar. */
 public class Particles extends Module {
@@ -61,12 +62,12 @@ public class Particles extends Module {
 		.visibleWhen(trail::isOn);
 
 	// Ausblenden
-	public final BoolSetting hideExplosions = add(new BoolSetting("Explosionen ausblenden", "", false));
+	public final BoolSetting hideExplosions = add(new BoolSetting("Explosionen ausblenden", "Rauch und Blitze von Explosionen ausblenden.", false));
 	public final BoolSetting hideTotem = add(new BoolSetting("Totem ausblenden", "Totem-Partikel ausblenden.", false));
-	public final BoolSetting hideFirework = add(new BoolSetting("Feuerwerk ausblenden", "", false));
+	public final BoolSetting hideFirework = add(new BoolSetting("Feuerwerk ausblenden", "Feuerwerk ausblenden.", false));
 	public final BoolSetting hideEffects = add(new BoolSetting("Trank-Effekte ausblenden", "Wirbel von Trank-Effekten.", false));
 	public final BoolSetting hideSmoke = add(new BoolSetting("Rauch ausblenden", "Rauch und Lagerfeuer-Rauch.", false));
-	public final BoolSetting hideRain = add(new BoolSetting("Regen-Spritzer ausblenden", "", false));
+	public final BoolSetting hideRain = add(new BoolSetting("Regen-Spritzer ausblenden", "Wassertropfen am Boden bei Regen ausblenden.", false));
 	public final BoolSetting hideCombat = add(new BoolSetting("Kampf-Partikel ausblenden",
 		"Krit-, Schärfe- und Schwung-Partikel ausblenden (außer deinen eigenen Treffer-Partikeln).", false));
 
@@ -130,7 +131,7 @@ public class Particles extends Module {
 
 	@Override
 	public void onTick() {
-		if (!inGame() || !trail.isOn()) {
+		if (!inGame() || !trail.isOn() || Performance.reduced()) {
 			return;
 		}
 		var p = mc.player;

@@ -19,13 +19,13 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.network.chat.Component;
 
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.loader.api.FabricLoader;
 
 import dev.phantom.client.PhantomClient;
+import dev.phantom.client.util.Chat;
 
 /**
  * Wegpunkte pro Server und Dimension. Befehle: /wp add|remove|list|clear.
@@ -169,10 +169,6 @@ public final class WaypointManager {
 		}
 	}
 
-	private static Component msg(String text) {
-		return Component.literal("\u00a75[Phantom Client] \u00a7r" + text);
-	}
-
 	public static void registerCommands() {
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, buildContext) -> dispatcher.register(
 			ClientCommands.literal("wp")
@@ -181,37 +177,36 @@ public final class WaypointManager {
 						String name = StringArgumentType.getString(ctx, "name");
 						Waypoint w = add(name);
 						if (w == null) {
-							ctx.getSource().sendError(msg("Nicht in einer Welt."));
+							ctx.getSource().sendError(Chat.prefixed("Nicht in einer Welt."));
 							return 0;
 						}
-						ctx.getSource().sendFeedback(msg("Wegpunkt \u00a7e" + name + "\u00a7r gesetzt bei " + w.x() + " "
-							+ w.y() + " " + w.z()));
+						ctx.getSource().sendFeedback(Chat.prefixed("Wegpunkt §e%s§r gesetzt bei %s %s %s", name, w.x(), w.y(), w.z()));
 						return 1;
 					})))
 				.then(ClientCommands.literal("remove")
 					.then(ClientCommands.argument("name", StringArgumentType.greedyString()).executes(ctx -> {
 						String name = StringArgumentType.getString(ctx, "name");
 						if (remove(name)) {
-							ctx.getSource().sendFeedback(msg("Wegpunkt \u00a7e" + name + "\u00a7r gelöscht."));
+							ctx.getSource().sendFeedback(Chat.prefixed("Wegpunkt §e%s§r gelöscht.", name));
 							return 1;
 						}
-						ctx.getSource().sendError(msg("Kein Wegpunkt mit dem Namen " + name + "."));
+						ctx.getSource().sendError(Chat.prefixed("Kein Wegpunkt mit dem Namen %s.", name));
 						return 0;
 					})))
 				.then(ClientCommands.literal("list").executes(ctx -> {
 					List<Waypoint> list = visible();
 					if (list.isEmpty()) {
-						ctx.getSource().sendFeedback(msg("Hier gibt es noch keine Wegpunkte. /wp add <Name>"));
+						ctx.getSource().sendFeedback(Chat.prefixed("Hier gibt es noch keine Wegpunkte. /wp add <Name>"));
 						return 1;
 					}
 					for (Waypoint w : list) {
-						ctx.getSource().sendFeedback(msg("\u00a7e" + w.name() + "\u00a77: " + w.x() + " " + w.y() + " " + w.z()));
+						ctx.getSource().sendFeedback(Chat.prefixed("\u00a7e" + w.name() + "\u00a77: " + w.x() + " " + w.y() + " " + w.z()));
 					}
 					return list.size();
 				}))
 				.then(ClientCommands.literal("clear").executes(ctx -> {
 					int n = clearHere();
-					ctx.getSource().sendFeedback(msg(n + " Wegpunkte gelöscht."));
+					ctx.getSource().sendFeedback(Chat.prefixed("%s Wegpunkte gelöscht.", n));
 					return n;
 				}))));
 	}
