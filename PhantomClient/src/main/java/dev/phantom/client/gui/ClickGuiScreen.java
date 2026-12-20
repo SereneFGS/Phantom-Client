@@ -308,7 +308,7 @@ public class ClickGuiScreen extends Screen {
 	private String tooltip;
 
 	public ClickGuiScreen() {
-		super(Component.literal("Phantom ClickGUI"));
+		super(Component.literal("Phantom Client"));
 		ensurePanels();
 	}
 

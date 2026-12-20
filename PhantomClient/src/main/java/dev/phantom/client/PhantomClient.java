@@ -33,7 +33,7 @@ import dev.phantom.client.waypoints.WaypointManager;
 
 public class PhantomClient implements ClientModInitializer {
 	public static final String MOD_ID = "phantomclient";
-	public static final String NAME = "Phantom";
+	public static final String NAME = "Phantom Client";
 	/** Version aus fabric.mod.json (setzt build.gradle beim Bauen), z. B. "v1.0.0" oder "v1.0.0-dev". */
 	public static final String VERSION = "v" + FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow()
 		.getMetadata().getVersion().getFriendlyString();

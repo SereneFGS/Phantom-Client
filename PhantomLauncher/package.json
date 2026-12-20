@@ -22,7 +22,7 @@
     "publish": {
       "provider": "github",
       "owner": "SereneFGS",
-      "repo": "Tryhide-Client"
+      "repo": "Phantom-Client"
     },
     "files": [
       "main.js",

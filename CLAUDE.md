@@ -84,7 +84,7 @@ Waypoints, block search, junk list and macros each have a manager class with its
 
 - Minecraft and Fabric Loader versions are set separately in `PhantomClient/gradle.properties`, `fabric.mod.json` (`depends`) and `PhantomLauncher/src/config.js`. Change them together.
 - The client version shown in game (`PhantomClient.VERSION`) is read from `fabric.mod.json`, which `build.gradle` fills in: `-Pmod_version=...` in the release workflow, otherwise the latest git tag plus `-dev` (e.g. `1.0.3-dev`). There is no version to bump by hand.
-- The launcher downloads the client from the latest GitHub release of `SereneFGS/Tryhide-Client`. The jar must match `phantom-client-*.jar`.
+- The launcher downloads the client from the latest GitHub release of `SereneFGS/Phantom-Client`. The jar must match `phantom-client-*.jar`.
 - Only one client jar may ever be in the mods folder. `selectClient` and `replaceClient` in `src/minecraft.js` enforce this, so go through them when installing a client jar. `-dev` jars survive a play only with the `devMode` setting (off by default).
 - An installed release jar (`releaseJarPattern`) is also updated when the launcher opens (`autoUpdateClient` in `main.js`). First installs, hand-picked jars and the game directory move are left to `play()`.
 - The launcher skips the download if a file with that name is already installed, so every release needs a new version.

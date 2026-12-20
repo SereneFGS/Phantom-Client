@@ -16,10 +16,11 @@ module.exports = {
     profileId: "tryhide-client",
     gameDirName: "tryhide",
     userDataName: "Tryhide Launcher",
+    githubRepo: "SereneFGS/Tryhide-Client",
   },
 
   // GitHub-Repository mit den Client-Releases (änderbar in den Einstellungen)
-  defaultGithubRepo: "SereneFGS/Tryhide-Client",
+  defaultGithubRepo: "SereneFGS/Phantom-Client",
   // Nur Jars, auf die eines der nächsten beiden Muster passt, darf SPIELEN ersetzen
   fabricApiJarPattern: /^fabric-api-\d[\w.+-]*\.jar$/i,
   // Alte Tryhide-Jars zählen mit, damit nie beide nebeneinander liegen
@@ -32,5 +33,5 @@ module.exports = {
 
   defaultRamGb: 4,
   // Modrinth verlangt einen eindeutigen User-Agent mit Projekt und Kontaktmöglichkeit
-  userAgent: `SereneFGS/Tryhide-Client/${version} (https://github.com/SereneFGS/Tryhide-Client)`,
+  userAgent: `SereneFGS/Phantom-Client/${version} (https://github.com/SereneFGS/Phantom-Client)`,
 };

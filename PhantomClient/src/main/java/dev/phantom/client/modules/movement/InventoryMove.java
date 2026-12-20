@@ -20,7 +20,7 @@ public class InventoryMove extends Module {
 	public final BoolSetting jump = add(new BoolSetting("Springen", "Leertaste funktioniert auch im Inventar.", true));
 	public final BoolSetting sneak = add(new BoolSetting("Schleichen", "Schleichen funktioniert auch im Inventar.", false));
 	public final BoolSetting clickGui = add(new BoolSetting("Im ClickGUI",
-		"Auch im Phantom-Menü laufen. Vorsicht: Tippen startet dort die Suche.", false));
+		"Auch im Menü des Phantom Clients laufen. Vorsicht: Tippen startet dort die Suche.", false));
 
 	public InventoryMove() {
 		super("InventoryMove", "Laufen, während das Inventar oder eine Kiste offen ist.", Category.MOVEMENT);

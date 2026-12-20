@@ -36,6 +36,9 @@ function load(userDataDir) {
   } catch {
     current = { ...defaults };
   }
+  if (current.githubRepo === config.old.githubRepo) {
+    current.githubRepo = config.defaultGithubRepo; // das Repository wurde umbenannt
+  }
   return current;
 }
 

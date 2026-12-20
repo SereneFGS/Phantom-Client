@@ -50,6 +50,6 @@ public class AutoLogout extends Module {
 		if (disableAfter.isOn()) {
 			setEnabled(false);
 		}
-		mc.getConnection().getConnection().disconnect(Component.literal("[Phantom] AutoLogout: " + reason));
+		mc.getConnection().getConnection().disconnect(Component.literal("[Phantom Client] AutoLogout: " + reason));
 	}
 }
