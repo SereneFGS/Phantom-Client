@@ -297,7 +297,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, PACKS
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -319,6 +319,7 @@ public class ClickGuiScreen extends Screen {
 	private static final Set<ColorSetting> EXPANDED_COLORS = new HashSet<>();
 
 	private static final Set<ListSetting> EXPANDED_LISTS = new HashSet<>();
+	private static final Set<ModeSetting> EXPANDED_MODES = new HashSet<>();
 
 	private final Map<Slot, Float> expandAnim = new HashMap<>();
 	private final Map<Object, Float> hoverAnim = new HashMap<>();
@@ -464,6 +465,9 @@ public class ClickGuiScreen extends Screen {
 		}
 		if (s instanceof ColorSetting c && EXPANDED_COLORS.contains(c)) {
 			return SET_H + 4 * (BAR_H + 3) + 3;
+		}
+		if (s instanceof ModeSetting mode && EXPANDED_MODES.contains(mode)) {
+			return SET_H + mode.getModes().size() * OPTION_H + 3;
 		}
 		if (s instanceof ListSetting list && EXPANDED_LISTS.contains(list)) {
 			return SET_H + list.sorted().size() * OPTION_H + 3;
@@ -723,12 +727,17 @@ public class ClickGuiScreen extends Screen {
 				sliderX2 = rx;
 			}
 		} else if (s instanceof ModeSetting mode) {
-			String value = fit(mode.get(), (rx - lx) * 2 / 3);
-			int vw = font.width(value);
+			boolean open = EXPANDED_MODES.contains(mode);
+			String value = fit(mode.get(), (rx - lx) * 2 / 3 - 10);
+			int vw = font.width(value) + 10;
 			labelSpace = rx - lx - vw - 5;
 			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, hovered ? 0.5f : 0.25f), fade),
 				false);
+			Draw.chevron(g, rx - 7, sy + 3, 7, open ? 0f : 1f, Theme.fade(Theme.TEXT_MUTED, fade));
 			addHit(new Hit(HitType.MODE, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
+			if (open) {
+				drawModes(g, p, m, mode, x, sy + SET_H, top, bottom, mx, my, fade, accent);
+			}
 		} else if (s instanceof ListSetting list) {
 			boolean open = EXPANDED_LISTS.contains(list);
 			String value = fit(list.getDisplay(), (rx - lx) * 2 / 3 - 10);
@@ -762,11 +771,36 @@ public class ClickGuiScreen extends Screen {
 
 		String label = fit(s.getName(), labelSpace);
 		g.text(font, label, lx, sy + 3, labelColor, false);
-		if (hovered && my < sy + (s instanceof ListSetting ? SET_H : settingHeight(s))) {
+		// Über aufgeklappten Optionen kein Tooltip, er würde sie verdecken
+		boolean optionsOpen = s instanceof ModeSetting mode && EXPANDED_MODES.contains(mode);
+		if (hovered && !optionsOpen && my < sy + (s instanceof ListSetting ? SET_H : settingHeight(s))) {
 			String description = s.getDescription() == null ? "" : s.getDescription();
 			// Abgekürzte Namen stehen ausgeschrieben im Tooltip
 			tooltip = label.equals(s.getName()) ? description
 				: s.getName() + (description.isEmpty() ? "" : ": " + description);
+		}
+	}
+
+	/** Aufgeklapptes Auswahlfeld: alle Modi untereinander, der gewählte mit Haken. */
+	private void drawModes(GuiGraphicsExtractor g, Panel p, Module m, ModeSetting mode, int x, int oy, int top,
+		int bottom, int mx, int my, float fade, int accent) {
+		for (int i = 0; i < mode.getModes().size(); i++, oy += OPTION_H) {
+			if (!inView(oy, oy + OPTION_H, top, bottom)) {
+				continue;
+			}
+			String name = mode.getModes().get(i);
+			boolean selected = mode.is(name);
+			boolean over = mx >= x && mx < x + W && my >= Math.max(oy, top) && my < Math.min(oy + OPTION_H, bottom);
+			if (selected || over) {
+				Draw.roundRect(g, x + 7, oy, x + W - 5, oy + OPTION_H - 1, 3,
+					Theme.fade(selected ? Theme.withAlpha(accent, over ? 0x50 : 0x38) : 0x12FFFFFF, fade));
+			}
+			g.text(font, fit(name, W - 34), x + 14, oy + 2, Theme.fade(selected || over ? Theme.TEXT : Theme.TEXT_DIM, fade),
+				false);
+			if (selected) {
+				Draw.icon(g, Draw.Icon.CHECK, x + W - 15, oy + 2, 7, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, 0.3f), fade));
+			}
+			addHit(new Hit(HitType.MODE_OPTION, x, oy, x + W, oy + OPTION_H, p, m, mode, i), top, bottom);
 		}
 	}
 
@@ -863,8 +897,10 @@ public class ClickGuiScreen extends Screen {
 			g.text(font, search + (caret ? "_" : ""), x + 20, y + 5, Theme.fade(Theme.TEXT, fade), false);
 		}
 		hits.add(new Hit(HitType.SEARCH, x, y, x + w, y + h, null, null, null, 0));
-		drawButton(g, x + w + GAP, y, h, Draw.Icon.EDIT, "HUD bearbeiten",
+		int next = drawButton(g, x + w + GAP, y, h, Draw.Icon.EDIT, "HUD bearbeiten",
 			"HUD-Elemente und Menü-Panels verschieben.", HitType.EDIT_HUD, mx, my);
+		drawButton(g, next, y, h, Draw.Icon.RENDER, "Packs",
+			"Texture, Resource, Data und Shader Packs wechseln.", HitType.PACKS, mx, my);
 	}
 
 	/**
@@ -1117,7 +1153,20 @@ public class ClickGuiScreen extends Screen {
 					n.setPercent((mx - bx1) / (double) (bx2 - bx1));
 				}
 			}
-			case MODE -> ((ModeSetting) hit.setting()).cycle(button != GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+			case MODE -> {
+				// Links klappt die Auswahl auf, rechts wechselt direkt zum nächsten Modus
+				ModeSetting mode = (ModeSetting) hit.setting();
+				if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+					mode.cycle(true);
+				} else if (!EXPANDED_MODES.remove(mode)) {
+					EXPANDED_MODES.add(mode);
+				}
+			}
+			case MODE_OPTION -> {
+				ModeSetting mode = (ModeSetting) hit.setting();
+				mode.set(mode.getModes().get(hit.channel()));
+				EXPANDED_MODES.remove(mode);
+			}
 			case LIST -> {
 				ListSetting list = (ListSetting) hit.setting();
 				if (!EXPANDED_LISTS.remove(list)) {
@@ -1154,6 +1203,7 @@ public class ClickGuiScreen extends Screen {
 			case KEY -> binding = hit.module();
 			case SEARCH -> searchFocused = true;
 			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(this));
+			case PACKS -> minecraft.setScreen(new PacksScreen(this));
 		}
 	}
 

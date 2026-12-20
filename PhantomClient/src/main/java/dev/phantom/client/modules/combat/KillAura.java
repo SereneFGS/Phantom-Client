@@ -1,5 +1,7 @@
 package dev.phantom.client.modules.combat;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -12,6 +14,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.ClickTimer;
 import dev.phantom.client.util.Rotations;
 import dev.phantom.client.util.Targets;
 
@@ -40,16 +43,26 @@ public class KillAura extends Module {
 	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
 		"Auch angreifen: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 	public final BoolSetting invisibles = add(new BoolSetting("Unsichtbare", "Auch unsichtbare Ziele angreifen.", false));
-	public final BoolSetting rotate = add(new BoolSetting("Drehen",
-		"Zum Ziel drehen. Aus = auch schlagen, ohne hinzuschauen.", true));
+	public final ModeSetting rotation = add(new ModeSetting("Rotation",
+		"Kamera: dein Blick dreht mit. Kamera frei: dreht mit, aber du läufst weiter, wohin du willst. "
+			+ "Unsichtbar: nur der Server sieht die Drehung. Keine: schlagen, ohne hinzuschauen.",
+		"Kamera", "Kamera", "Kamera frei", "Unsichtbar", "Keine")).visibleWhen(() -> !(this instanceof SilentAura));
 	public final NumberSetting speed = add(
 		new NumberSetting("Drehtempo", "So schnell dreht sich der Blick höchstens.", 600, 90, 1800, 30).suffix("°/s"))
-		.visibleWhen(rotate::isOn);
+		.visibleWhen(this::rotates);
+	public final ModeSetting tempo = add(new ModeSetting("Schlagtempo",
+		"Cooldown: nur voll aufgeladene Schläge, meistens der meiste Schaden. CPS: feste Klickrate.", "Cooldown", "Cooldown",
+		"CPS"));
+	public final NumberSetting minCps = add(new NumberSetting("Min CPS", "Langsamste Klickrate.", 8, 1, 20, 1))
+		.visibleWhen(() -> tempo.is("CPS"));
+	public final NumberSetting maxCps = add(new NumberSetting("Max CPS", "Schnellste Klickrate.", 12, 1, 20, 1))
+		.visibleWhen(() -> tempo.is("CPS"));
 	public final BoolSetting throughWalls = add(new BoolSetting("Durch Wände",
 		"Auch Ziele ohne freie Sichtlinie angreifen.", false));
 	public final BoolSetting pauseOnUse = add(new BoolSetting("Pause beim Essen",
 		"Nicht angreifen, während du isst, trinkst oder mit dem Schild blockst.", true));
 
+	private final ClickTimer clicks = new ClickTimer(minCps, maxCps);
 	private LivingEntity target;
 
 	public KillAura() {
@@ -73,7 +86,23 @@ public class KillAura extends Module {
 
 	/** Wie gedreht wird. SilentAura überschreibt das. */
 	protected Rotations.Mode rotationMode() {
-		return Rotations.Mode.CAMERA;
+		return switch (rotation.get()) {
+			case "Kamera frei" -> Rotations.Mode.CAMERA_FREE;
+			case "Unsichtbar" -> Rotations.Mode.SILENT;
+			default -> Rotations.Mode.CAMERA;
+		};
+	}
+
+	protected boolean rotates() {
+		return !rotation.is("Keine");
+	}
+
+	/** Früher gab es nur den Schalter "Drehen". */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (settings.has("Drehen") && !settings.has(rotation.getName()) && !settings.get("Drehen").getAsBoolean()) {
+			rotation.set("Keine");
+		}
 	}
 
 	private boolean isReady() {
@@ -91,7 +120,7 @@ public class KillAura extends Module {
 		if (target == null || target.level() != mc.level || !isValid(player, target, AIM_EARLY + 0.3)) {
 			target = findTarget(player);
 		}
-		if (target == null || !rotate.isOn()) {
+		if (target == null || !rotates()) {
 			return;
 		}
 		Vec3 eye = player.getEyePosition();
@@ -109,13 +138,13 @@ public class KillAura extends Module {
 	@Override
 	public void onInteract() {
 		if (target == null || !isReady() || !isValid(mc.player, target, 0)) {
+			clicks.reset();
 			return;
 		}
-		if (rotate.isOn() && !isLookingAt(mc.player, target)) {
+		if (rotates() && !isLookingAt(mc.player, target)) {
 			return;
 		}
-		// Erst schlagen, wenn der Schlag voll aufgeladen ist. Sonst macht er kaum Schaden.
-		if (NoCooldown.isReady(mc.player)) {
+		if (tempo.is("CPS") ? clicks.tick() : NoCooldown.isReady(mc.player)) {
 			mc.gameMode.attack(mc.player, target);
 			mc.player.swing(InteractionHand.MAIN_HAND);
 		}

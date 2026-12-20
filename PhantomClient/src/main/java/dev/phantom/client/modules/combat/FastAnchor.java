@@ -17,6 +17,7 @@ import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.InventoryMoves;
 
 /**
  * Lädt und zündet Seelenanker automatisch, solange du mit gehaltenem Rechtsklick auf einen schaust.
@@ -34,6 +35,8 @@ public class FastAnchor extends Module {
 		"Ticks zwischen Aufladen und Zünden.", 1, 0, 10, 1));
 	public final BoolSetting swapBack = add(new BoolSetting("Zurückwechseln",
 		"Danach wieder den vorherigen Hotbar-Slot auswählen.", true));
+	public final BoolSetting fromInventory = add(new BoolSetting("Aus Inventar holen",
+		"Glowstone auch aus dem restlichen Inventar in die Hotbar holen.", true));
 
 	private int cooldown;
 	private int originalSlot = -1;
@@ -78,7 +81,8 @@ public class FastAnchor extends Module {
 		Inventory inv = mc.player.getInventory();
 		BlockState state = mc.level.getBlockState(anchor.getBlockPos());
 		int charge = state.getValue(RespawnAnchorBlock.CHARGE);
-		int slot = charge == 0 ? findGlowstone(inv) : findDetonator(inv);
+		int slot = charge == 0
+			? InventoryMoves.toHotbar(stack -> stack.is(Items.GLOWSTONE), fromInventory.isOn()) : findDetonator(inv);
 		if (slot < 0) {
 			return;
 		}
@@ -104,19 +108,6 @@ public class FastAnchor extends Module {
 			mc.player.getInventory().setSelectedSlot(originalSlot);
 		}
 		originalSlot = -1;
-	}
-
-	private static int findGlowstone(Inventory inv) {
-		int selected = inv.getSelectedSlot();
-		if (inv.getItem(selected).is(Items.GLOWSTONE)) {
-			return selected;
-		}
-		for (int slot = 0; slot < 9; slot++) {
-			if (inv.getItem(slot).is(Items.GLOWSTONE)) {
-				return slot;
-			}
-		}
-		return -1;
 	}
 
 	/**

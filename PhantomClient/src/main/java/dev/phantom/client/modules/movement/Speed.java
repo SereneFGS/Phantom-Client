@@ -13,7 +13,8 @@ import dev.phantom.client.util.Rotations;
 
 public class Speed extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Modus",
-		"Boden: schneller auf dem Boden. Hüpfen: springt automatisch und beschleunigt.", "Boden", "Boden", "Hüpfen"));
+		"Boden: schneller auf dem Boden. Hüpfen: springt automatisch und beschleunigt. "
+			+ "Strafen: wie Hüpfen, aber auch in der Luft volles Tempo und volle Kontrolle.", "Boden", "Boden", "Hüpfen", "Strafen"));
 	public final NumberSetting speed = add(
 		new NumberSetting("Tempo", "Blöcke pro Tick (0,28 = normales Sprinten).", 0.45, 0.2, 1.5, 0.05));
 	public final BoolSetting autoSprint = add(new BoolSetting("Sprinten", "Sprintet dabei automatisch.", true));
@@ -43,14 +44,15 @@ public class Speed extends Module {
 		if (autoSprint.isOn() && mc.options.keyUp.isDown() && !player.horizontalCollision) {
 			player.setSprinting(true);
 		}
-		if (!player.onGround()) {
+		boolean grounded = player.onGround();
+		if (!grounded && !mode.is("Strafen")) {
 			return;
 		}
 
 		double s = speed.get();
 		Vec3 v = player.getDeltaMovement();
 		double vy = v.y;
-		if (mode.is("Hüpfen")) {
+		if (grounded && !mode.is("Boden")) {
 			vy = 0.42;
 		}
 		player.setDeltaMovement(new Vec3(direction.x * s, vy, direction.z * s));

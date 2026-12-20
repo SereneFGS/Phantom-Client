@@ -2,27 +2,27 @@ package dev.phantom.client.modules.player;
 
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Gear;
 import dev.phantom.client.util.Hotbar;
 
 /**
  * Zieht automatisch die beste Rüstung aus deinem Inventar an.
  *
  * Ablauf: Für jeden Rüstungsplatz (Kopf, Brust, Beine, Füße) wird im Inventar das beste passende Teil gesucht.
- * "Besser" heißt hier: besseres Material (Netherit > Diamant > Eisen > Kette > Gold > Leder), verzaubert gibt einen
- * kleinen Bonus. Ist der Platz leer, reicht ein Shift-Klick (QUICK_MOVE). Sonst wird getauscht: Teil aufnehmen, auf
- * den Rüstungsplatz klicken (tauscht) und das alte Teil zurücklegen.
+ * "Besser" heißt: mehr Schutz aus Material und Verzauberungen, siehe {@link Gear#armorScore}. Ist der Platz leer, reicht
+ * ein Shift-Klick (QUICK_MOVE). Sonst wird getauscht: Teil aufnehmen, auf den Rüstungsplatz klicken (tauscht) und das alte Teil zurücklegen.
  *
  * Slot-Nummern im Spieler-Menü: 5 = Kopf, 6 = Brust, 7 = Beine, 8 = Füße.
  */
@@ -35,6 +35,8 @@ public class AutoArmor extends Module {
 		"Ticks zwischen zwei Rüstungswechseln.", 2, 0, 20, 1));
 	public final BoolSetting keepElytra = add(new BoolSetting("Elytra behalten",
 		"Eine angezogene Elytra nicht gegen eine Brustplatte tauschen.", true));
+	public final BoolSetting skipCursed = add(new BoolSetting("Verfluchtes meiden",
+		"Keine Rüstung mit Fluch der Bindung anziehen, die bekommst du nicht mehr aus.", true));
 
 	private int cooldown;
 
@@ -67,13 +69,14 @@ public class AutoArmor extends Module {
 			}
 
 			int best = -1;
-			double bestScore = armorScore(worn);
+			double bestScore = Gear.armorScore(worn);
 			for (int j = 0; j < 36; j++) {
 				ItemStack stack = inv.getItem(j);
-				if (stack.isEmpty() || player.getEquipmentSlotForItem(stack) != slot) {
+				if (stack.isEmpty() || player.getEquipmentSlotForItem(stack) != slot
+					|| skipCursed.isOn() && Gear.level(stack, Enchantments.BINDING_CURSE) > 0) {
 					continue;
 				}
-				double score = armorScore(stack);
+				double score = Gear.armorScore(stack);
 				if (score > bestScore) {
 					bestScore = score;
 					best = j;
@@ -94,32 +97,5 @@ public class AutoArmor extends Module {
 			cooldown = delay.getInt();
 			return; // ein Wechsel pro Durchgang
 		}
-	}
-
-	/** Bewertung eines Rüstungsteils. 0 = keine richtige Rüstung (leer, Elytra, Kürbis ...). */
-	public static double armorScore(ItemStack stack) {
-		if (stack.isEmpty()) {
-			return 0;
-		}
-		String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-		double tier;
-		if (path.startsWith("netherite_")) {
-			tier = 6;
-		} else if (path.startsWith("diamond_")) {
-			tier = 5;
-		} else if (path.startsWith("iron_")) {
-			tier = 4;
-		} else if (path.equals("turtle_helmet")) {
-			tier = 3.5;
-		} else if (path.startsWith("chainmail_")) {
-			tier = 3;
-		} else if (path.startsWith("golden_")) {
-			tier = 2;
-		} else if (path.startsWith("leather_")) {
-			tier = 1;
-		} else {
-			return 0;
-		}
-		return tier + (stack.isEnchanted() ? 0.5 : 0);
 	}
 }

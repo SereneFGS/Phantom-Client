@@ -470,13 +470,14 @@ public final class Rotations {
 	/** Minecraft sprintet nur vorwärts. Entscheidet mit, ob das bei gedrehtem Blick auch gilt. */
 	public static boolean forwardImpulse(boolean original) {
 		if (!fixesMovement() || !isAiming() || sprint == null) {
-			return original;
+			return original || Modules.SPRINT.sprintsEverywhere();
 		}
 		return sprint && Minecraft.getInstance().options.keyUp.isDown();
 	}
 
 	/** Richtung, in die ein Sprint-Sprung Schwung gibt. */
 	public static float jumpYaw(float original) {
-		return fixesMovement() && isAiming() && sprint == Boolean.TRUE ? moveYaw() : original;
+		return fixesMovement() && isAiming() && sprint == Boolean.TRUE
+			|| !fixesMovement() && Modules.SPRINT.sprintsEverywhere() ? moveYaw() : original;
 	}
 }

@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const fs = require("fs/promises");
 const path = require("path");
 const config = require("./config");
+const jarinfo = require("./jarinfo");
 const modlist = require("./modlist");
 const modrinth = require("./modrinth");
 const { download } = require("./net");
@@ -103,7 +104,11 @@ async function list(modsDir) {
 /** Neuere Versionen für die installierten Mods. @returns {Promise<{fileName, versionId, version}[]>} */
 async function updates(modsDir) {
   const { jars } = await scan(modsDir);
-  const own = jars.filter((jar) => jar.entry && !isManaged(jar.fileName));
+  const active = await jarinfo.readAll(modsDir);
+  const fileOf = (id) => (active.find((jar) => jar.id === id) || {}).fileName;
+  // Zu Iris gehört eine feste Sodium-Version. Zusammen neu kommen beide, wenn man Iris aktualisiert (siehe update)
+  const pinned = fileOf("iris") ? fileOf("sodium") : undefined;
+  const own = jars.filter((jar) => jar.entry && !isManaged(jar.fileName) && jar.fileName !== pinned);
   const latest = await modrinth.latestVersions(own.map((jar) => jar.entry));
   return own.filter(({ entry }) => {
     const version = latest.get(entry.sha512);
@@ -194,10 +199,10 @@ async function deleteJar(modsDir, fileName) {
 
 /**
  * Lädt erst alles unter Zwischennamen, die Fabric nicht beachtet. Klappt etwas nicht, bleibt der Ordner, wie er war.
- * @param {string|null} oldFile Jar, die durch das Update ersetzt wird
+ * @param {string[]} oldFiles Jars, die durch das Update ersetzt werden
  */
-async function applyPlan(modsDir, plan, oldFile) {
-  const present = (await listJars(modsDir)).filter((f) => f !== oldFile).map((f) => f.toLowerCase());
+async function applyPlan(modsDir, plan, oldFiles) {
+  const present = (await listJars(modsDir)).filter((f) => !oldFiles.includes(f)).map((f) => f.toLowerCase());
   const clash = plan.files.find((f) => present.includes(f.name.toLowerCase()));
   if (clash) {
     throw new Error(`Im Mods-Ordner liegt schon eine andere Datei namens ${clash.name}.`);
@@ -208,7 +213,7 @@ async function applyPlan(modsDir, plan, oldFile) {
     for (const file of plan.files) {
       await download(file.url, temp(file), file.sha512);
     }
-    if (oldFile) {
+    for (const oldFile of oldFiles) {
       await deleteJar(modsDir, oldFile);
     }
     for (const file of plan.files) {
@@ -246,7 +251,7 @@ async function install(modsDir, projectId) {
   if (!version) {
     throw new Error(`Diesen Mod gibt es nicht für Fabric ${config.minecraftVersion}.`);
   }
-  return applyPlan(modsDir, await makePlan(installed, version), null);
+  return applyPlan(modsDir, await makePlan(installed, version), []);
 }
 
 /** Ersetzt einen installierten Mod durch eine neuere Version aus updates(). */
@@ -260,7 +265,88 @@ async function update(modsDir, fileName, versionId) {
   if (version.project_id !== old.projectId) {
     throw new Error("Die neue Version gehört zu einem anderen Mod.");
   }
-  return applyPlan(modsDir, await makePlan(installed.filter((entry) => entry !== old), version), fileName);
+  const active = await jarinfo.readAll(modsDir);
+  const sodium = active.find((jar) => jar.id === "sodium");
+  if (sodium && active.some((jar) => jar.id === "iris" && jar.fileName === fileName)) {
+    const needed = version.dependencies.find((d) => d.version_id && d.dependency_type === "required"
+      && installed.some((entry) => entry.fileName === sodium.fileName && entry.projectId === d.project_id));
+    if (needed) {
+      return replaceWith(modsDir, [await modrinth.getVersion(needed.version_id), version], [sodium.fileName, fileName]);
+    }
+  }
+  return applyPlan(modsDir, await makePlan(installed.filter((entry) => entry !== old), version), [fileName]);
+}
+
+/** Installiert genau diese Modrinth-Versionen samt Abhängigkeiten und entfernt dafür oldFiles. */
+async function replaceWith(modsDir, versions, oldFiles) {
+  const installed = (await installedEntries(modsDir)).filter((entry) => !oldFiles.includes(entry.fileName));
+  const plan = { files: [], entries: [], external: [] };
+  for (const version of versions) {
+    const part = await makePlan([...installed, ...plan.entries], version);
+    Object.keys(plan).forEach((key) => plan[key].push(...part[key]));
+  }
+  // Passt eine Jar schon, bleibt sie liegen. Sonst fehlte sie, wenn der Download scheitert
+  const keep = new Set(plan.files.map((f) => f.name).filter((name) => oldFiles.includes(name)));
+  plan.files = plan.files.filter((f) => !keep.has(f.name));
+  return applyPlan(modsDir, plan, oldFiles.filter((name) => !keep.has(name)));
+}
+
+/** Kopiert eigene Mod-Jars in den Mods-Ordner. */
+async function addLocal(modsDir, sources) {
+  const added = [];
+  const problems = [];
+  await fs.mkdir(modsDir, { recursive: true });
+  for (const source of sources) {
+    const name = path.basename(source);
+    try {
+      const info = /\.jar$/i.test(name) ? await jarinfo.read(source) : null;
+      if (!info) {
+        throw new Error("Das ist kein Fabric-Mod.");
+      }
+      if (isManaged(name) || info.id === "phantomclient") {
+        throw new Error("Diese Datei verwaltet der Launcher selbst.");
+      }
+      const same = (await jarinfo.readAll(modsDir)).find((jar) => jar.id === info.id);
+      if (same) {
+        throw new Error(`Der Mod ist schon installiert (${same.fileName}). Entferne ihn zuerst.`);
+      }
+      if ((await listJars(modsDir)).some((f) => f.toLowerCase() === name.toLowerCase())) {
+        throw new Error("Eine Datei mit diesem Namen gibt es schon.");
+      }
+      const temp = path.join(modsDir, name + ".neu");
+      await fs.copyFile(source, temp);
+      await fs.rename(temp, path.join(modsDir, name));
+      added.push(name);
+    } catch (error) {
+      problems.push(`${name}: ${error.message}`);
+    }
+  }
+  if (added.length === 0) {
+    throw new Error(problems.join(" ") || "Nichts ausgewählt.");
+  }
+  return { message: [`Hinzugefügt: ${added.join(", ")}.`, ...problems].join(" ") };
+}
+
+/**
+ * Installiert die mitgelieferten Mods, jeden nur ein einziges Mal. Wer einen entfernt, bekommt ihn nicht wieder.
+ * @param {string[]} done Mods, die schon einmal dran waren
+ * @returns {Promise<string[]>} Mods, die jetzt erledigt sind
+ */
+async function installDefaults(modsDir, done) {
+  const open = config.defaultMods.filter((slug) => !done.includes(slug));
+  if (open.length === 0) {
+    return done;
+  }
+  const projects = await modrinth.getProjects(open);
+  const finished = [...done];
+  for (const slug of open) {
+    const { id } = projects.get(slug);
+    if (!(await installedEntries(modsDir)).some((entry) => entry.projectId === id)) {
+      await install(modsDir, id);
+    }
+    finished.push(slug);
+  }
+  return finished;
 }
 
 /**
@@ -295,4 +381,4 @@ async function remove(modsDir, fileName, force) {
   return {};
 }
 
-module.exports = { list, updates, install, update, remove };
+module.exports = { list, updates, install, update, replaceWith, addLocal, installDefaults, remove };

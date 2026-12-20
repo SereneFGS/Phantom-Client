@@ -146,6 +146,20 @@
     await loadInstalled();
   }
 
+  async function addLocal(action) {
+    if (working) {
+      return;
+    }
+    working = true;
+    render();
+    const result = await action();
+    working = false;
+    if (!result.ok || result.message) {
+      toast(result.ok ? result.message : result.error);
+    }
+    await loadInstalled();
+  }
+
   function showTab(name) {
     confirmFile = null;
     $("tabDiscover").classList.toggle("active", name === "discover");
@@ -166,6 +180,11 @@
   $("btnModsClose").addEventListener("click", () => $("modsModal").classList.add("hidden"));
   $("tabDiscover").addEventListener("click", () => showTab("discover"));
   $("tabInstalled").addEventListener("click", () => showTab("installed"));
+  $("btnModAdd").addEventListener("click", () => addLocal(() => api.mods.pick()));
+  document.addEventListener("phantom:mods-dropped", (event) => { // Jars, die ins Fenster gezogen wurden (siehe packs.js)
+    showTab("installed");
+    addLocal(() => api.mods.add(event.detail));
+  });
   $("btnMoreMods").addEventListener("click", () => search(true));
   $("modSearch").addEventListener("input", () => {
     // Erst suchen, wenn kurz nicht getippt wird, damit nicht jeder Buchstabe eine Anfrage ist

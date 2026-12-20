@@ -14,6 +14,9 @@ const modrinth = require("./src/modrinth");
 const modlist = require("./src/modlist");
 const mods = require("./src/mods");
 const updater = require("./src/updater");
+const packs = require("./src/packs");
+const shadermods = require("./src/shadermods");
+const importer = require("./src/importer");
 
 let win = null;
 let busy = false;
@@ -134,6 +137,21 @@ async function autoUpdateClient() {
   }
 }
 
+/** Mitgelieferte Mods. Klappt das nicht, startet das Spiel trotzdem, und beim nächsten SPIELEN kommt ein neuer Versuch. */
+async function installDefaultMods(s) {
+  progress("Mitgelieferte Mods werden geprüft …", 65);
+  try {
+    const done = await mods.installDefaults(modsDir(), s.installedDefaults);
+    if (done.length > s.installedDefaults.length) {
+      settings.set({ installedDefaults: done });
+    }
+    return "";
+  } catch (error) {
+    console.error("Mitgelieferte Mods", error);
+    return "Xaero's Minimap und World Map ließen sich gerade nicht laden.";
+  }
+}
+
 async function play() {
   const s = settings.get();
   if (!(await mc.exists(minecraftDir()))) {
@@ -149,7 +167,7 @@ async function play() {
   await mc.installFabricApi(modsDir());
 
   progress("Neueste Client-Version wird gesucht …", 50);
-  const note = await updateClient(s);
+  const notes = [await updateClient(s), await installDefaultMods(s)];
 
   progress("Profil im Minecraft Launcher wird geprüft …", 80);
   if (await mc.profileNeedsUpdate(minecraftDir(), gameDir(), s.ramGb)) {
@@ -165,7 +183,7 @@ async function play() {
   progress(opened
     ? `Wähle im Minecraft Launcher „${config.profileName}“ und klick dort auf Spielen.`
     : `Öffne den Minecraft Launcher und wähle „${config.profileName}“.`, 100);
-  return { ok: true, note };
+  return { ok: true, note: notes.filter(Boolean).join(" ") };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -227,6 +245,9 @@ ipcMain.handle("mods:search", (_event, query, offset) => answer(() =>
   modrinth.search(String(query || "").slice(0, 100), Number.isInteger(offset) && offset > 0 ? offset : 0)));
 
 ipcMain.handle("mods:install", (_event, projectId) => exclusive(async () => {
+  if (projectId === shadermods.IRIS_PROJECT) {
+    return shadermods.setIris(modsDir(), true); // sucht auch die passende Sodium-Version aus
+  }
   const { titles, external } = await mods.install(modsDir(), String(projectId));
   const [title, ...others] = titles;
   return {
@@ -245,6 +266,69 @@ ipcMain.handle("mods:update", (_event, fileName, versionId) => exclusive(async (
 
 ipcMain.handle("mods:remove", (_event, fileName, force) =>
   exclusive(() => mods.remove(modsDir(), String(fileName), force === true)));
+
+ipcMain.handle("mods:add", (_event, files) => exclusive(() => mods.addLocal(modsDir(), pathList(files))));
+
+ipcMain.handle("mods:pick", async () => {
+  const files = await pickFiles("Mods hinzufügen", false, [{ name: "Fabric-Mod", extensions: ["jar"] }]);
+  return files.length === 0 ? { ok: true } : exclusive(() => mods.addLocal(modsDir(), files));
+});
+
+// --- Packs
+
+const pathList = (files) => (Array.isArray(files) ? files : [])
+  .filter((f) => typeof f === "string" && path.isAbsolute(f)).slice(0, 100);
+
+async function pickFiles(title, folders, filters) {
+  const result = await dialog.showOpenDialog(win, {
+    title, filters, properties: [folders ? "openDirectory" : "openFile", "multiSelections"],
+  });
+  return result.canceled ? [] : result.filePaths;
+}
+
+/** Die Welt kommt als Ordnername, "" ist die Sammlung. */
+const worldOf = (world) => String(world || packs.LIBRARY);
+
+ipcMain.handle("packs:worlds", () => answer(async () => ({ worlds: await packs.worlds(gameDir()) })));
+ipcMain.handle("packs:list", (_event, kind, world) => answer(() => packs.list(gameDir(), kind, worldOf(world))));
+ipcMain.handle("packs:enable", (_event, kind, world, name, on) =>
+  exclusive(() => packs.setEnabled(gameDir(), kind, worldOf(world), name, on === true)));
+ipcMain.handle("packs:move", (_event, kind, world, name, direction) =>
+  exclusive(() => packs.move(gameDir(), kind, worldOf(world), name, direction)));
+ipcMain.handle("packs:auto", (_event, world, name, on) =>
+  exclusive(() => packs.setAuto(gameDir(), worldOf(world), name, on === true)));
+ipcMain.handle("packs:remove", (_event, kind, world, name) =>
+  exclusive(() => packs.remove(gameDir(), kind, worldOf(world), name, (file) => shell.trashItem(file))));
+ipcMain.handle("packs:from-library", (_event, world, name) =>
+  exclusive(() => packs.addFromLibrary(gameDir(), worldOf(world), name)));
+ipcMain.handle("packs:add", (_event, kind, world, files) =>
+  exclusive(() => packs.add(gameDir(), kind, worldOf(world), pathList(files))));
+
+ipcMain.handle("packs:pick", async (_event, kind, world, folders) => {
+  const files = await pickFiles("Packs hinzufügen", folders === true,
+    folders === true ? [] : [{ name: "Pack", extensions: ["zip"] }]);
+  return files.length === 0 ? { ok: true } : exclusive(() => packs.add(gameDir(), kind, worldOf(world), files));
+});
+
+async function openFolder(dir) {
+  await fs.mkdir(dir, { recursive: true });
+  await shell.openPath(dir);
+}
+
+ipcMain.handle("packs:folder", (_event, kind, world) =>
+  answer(() => openFolder(packs.folder(gameDir(), kind, worldOf(world)))));
+ipcMain.handle("screenshots:open", () => answer(() => openFolder(path.join(gameDir(), "screenshots"))));
+
+ipcMain.handle("shadermods:state", () => answer(() => shadermods.state(modsDir())));
+ipcMain.handle("shadermods:iris", (_event, on) => exclusive(() => shadermods.setIris(modsDir(), on === true)));
+ipcMain.handle("shadermods:sodium", (_event, on) => exclusive(() => shadermods.setSodium(modsDir(), on === true)));
+
+ipcMain.handle("import", () => exclusive(() => {
+  if (path.resolve(gameDir()) === path.resolve(minecraftDir())) {
+    throw new Error("Der Client benutzt schon die normale .minecraft, es gibt nichts zu übernehmen.");
+  }
+  return importer.importAll(minecraftDir(), gameDir());
+}));
 
 ipcMain.handle("update:version", () => updater.ready());
 
@@ -284,10 +368,7 @@ ipcMain.handle("launcher:pick", async () => {
   return settings.set({ launcherPath: result.filePaths[0] });
 });
 
-ipcMain.handle("folder:open", async () => {
-  await fs.mkdir(modsDir(), { recursive: true });
-  return shell.openPath(modsDir());
-});
+ipcMain.handle("folder:open", () => answer(() => openFolder(modsDir())));
 
 ipcMain.handle("link:open", (_event, url) => {
   const allowed = ["https://github.com/", "https://modrinth.com/mod/"];

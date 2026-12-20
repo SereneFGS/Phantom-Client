@@ -10,6 +10,7 @@
     "ClientInputMixin",
     "ClientPacketListenerMixin",
     "ConnectionMixin",
+    "CreateWorldScreenMixin",
     "EntityMixin",
     "EntityRendererMixin",
     "FishingHookAccessor",

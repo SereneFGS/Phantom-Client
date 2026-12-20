@@ -11,20 +11,30 @@ import net.minecraft.world.phys.HitResult;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
+import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Eater;
+import dev.phantom.client.util.InventoryMoves;
 import dev.phantom.client.util.Keys;
 import dev.phantom.client.util.SlotSwap;
 
 public class AutoEat extends Module {
 	public final NumberSetting hunger = add(new NumberSetting("Essen unter",
 		"Isst, wenn der Hunger unter diesen Wert fällt (20 = voll).", 14, 1, 19, 1));
+	public final NumberSetting health = add(new NumberSetting("Zum Heilen unter",
+		"Auch bei wenig Hunger essen, wenn du weniger Herzen hast (0 = aus). Satt heilst du von selbst.", 0, 0, 10, 0.5)
+		.suffix(" Herzen"));
+	public final BoolSetting fromInventory = add(new BoolSetting("Aus Inventar holen",
+		"Ist in der Hotbar kein Essen, welches aus dem restlichen Inventar holen.", true));
+	public final NumberSetting delay = add(new NumberSetting("Verzögerung",
+		"Ticks warten, bevor gegessen wird (20 = 1 Sekunde).", 0, 0, 40, 1));
 
+	private int waited;
 	private final SlotSwap slots = new SlotSwap();
 	private boolean eating;
 
 	public AutoEat() {
-		super("AutoEat", "Isst automatisch, wenn du Hunger hast (Essen aus der Hotbar).", Category.PLAYER);
+		super("AutoEat", "Isst automatisch, wenn du Hunger hast.", Category.PLAYER);
 	}
 
 	@Override
@@ -33,6 +43,7 @@ public class AutoEat extends Module {
 	}
 
 	private void stop() {
+		waited = 0;
 		if (!eating) {
 			return;
 		}
@@ -63,16 +74,39 @@ public class AutoEat extends Module {
 			return;
 		}
 		int food = mc.player.getFoodData().getFoodLevel();
-		if (food >= 20 || food >= hunger.getInt() && !eating || !mc.player.canEat(false)
+		if (food >= 20 || food >= hunger.getInt() && !healing() && !eating || !mc.player.canEat(false)
 			|| (!eating && lookingAtInteractable())) {
 			stop();
 			return;
 		}
 
+		int best = bestFood(0, 9);
+		if (best < 0 && fromInventory.isOn()) {
+			int source = bestFood(9, 36);
+			best = source < 0 ? -1 : InventoryMoves.toHotbar(source);
+		}
+		if (best == -1) {
+			stop();
+			return;
+		}
+		if (!eating && waited++ < delay.getInt()) {
+			return;
+		}
+		eating = true;
+		slots.select(best, false);
+		Keys.hold(mc.options.keyUse, true);
+	}
+
+	private boolean healing() {
+		return mc.player.getHealth() < health.get() * 2;
+	}
+
+	/** Slot mit dem sättigendsten Essen in [from, to), -1 = keins. */
+	private int bestFood(int from, int to) {
 		Inventory inv = mc.player.getInventory();
 		int best = -1;
 		float bestSaturation = -1;
-		for (int slot = 0; slot < 9; slot++) {
+		for (int slot = from; slot < to; slot++) {
 			ItemStack stack = inv.getItem(slot);
 			if (!stack.has(DataComponents.FOOD)) {
 				continue;
@@ -89,12 +123,6 @@ public class AutoEat extends Module {
 				best = slot;
 			}
 		}
-		if (best == -1) {
-			stop();
-			return;
-		}
-		eating = true;
-		slots.select(best, false);
-		Keys.hold(mc.options.keyUse, true);
+		return best;
 	}
 }

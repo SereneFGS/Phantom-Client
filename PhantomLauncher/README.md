@@ -24,9 +24,30 @@ Der Login läuft weiter über den offiziellen Launcher (Stufe 2 macht das späte
 Mods bleiben, bis du sie hier entfernst. **SPIELEN** ersetzt nur alte Versionen von Fabric API und Phantom Client. Die
 Liste mit den Modrinth-IDs steht in `%APPDATA%\Phantom Launcher\mods.json` und übersteht Updates des Launchers.
 
+- **Eigene Mods:** Jar-Dateien von der Festplatte hinzufügen
+
+**Xaero's Minimap** und **Xaero's World Map** installiert der Launcher beim ersten **SPIELEN** von Modrinth mit. Wer sie
+entfernt, bekommt sie nicht noch einmal.
+
 Mit Sodium funktioniert Xray voraussichtlich nur im Modus „Boxen“.
 
 Die Mods gehören ihren Entwicklern. Ihre Jars gehören deshalb nicht in dieses Repository.
+
+## Packs
+
+Für jede Art gibt es einen eigenen Tab. Überall gilt: Packs (.zip oder Ordner) per Drag & Drop hinzufügen, an- und
+ausschalten, entfernen und den Ordner öffnen. Vorschaubild und Beschreibung kommen aus dem Pack, bei falscher
+Pack-Version erscheint eine Warnung. Änderungen gehen nur, solange das Spiel geschlossen ist. Im Spiel gibt es
+dafür den Knopf „Packs“ im ClickGUI.
+
+- **Texture Packs / Resource Packs:** Beide liegen in `resourcepacks`. Nur Texturen = Texture Pack, mit Sounds, Modellen
+  oder Sprachen = Resource Pack
+- **Data Packs:** pro Welt. Mit „Automatisch in neue Welten übernehmen“ kommen sie in jede neu erstellte Welt
+- **Shader:** Iris und Sodium mit einem Schalter an und aus. Der Launcher lädt beide beim Einschalten von Modrinth, und
+  zwar die Sodium-Version, die zu Iris passt. Solange Iris an ist, wird Sodium deshalb nicht einzeln aktualisiert
+- **Import:** übernimmt Einstellungen, Packs, Shader, Data Packs der Welten und die Serverliste aus der normalen
+  `.minecraft`
+- **Screenshots:** öffnet den Ordner mit deinen Bildern
 
 ## Starten (Entwicklung)
 
@@ -115,6 +136,13 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/modrinth.js` | Modrinth-API: Suche, Projekte, Versionen |
 | `src/mods.js` | Bereich „Mods“: erkennen, installieren, aktualisieren, entfernen |
 | `src/modlist.js` | Liste der Mods mit Modrinth-IDs (`mods.json`) |
+| `src/jarinfo.js` | Name, ID und Version aus einer Mod-Jar lesen |
+| `src/packs.js` | Packs und Shader: auflisten, hinzufügen, schalten, sortieren, entfernen |
+| `src/packinfo.js` | Beschreibung, Bild, Art und Version eines Packs lesen |
+| `src/shadermods.js` | Iris und Sodium an- und ausschalten |
+| `src/importer.js` | Import aus der normalen `.minecraft` |
+| `src/game.js` | erkennt, ob das Spiel läuft |
+| `src/zip.js`, `src/nbt.js` | Zip- und NBT-Dateien (`level.dat`) lesen und schreiben |
 | `src/updater.js` | automatische Updates des Launchers |
 | `src/github.js` | neuestes Release abfragen |
 | `src/settings.js` | Einstellungen speichern |

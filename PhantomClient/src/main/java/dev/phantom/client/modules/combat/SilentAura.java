@@ -19,4 +19,9 @@ public class SilentAura extends KillAura {
 	protected Rotations.Mode rotationMode() {
 		return Rotations.Mode.SILENT;
 	}
+
+	@Override
+	protected boolean rotates() {
+		return true;
+	}
 }

@@ -64,7 +64,7 @@ Xray has to hook several renderers: vanilla `ModelBlockRenderer`, Fabric's Indig
 
 **Rotations and clicks:** never set the player's yaw/pitch directly. Call `Rotations.aim(...)` every tick from `onTick`; it smooths the turn, resolves conflicts by priority and keeps the walking direction (`CAMERA_FREE`, `SILENT`). Attack, place and release items in `onInteract`, which runs where vanilla handles clicks, so the action matches the rotation the server already has. For movement use `Rotations.moveDirection()`, not the player's yaw. `util/Targets` holds the shared target rules, `util/Placement` finds and clicks block faces, `util/SlotSwap` switches and restores hotbar slots, and `util/Keys.hold` presses keys (`setDown` breaks with the "toggle" options).
 
-**Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`.
+**Inventory:** use `util/Hotbar`. Inventory indices (hotbar 0–8) differ from player menu slots (hotbar 36–44); convert with `Hotbar.menuSlot`. To fetch items from the closed inventory use `util/InventoryMoves` (one swap click, so nothing can stick to the cursor) instead of hand-written click sequences. `util/Gear` scores armour and tools. `Offhand` yields to `AutoTotem.wantsTotem()`.
 
 Waypoints, block search, junk list and macros each have a manager class with its own JSON file and chat commands, outside `Config`.
 
@@ -73,6 +73,7 @@ Waypoints, block search, junk list and macros each have a manager class with its
 - `main.js` holds the window, the `play()` sequence and the IPC handlers. `src/minecraft.js` does the filesystem and launcher work.
 - The renderer is sandboxed. A new capability needs an `ipcMain` handler, an entry in `preload.js` (`window.phantom`) and the call in `renderer/app.js`.
 - The "Mods" area (`src/mods.js`, `src/modrinth.js`, `renderer/mods.js`) treats the mods folder as the truth about what is installed. `src/modlist.js` caches what each jar is (Modrinth IDs, dependencies) in `mods.json` in the user data folder, matched by SHA-512; unknown jars are looked up through Modrinth's `version_files`. Anything that changes the mods folder goes through `exclusive()` in `main.js`. Play may only replace jars matching `fabricApiJarPattern` or `clientJarPattern`; every other mod changes only on a click in the Mods area. Never commit third-party mod jars.
+- Packs (`src/packs.js`, `src/packinfo.js`, `renderer/packs.js`) edit `options.txt`, `level.dat` and the Iris config, so they only write while the game is closed (`src/game.js`). In the game, `PacksScreen` and `packs/` do the same job; the data pack library (`datapacks/` and `neue-welten.json` in the game directory) is shared by both, so keep the format in step. `src/shadermods.js` switches Iris and Sodium by renaming to `.jar.aus`, and Sodium stays on the version Iris depends on.
 - Modrinth API rules: keep the identifying `userAgent` in `src/config.js`, batch and cache lookups, and stay under 300 requests per minute.
 - Launcher self-updates (`src/updater.js`, electron-updater) only run in the packaged app. Every release must carry `latest.yml` and the installer's `.blockmap`, and the installer name must not contain spaces (GitHub renames such files, which breaks `latest.yml`). A locally built installer has the `package.json` version, so it updates itself to the latest release.
 - Client and launcher used to be called Tryhide. `config.old`, `currentGameDir`/`writeProfile`, `settings.copyOldFiles`, the jar patterns and the client's `Config.copyOldFiles` migrate old installations, so keep those `tryhide` names. The `appId` `dev.tryhide.launcher` must never change: it is how the installer recognises and replaces an existing installation.
@@ -82,7 +83,7 @@ Waypoints, block search, junk list and macros each have a manager class with its
 
 ## Versions and releases
 
-- Minecraft and Fabric Loader versions are set separately in `PhantomClient/gradle.properties`, `fabric.mod.json` (`depends`) and `PhantomLauncher/src/config.js`. Change them together.
+- Minecraft and Fabric Loader versions are set separately in `PhantomClient/gradle.properties`, `fabric.mod.json` (`depends`) and `PhantomLauncher/src/config.js` (there also `dataVersion` and `packFormats`). Change them together.
 - The client version shown in game (`PhantomClient.VERSION`) is read from `fabric.mod.json`, which `build.gradle` fills in: `-Pmod_version=...` in the release workflow, otherwise the latest git tag plus `-dev` (e.g. `1.0.3-dev`). There is no version to bump by hand.
 - The launcher downloads the client from the latest GitHub release of `SereneFGS/Phantom-Client`. The jar must match `phantom-client-*.jar`.
 - Only one client jar may ever be in the mods folder. `selectClient` and `replaceClient` in `src/minecraft.js` enforce this, so go through them when installing a client jar. `-dev` jars survive a play only with the `devMode` setting (off by default).

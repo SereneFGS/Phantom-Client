@@ -63,7 +63,9 @@
 
   <footer class="footer">
     <button id="btnSettings" class="ghost-btn">&#9881; Einstellungen</button>
+    <button id="btnPacks" class="ghost-btn">&#127912; Packs</button>
     <button id="btnModsArea" class="ghost-btn">&#129513; Mods</button>
+    <button id="btnScreenshots" class="ghost-btn">&#128247; Screenshots</button>
     <button id="btnMods" class="ghost-btn">&#128193; Mods-Ordner</button>
     <span id="launcherVersion" class="footer-version"></span>
   </footer>
@@ -132,11 +134,70 @@
       </div>
 
       <div id="installedPane" class="mods-pane hidden">
+        <div class="row pack-tools">
+          <button id="btnModAdd" class="ghost-btn">Eigenen Mod hinzufügen …</button>
+          <span class="mods-hint">oder die Jar hierher ziehen</span>
+        </div>
         <div id="installedHint" class="mods-hint"></div>
         <div id="installedList"></div>
       </div>
     </div>
   </div>
+
+  <div id="packsModal" class="modal hidden">
+    <div class="modal-card mods-card">
+      <div class="modal-head">
+        <div id="packTabs" class="tabs">
+          <button class="tab active" data-kind="texture">Texture Packs</button>
+          <button class="tab" data-kind="resource">Resource Packs</button>
+          <button class="tab" data-kind="data">Data Packs</button>
+          <button class="tab" data-kind="shader">Shader Packs</button>
+        </div>
+        <button id="btnPacksClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <div id="worldRow" class="row pack-tools hidden">
+        <label class="mods-hint" for="worldSelect">Welt</label>
+        <select id="worldSelect"></select>
+      </div>
+      <div id="shaderRow" class="row pack-tools hidden">
+        <label class="switch pack-switch"><span>Iris <small id="irisVersion"></small></span><input id="irisSwitch" type="checkbox"></label>
+        <label class="switch pack-switch"><span>Sodium <small id="sodiumVersion"></small></span><input id="sodiumSwitch" type="checkbox"></label>
+      </div>
+
+      <div class="mods-pane">
+        <div id="packHint" class="mods-hint"></div>
+        <div id="packList"></div>
+        <div id="packEmpty" class="pack-empty hidden">Noch keine Packs. Zieh eine ZIP-Datei oder einen Ordner hierher.</div>
+        <h3 id="libraryHeading" class="mods-heading hidden">Aus der Sammlung</h3>
+        <div id="libraryList"></div>
+      </div>
+
+      <div class="row pack-foot">
+        <button id="btnPackZip" class="ghost-btn">ZIP hinzufügen …</button>
+        <button id="btnPackFolder" class="ghost-btn">Ordner hinzufügen …</button>
+        <button id="btnPackOpen" class="ghost-btn">Ordner öffnen</button>
+        <button id="btnImport" class="ghost-btn pack-import">Aus .minecraft importieren …</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="importModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Aus .minecraft importieren</h2>
+      </div>
+      <p class="update-text">Übernimmt Texture, Resource, Shader und Data Packs, fehlende Server und deine
+        Minecraft-Einstellungen (Steuerung, Grafik, Ton). Die jetzigen Einstellungen werden ersetzt, eine Sicherung
+        bleibt im Spielordner. Vorhandene Packs und Server bleiben, und in .minecraft ändert sich nichts.</p>
+      <div class="modal-foot">
+        <button id="btnImportCancel" class="ghost-btn">Abbrechen</button>
+        <button id="btnImportStart" class="primary-btn">Importieren</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dropHint" class="drop-hint hidden">Loslassen zum Hinzufügen</div>
 
   <div id="updateModal" class="modal hidden">
     <div class="modal-card">
@@ -169,5 +230,6 @@
 
   <script src="app.js"></script>
   <script src="mods.js"></script>
+  <script src="packs.js"></script>
 </body>
 </html>

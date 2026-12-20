@@ -31,6 +31,17 @@ module.exports = {
   // Jars aus einem Release, z. B. phantom-client-1.0.4.jar. Nur sie werden schon beim Öffnen aktualisiert.
   releaseJarPattern: /^(?:phantom|tryhide)-client-\d+\.\d+\.\d+\.jar$/i,
 
+  // Werden beim ersten SPIELEN einmal installiert (Modrinth-Namen). Danach gehören sie dir, wie jeder andere Mod
+  defaultMods: ["xaeros-minimap", "xaeros-world-map"],
+
+  // Datenversion und Pack-Formate von Minecraft 26.1.2, aus der version.json in der Minecraft-Jar.
+  // lastOld: bis zu diesem Format reicht pack_format, danach sind min_format und max_format Pflicht
+  dataVersion: 4790,
+  packFormats: {
+    resource: { current: [84, 0], lastOld: 64 },
+    data: { current: [101, 1], lastOld: 81 },
+  },
+
   defaultRamGb: 4,
   // Modrinth verlangt einen eindeutigen User-Agent mit Projekt und Kontaktmöglichkeit
   userAgent: `SereneFGS/Phantom-Client/${version} (https://github.com/SereneFGS/Phantom-Client)`,

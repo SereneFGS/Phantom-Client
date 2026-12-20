@@ -1,56 +1,70 @@
 package dev.phantom.client.modules.combat;
 
-import java.util.concurrent.ThreadLocalRandom;
-
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.EntityHitResult;
 
+import dev.phantom.client.mixin.MinecraftAccessor;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.ClickTimer;
+import dev.phantom.client.util.Gear;
 
 /**
- * Klickt automatisch, solange du die Angriffstaste hältst und auf ein Wesen zielst.
+ * Klickt automatisch, solange du die Maustaste hältst.
  *
- * Idee: Jeder Tick sammelt "Klick-Guthaben" (CPS / 20). Sobald ein ganzer Klick zusammen ist, wird geschlagen. Die
- * CPS werden nach jedem Klick neu zwischen Min und Max ausgelost. Weil Module einmal pro Tick laufen (20-mal pro
- * Sekunde), sind höchstens 20 CPS möglich. Blöcke abbauen funktioniert ganz normal weiter, weil nur auf Wesen
- * geklickt wird.
+ * Wie oft geklickt wird, steht in {@link ClickTimer}. Links wird nur auf Wesen geklickt, Blöcke abbauen geht normal.
  */
 public class AutoClicker extends Module {
 	public final NumberSetting minCps = add(new NumberSetting("Min CPS", "Langsamste Klickrate.", 8, 1, 20, 1));
 	public final NumberSetting maxCps = add(new NumberSetting("Max CPS", "Schnellste Klickrate.", 12, 1, 20, 1));
+	public final BoolSetting left = add(new BoolSetting("Linksklick", "Auf Wesen schlagen, solange du links hältst.", true));
+	public final BoolSetting right = add(new BoolSetting("Rechtsklick",
+		"Rechtsklicks in dieser Rate, solange du rechts hältst.", false));
+	public final BoolSetting onlyWeapon = add(new BoolSetting("Nur Schwert/Axt",
+		"Nur schlagen, wenn du ein Schwert oder eine Axt hältst.", false)).visibleWhen(left::isOn);
 	public final BoolSetting waitCooldown = add(new BoolSetting("Cooldown abwarten",
 		"Nur klicken, wenn der Schlag voll aufgeladen ist (mehr Schaden, weniger Klicks).", false));
 	public final BoolSetting onlyLiving = add(new BoolSetting("Nur Lebewesen",
 		"Keine Boote, Rahmen, Kristalle usw. anklicken.", true));
 
-	private double credit;
-	private double currentCps;
+	private final ClickTimer leftClicks = new ClickTimer(minCps, maxCps);
+	private final ClickTimer rightClicks = new ClickTimer(minCps, maxCps);
 
 	public AutoClicker() {
-		super("AutoClicker", "Klickt automatisch, solange du die linke Maustaste hältst.", Category.COMBAT);
+		super("AutoClicker", "Klickt automatisch, solange du die Maustaste hältst.", Category.COMBAT);
 	}
 
 	@Override
 	public String getSuffix() {
-		int lo = Math.min(minCps.getInt(), maxCps.getInt());
-		int hi = Math.max(minCps.getInt(), maxCps.getInt());
-		return lo == hi ? lo + " CPS" : lo + "-" + hi + " CPS";
+		return leftClicks.getDisplay();
 	}
 
 	@Override
 	public void onInteract() {
-		if (!inGame() || mc.screen != null || mc.gameMode == null || !mc.options.keyAttack.isDown()
-			|| mc.player.isUsingItem()) {
-			credit = 0;
+		if (!inGame() || mc.screen != null || mc.gameMode == null || mc.player.isUsingItem()) {
+			leftClicks.reset();
+			rightClicks.reset();
 			return;
 		}
+		if (right.isOn() && mc.options.keyUse.isDown()) {
+			// Minecraft klickt gleich selbst, sobald keine Wartezeit mehr übrig ist
+			((MinecraftAccessor) mc).phantom$setRightClickDelay(rightClicks.tick() ? 0 : 2);
+		}
+		if (left.isOn() && mc.options.keyAttack.isDown()
+			&& (!onlyWeapon.isOn() || Gear.isSwordOrAxe(mc.player.getMainHandItem()))) {
+			attack();
+		} else {
+			leftClicks.reset();
+		}
+	}
+
+	private void attack() {
 		if (!(mc.hitResult instanceof EntityHitResult hit)) {
-			credit = 0;
+			leftClicks.reset();
 			return;
 		}
 		Entity target = hit.getEntity();
@@ -60,24 +74,10 @@ public class AutoClicker extends Module {
 		if (waitCooldown.isOn() && !NoCooldown.isReady(mc.player)) {
 			return;
 		}
-
-		if (currentCps <= 0) {
-			currentCps = rollCps();
-		}
-		credit = Math.min(credit + currentCps / 20.0, 1.0);
-		if (credit < 1.0) {
+		if (!leftClicks.tick()) {
 			return;
 		}
-		credit -= 1.0;
-
 		mc.gameMode.attack(mc.player, target);
 		mc.player.swing(InteractionHand.MAIN_HAND);
-		currentCps = rollCps();
-	}
-
-	private double rollCps() {
-		int lo = Math.min(minCps.getInt(), maxCps.getInt());
-		int hi = Math.max(minCps.getInt(), maxCps.getInt());
-		return lo == hi ? lo : ThreadLocalRandom.current().nextDouble(lo, hi);
 	}
 }

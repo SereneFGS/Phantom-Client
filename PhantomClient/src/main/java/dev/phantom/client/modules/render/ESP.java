@@ -9,7 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
@@ -35,7 +35,8 @@ public class ESP extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Modus",
 		"Glow: Umriss durch Wände. Box: Box um das Ziel. Beides: Glow und Box.", "Beides", "Glow", "Box", "Beides"));
 	public final ModeSetting boxStyle = add(
-		new ModeSetting("Box-Stil", "3D-Box in der Welt oder flacher 2D-Rahmen auf dem Bildschirm.", "2D", "2D", "3D"))
+		new ModeSetting("Box-Stil", "3D-Box in der Welt oder flacher 2D-Rahmen auf dem Bildschirm. Ecken: nur die Ecken des Rahmens.", "2D", "2D", "Ecken",
+			"3D"))
 		.visibleWhen(() -> !mode.is("Glow"));
 
 	// Ziele
@@ -45,7 +46,7 @@ public class ESP extends Module {
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Feindliche Mobs markieren.", true));
 	public final ColorSetting monsterColor = add(new ColorSetting("Monster-Farbe", "", 0xFFFF5252))
 		.visibleWhen(() -> monsters.isOn() && this.colorMode.is("Typ"));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Friedliche Tiere markieren.", false));
+	public final BoolSetting animals = add(new BoolSetting("Tiere", "Friedliche Mobs markieren: Tiere, Dorfbewohner, Golems.", false));
 	public final ColorSetting animalColor = add(new ColorSetting("Tier-Farbe", "", 0xFF69F0AE))
 		.visibleWhen(() -> animals.isOn() && this.colorMode.is("Typ"));
 	public final BoolSetting items = add(new BoolSetting("Items", "Herumliegende Items markieren.", false));
@@ -106,7 +107,7 @@ public class ESP extends Module {
 	}
 
 	private boolean uses2DBox() {
-		return !mode.is("Glow") && boxStyle.is("2D");
+		return !mode.is("Glow") && !boxStyle.is("3D");
 	}
 
 	/** Ob das Entity markiert wird (Art aktiviert, lebt, in Reichweite). */
@@ -123,7 +124,7 @@ public class ESP extends Module {
 		if (entity instanceof Enemy) {
 			return monsters.isOn();
 		}
-		if (entity instanceof Animal) {
+		if (entity instanceof Mob) {
 			return animals.isOn();
 		}
 		if (entity instanceof ItemEntity) {
@@ -148,7 +149,7 @@ public class ESP extends Module {
 		if (entity instanceof Enemy) {
 			return monsterColor.getArgb() | 0xFF000000;
 		}
-		if (entity instanceof Animal) {
+		if (entity instanceof Mob) {
 			return animalColor.getArgb() | 0xFF000000;
 		}
 		return itemColor.getArgb() | 0xFF000000;
@@ -270,9 +271,13 @@ public class ESP extends Module {
 				if (fill > 0) {
 					g.fill(x1, y1, x2, y2, (fill << 24) | (t.color() & 0xFFFFFF));
 				}
-				frame(g, x1 - 1, y1 - 1, x2 + 1, y2 + 1, 0xC0000000);
-				frame(g, x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xC0000000);
-				frame(g, x1, y1, x2, y2, t.color());
+				if (boxStyle.is("Ecken")) {
+					corners(g, x1, y1, x2, y2, t.color());
+				} else {
+					frame(g, x1 - 1, y1 - 1, x2 + 1, y2 + 1, 0xC0000000);
+					frame(g, x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xC0000000);
+					frame(g, x1, y1, x2, y2, t.color());
+				}
 			}
 
 			if (healthBar.isOn() && t.entity() instanceof LivingEntity living) {
@@ -291,6 +296,24 @@ public class ESP extends Module {
 		g.fill(x1, y2 - 1, x2, y2, color);
 		g.fill(x1, y1 + 1, x1 + 1, y2 - 1, color);
 		g.fill(x2 - 1, y1 + 1, x2, y2 - 1, color);
+	}
+
+	/** Nur die vier Ecken des Rahmens, mit dunklem Rand. */
+	private static void corners(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
+		int w = Math.max(2, (x2 - x1) / 4);
+		int h = Math.max(2, (y2 - y1) / 5);
+		for (int pass = 0; pass < 2; pass++) {
+			int edge = pass == 0 ? 1 : 0;
+			int c = pass == 0 ? 0xC0000000 : color;
+			for (int y : new int[]{y1, y2 - 1}) {
+				g.fill(x1 - edge, y - edge, x1 + w + edge, y + 1 + edge, c);
+				g.fill(x2 - w - edge, y - edge, x2 + edge, y + 1 + edge, c);
+			}
+			for (int x : new int[]{x1, x2 - 1}) {
+				g.fill(x - edge, y1 - edge, x + 1 + edge, y1 + h + edge, c);
+				g.fill(x - edge, y2 - h - edge, x + 1 + edge, y2 + edge, c);
+			}
+		}
 	}
 
 	private static float healthRatio(LivingEntity living) {

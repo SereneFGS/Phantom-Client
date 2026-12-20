@@ -22,12 +22,13 @@ public abstract class LightmapMixin {
 	@Final
 	private GpuTexture texture;
 
-	/** Fullbright: Lightmap komplett weiß statt berechnet. */
+	/** Fullbright: überall dieselbe Helligkeit statt der berechneten. */
 	@Inject(method = "render", at = @At("HEAD"), cancellable = true)
 	private void phantom$fullbright(LightmapRenderState renderState, CallbackInfo ci) {
-		if ((Modules.FULLBRIGHT != null && Modules.FULLBRIGHT.isEnabled())
-			|| (Modules.XRAY != null && Modules.XRAY.isTransparent())) {
-			RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, ARGB.color(255, 255, 255, 255));
+		boolean xray = Modules.XRAY != null && Modules.XRAY.isTransparent();
+		if (xray || Modules.FULLBRIGHT != null && Modules.FULLBRIGHT.isEnabled()) {
+			int level = xray ? 255 : Modules.FULLBRIGHT.level();
+			RenderSystem.getDevice().createCommandEncoder().clearColorTexture(texture, ARGB.color(255, level, level, level));
 			ci.cancel();
 		}
 	}

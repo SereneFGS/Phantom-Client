@@ -17,7 +17,7 @@ import dev.phantom.client.setting.NumberSetting;
 
 /**
  * Füllt Hotbar-Stapel aus dem Inventar nach, z. B. Blöcke beim Bauen oder Essen. Kampf-Items wie Totems, Kristalle,
- * Tränke oder Goldäpfel werden absichtlich nicht nachgefüllt.
+ * Tränke oder Goldäpfel werden nur mit der Einstellung "Kampf-Items" nachgefüllt.
  */
 public class AutoRefill extends Module {
 	private static final Set<String> COMBAT_ITEMS = Set.of("totem_of_undying", "end_crystal", "respawn_anchor",
@@ -28,6 +28,8 @@ public class AutoRefill extends Module {
 		"Nachfüllen, wenn der Stapel so klein oder kleiner ist.", 8, 1, 63, 1));
 	public final BoolSetting refillEmpty = add(new BoolSetting("Leere Slots",
 		"Auch nachfüllen, wenn ein Slot gerade leer geworden ist.", true));
+	public final BoolSetting combat = add(new BoolSetting("Kampf-Items",
+		"Auch Totems, Kristalle, Tränke, Goldäpfel, Perlen usw. nachfüllen.", false));
 	public final NumberSetting delay = add(new NumberSetting("Pause", "Ticks zwischen zwei Aktionen.", 2, 0, 10, 1));
 
 	private final Item[] lastItems = new Item[9];
@@ -35,7 +37,7 @@ public class AutoRefill extends Module {
 	private int cooldown;
 
 	public AutoRefill() {
-		super("AutoRefill", "Füllt Stapel in der Hotbar aus dem Inventar nach (keine Kampf-Items).", Category.PLAYER);
+		super("AutoRefill", "Füllt Stapel in der Hotbar aus dem Inventar nach.", Category.PLAYER);
 	}
 
 	@Override
@@ -85,7 +87,7 @@ public class AutoRefill extends Module {
 			if (!stack.isEmpty()) {
 				lastItems[hotbar] = stack.getItem();
 			}
-			if (wanted == null || isCombatItem(wanted)) {
+			if (wanted == null || !combat.isOn() && isCombatItem(wanted)) {
 				continue;
 			}
 			int source = findSource(inv, stack, wanted);

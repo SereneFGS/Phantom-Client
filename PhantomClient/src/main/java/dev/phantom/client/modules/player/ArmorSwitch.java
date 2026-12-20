@@ -11,6 +11,7 @@ import dev.phantom.client.module.ActionModule;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.util.Chat;
 import dev.phantom.client.util.Hotbar;
+import dev.phantom.client.util.Gear;
 
 /**
  * Wechselt per Tastendruck zwischen Elytra und Brustplatte.
@@ -42,7 +43,7 @@ public class ArmorSwitch extends ActionModule {
 			ItemStack stack = inv.getItem(i);
 			if (wearingElytra) {
 				double score = player.getEquipmentSlotForItem(stack) == EquipmentSlot.CHEST
-					? AutoArmor.armorScore(stack) : 0;
+					? Gear.armorScore(stack) : 0;
 				if (score > bestScore) {
 					bestScore = score;
 					target = i;

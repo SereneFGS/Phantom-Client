@@ -8,6 +8,7 @@ const defaults = {
   githubRepo: config.defaultGithubRepo,
   launcherPath: "",
   devMode: false,
+  installedDefaults: [], // mitgelieferte Mods, die schon einmal installiert wurden
 };
 
 let file = null;
@@ -60,6 +61,9 @@ function set(changes) {
   }
   if (typeof changes.devMode === "boolean") {
     next.devMode = changes.devMode;
+  }
+  if (Array.isArray(changes.installedDefaults)) {
+    next.installedDefaults = config.defaultMods.filter((slug) => changes.installedDefaults.includes(slug));
   }
   current = next;
   if (file) {

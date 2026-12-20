@@ -2,7 +2,7 @@ package dev.phantom.client.modules.render;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +23,7 @@ import dev.phantom.client.setting.NumberSetting;
 public class Tracers extends Module {
 	public final BoolSetting players = add(new BoolSetting("Spieler", "", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "", false));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "", false));
+	public final BoolSetting animals = add(new BoolSetting("Tiere", "Friedliche Mobs: Tiere, Dorfbewohner, Golems.", false));
 	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
 		"Fest: eine Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest", "Entfernung",
 		"Akzent"));
@@ -50,7 +50,7 @@ public class Tracers extends Module {
 		if (e instanceof Enemy) {
 			return monsters.isOn();
 		}
-		if (e instanceof Animal) {
+		if (e instanceof Mob) {
 			return animals.isOn();
 		}
 		return false;
