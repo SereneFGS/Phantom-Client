@@ -8,7 +8,7 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.NumberSetting;
 
 /**
- * HUD-Element, das im ClickGUI per Drag verschoben werden kann.
+ * HUD-Element, das sich im Modus "HUD bearbeiten" (HudEditScreen) verschieben lässt.
  * Position wird relativ zur Bildschirmgröße gespeichert.
  */
 public abstract class HudModule extends Module {
@@ -48,6 +48,11 @@ public abstract class HudModule extends Module {
 		int maxY = Math.max(1, screenH - height);
 		posX.set(Math.clamp(x / (double) maxX, 0, 1));
 		posY.set(Math.clamp(y / (double) maxY, 0, 1));
+	}
+
+	public void resetPosition() {
+		posX.reset();
+		posY.reset();
 	}
 
 	@Override

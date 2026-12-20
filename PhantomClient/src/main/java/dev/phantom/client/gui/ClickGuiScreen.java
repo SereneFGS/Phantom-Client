@@ -29,7 +29,6 @@ import dev.phantom.client.config.Config;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
-import dev.phantom.client.modules.hud.HudModule;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.ColorSetting;
 import dev.phantom.client.setting.ModeSetting;
@@ -296,7 +295,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, RESET_PANELS, HUD
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, EDIT_HUD, RESET_PANELS
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -324,10 +323,6 @@ public class ClickGuiScreen extends Screen {
 	private Panel dragging;
 	private int dragOffX;
 	private int dragOffY;
-
-	private HudModule draggingHud;
-	private int hudOffX;
-	private int hudOffY;
 
 	private NumberSetting activeSlider;
 	private ColorSetting activeColor;
@@ -414,9 +409,6 @@ public class ClickGuiScreen extends Screen {
 		hits.clear();
 		tooltip = null;
 		updateDrags(mx, my);
-
-		drawHudOutlines(g, mouseX, mouseY);
-		g.guiRenderState.up();
 
 		g.pose().pushMatrix();
 		g.pose().scale(viewScale);
@@ -802,26 +794,6 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
-	/** Rahmen um die HUD-Elemente. Gezeichnet in Minecrafts GUI-Pixeln, die Hitboxen in Menü-Pixeln. */
-	private void drawHudOutlines(GuiGraphicsExtractor g, int mx, int my) {
-		for (Module m : Modules.byCategory(Category.HUD)) {
-			if (!(m instanceof HudModule hud) || !hud.isEnabled()) {
-				continue;
-			}
-			int hx = hud.getX(width);
-			int hy = hud.getY(height);
-			int hw = hud.getWidth();
-			int hh = hud.getHeight();
-			boolean hovered = mx >= hx && mx < hx + hw && my >= hy && my < hy + hh;
-			g.outline(hx, hy, hw, hh, hovered || draggingHud == hud ? Theme.accent() : 0x50FFFFFF);
-			if (hovered && draggingHud == null) {
-				tooltip = hud.getName() + " – ziehen zum Verschieben";
-			}
-			hits.add(new Hit(HitType.HUD, (int) (hx / viewScale), (int) (hy / viewScale), (int) ((hx + hw) / viewScale),
-				(int) ((hy + hh) / viewScale), null, hud, null, 0));
-		}
-	}
-
 	/** Suche unten in der Mitte, rechts daneben die Knöpfe. */
 	private void drawToolbar(GuiGraphicsExtractor g, int mx, int my) {
 		int w = 150;
@@ -841,7 +813,9 @@ public class ClickGuiScreen extends Screen {
 			g.text(font, search + (caret ? "_" : ""), x + 20, y + 5, Theme.fade(Theme.TEXT, fade), false);
 		}
 		hits.add(new Hit(HitType.SEARCH, x, y, x + w, y + h, null, null, null, 0));
-		drawButton(g, x + w + GAP, y, h, Draw.Icon.RESET, "Panels anordnen",
+		int bx = drawButton(g, x + w + GAP, y, h, Draw.Icon.EDIT, "HUD bearbeiten",
+			"HUD-Elemente wie ArrayList und Keystrokes verschieben.", HitType.EDIT_HUD, mx, my);
+		drawButton(g, bx, y, h, Draw.Icon.RESET, "Panels anordnen",
 			"Ordnet alle Panels neu an, sodass jedes sichtbar ist.", HitType.RESET_PANELS, mx, my);
 	}
 
@@ -884,7 +858,7 @@ public class ClickGuiScreen extends Screen {
 		if (tooltip == null || tooltip.isEmpty() || Modules.CLICK_GUI == null || !Modules.CLICK_GUI.descriptions.isOn()) {
 			return;
 		}
-		if (dragging != null || draggingHud != null || activeSlider != null || activeColor != null) {
+		if (dragging != null || activeSlider != null || activeColor != null) {
 			return;
 		}
 		List<FormattedCharSequence> lines = font.split(Component.literal(tooltip), 220);
@@ -935,9 +909,6 @@ public class ClickGuiScreen extends Screen {
 		if (dragging != null) {
 			dragging.setHome(Math.clamp(mx - dragOffX, -W / 2, viewW - W / 2),
 				Math.clamp(my - dragOffY, 0, viewH - HEADER_H));
-		}
-		if (draggingHud != null) {
-			draggingHud.setPixelPos(Math.round(mx * viewScale) - hudOffX, Math.round(my * viewScale) - hudOffY, width, height);
 		}
 		if (activeSlider != null && sliderX2 > sliderX1) {
 			activeSlider.setPercent((mx - sliderX1) / (double) (sliderX2 - sliderX1));
@@ -1061,20 +1032,13 @@ public class ClickGuiScreen extends Screen {
 			case KEY -> binding = hit.module();
 			case SEARCH -> searchFocused = true;
 			case RESET_PANELS -> arrange(viewW, viewH);
-			case HUD -> {
-				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hit.module() instanceof HudModule hud) {
-					draggingHud = hud;
-					hudOffX = (int) (mx * viewScale) - hud.getX(width);
-					hudOffY = (int) (my * viewScale) - hud.getY(height);
-				}
-			}
+			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(this));
 		}
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
-		draggingHud = null;
 		activeSlider = null;
 		activeColor = null;
 		return super.mouseReleased(event);
