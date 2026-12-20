@@ -3,7 +3,9 @@ package dev.phantom.client.modules.hud;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
+import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.util.PvpStats;
 
 public class ComboCounter extends HudModule {
@@ -22,13 +24,13 @@ public class ComboCounter extends HudModule {
 			pop = 1f;
 		}
 		lastCombo = combo;
-		pop *= 0.85f;
+		pop = Draw.approach(pop, 0f, HudRenderer.frameSeconds(), 10f);
 
 		String text = combo + " Combo";
 		int w = font.width(text) + 10;
 		int h = 14;
 		int color = combo >= 5 ? Theme.accent() : combo >= 1 ? Theme.TEXT : Theme.TEXT_MUTED;
-		panel(g, x + 2, y + 2, w, h, combo > 0 ? Theme.accent() : 0xFF3A3A44);
+		panel(g, x + 2, y + 2, w, h);
 
 		float scale = 1f + pop * 0.25f;
 		g.pose().pushMatrix();

@@ -10,7 +10,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
+import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.util.PvpStats;
 
@@ -62,7 +64,7 @@ public class TargetHud extends HudModule {
 				shownHealth = target.getHealth();
 			}
 		}
-		appear += ((target != null ? 1f : 0f) - appear) * 0.2f;
+		appear = Draw.approach(appear, target != null ? 1f : 0f, HudRenderer.frameSeconds(), 12f);
 		if (appear < 0.02f || shown == null) {
 			return;
 		}
@@ -70,17 +72,16 @@ public class TargetHud extends HudModule {
 		Font font = mc.font;
 		float health = shown.getHealth() + shown.getAbsorptionAmount();
 		float max = Math.max(1f, shown.getMaxHealth());
-		shownHealth += (shown.getHealth() - shownHealth) * 0.25f;
+		shownHealth = Draw.approach(shownHealth, shown.getHealth(), HudRenderer.frameSeconds(), 12f);
 
 		int px = x + 2;
 		int py = y + 2;
 		int alphaScale = Math.round(appear * 255);
-		g.fill(px, py, px + w, py + h, Theme.withAlpha(0x101014, Math.round(0xC8 * appear)));
-		g.fill(px, py, px + 2, py + h, Theme.withAlpha(Theme.accent(), alphaScale));
+		Draw.roundRect(g, px, py, px + w, py + h, 4, Theme.fade(Theme.HUD_BOX, appear));
 
 		// Initiale als "Kopf"
 		String name = shown.getName().getString();
-		g.fill(px + 6, py + 5, px + 28, py + 27, Theme.withAlpha(Theme.accent(), Math.round(0x90 * appear)));
+		Draw.roundRect(g, px + 6, py + 5, px + 28, py + 27, 3, Theme.withAlpha(Theme.accent(), Math.round(0x90 * appear)));
 		String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
 		g.text(font, initial, px + 17 - font.width(initial) / 2, py + 12, Theme.withAlpha(0xFFFFFF, alphaScale), true);
 
@@ -108,12 +109,12 @@ public class TargetHud extends HudModule {
 		int barX1 = px + 6;
 		int barX2 = px + w - 6;
 		int barY = py + 29;
-		g.fill(barX1, barY, barX2, barY + 3, Theme.withAlpha(0x26262E, alphaScale));
+		Draw.roundRect(g, barX1, barY, barX2, barY + 3, 1, Theme.withAlpha(0x26262E, alphaScale));
 		float ratio = Math.clamp(shownHealth / max, 0f, 1f);
 		int fillX = barX1 + Math.round((barX2 - barX1) * ratio);
 		int healthColor = ratio > 0.5f ? Theme.mix(0xFFFFD43B, 0xFF3BFF6A, (ratio - 0.5f) * 2f)
 			: Theme.mix(0xFFFF3B3B, 0xFFFFD43B, ratio * 2f);
-		g.fill(barX1, barY, fillX, barY + 3, Theme.withAlpha(healthColor, alphaScale));
+		Draw.roundRect(g, barX1, barY, fillX, barY + 3, 1, Theme.withAlpha(healthColor, alphaScale));
 
 		if (armor.isOn() && appear > 0.9f) {
 			int ix = px + 6;

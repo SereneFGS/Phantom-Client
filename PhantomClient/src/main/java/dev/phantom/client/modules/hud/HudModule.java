@@ -2,6 +2,7 @@ package dev.phantom.client.modules.hud;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.setting.NumberSetting;
@@ -57,9 +58,8 @@ public abstract class HudModule extends Module {
 		draw(g, getX(g.guiWidth()), getY(g.guiHeight()), partialTicks);
 	}
 
-	/** Kleines Panel im Client-Stil. */
-	protected static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent) {
-		g.fill(x, y, x + w, y + h, 0xB0101014);
-		g.fill(x, y, x + w, y + 1, accent);
+	/** Dunkler Kasten im Client-Stil. */
+	protected static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+		Draw.box(g, x, y, w, h);
 	}
 }

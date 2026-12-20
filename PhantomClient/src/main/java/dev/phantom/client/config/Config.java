@@ -28,6 +28,9 @@ public final class Config {
 	private Config() {
 	}
 
+	/** Neuer Schlüssel seit dem Umbau des ClickGUIs: Alte Positionen passen nicht mehr zu Größe und Skalierung. */
+	private static final String PANELS_KEY = "clickGui";
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private static Path file() {
@@ -67,7 +70,7 @@ public final class Config {
 			modules.add(m.getName(), obj);
 		}
 		root.add("modules", modules);
-		root.add("panels", ClickGuiScreen.savePanels());
+		root.add(PANELS_KEY, ClickGuiScreen.savePanels());
 
 		try {
 			Files.createDirectories(file().getParent());
@@ -113,8 +116,8 @@ public final class Config {
 					}
 				}
 			}
-			if (root.has("panels") && root.get("panels").isJsonObject()) {
-				ClickGuiScreen.loadPanels(root.getAsJsonObject("panels"));
+			if (root.has(PANELS_KEY) && root.get(PANELS_KEY).isJsonObject()) {
+				ClickGuiScreen.loadPanels(root.getAsJsonObject(PANELS_KEY));
 			}
 		} catch (Exception e) {
 			PhantomClient.LOGGER.warn("Konnte Konfiguration nicht laden", e);

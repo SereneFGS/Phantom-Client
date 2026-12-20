@@ -2,11 +2,14 @@ package dev.phantom.client.modules.hud;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import dev.phantom.client.PhantomClient;
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.setting.BoolSetting;
 
@@ -27,35 +30,36 @@ public class Watermark extends HudModule {
 		x += 4;
 		y += 4;
 
-		String logo = PhantomClient.NAME;
-		StringBuilder info = new StringBuilder(" " + PhantomClient.VERSION);
+		String first = PhantomClient.NAME.substring(0, PhantomClient.NAME.indexOf(' '));
+		String second = PhantomClient.NAME.substring(first.length() + 1);
+		List<String> info = new ArrayList<>();
+		info.add(PhantomClient.VERSION);
 		if (showFps.isOn()) {
-			info.append("  ").append(mc.getFps()).append(" fps");
+			info.add(mc.getFps() + " fps");
 		}
 		if (showTime.isOn()) {
-			info.append("  ").append(LocalTime.now().format(TIME));
+			info.add(LocalTime.now().format(TIME));
 		}
 
-		float scale = 1.5f;
-		int logoW = Math.round(font.width(logo) * scale);
-		int infoW = font.width(info.toString());
-		int w = logoW + infoW + 12;
-		int h = 20;
-
-		panel(g, x, y, w, h, Theme.wave(0f));
-
-		g.pose().pushMatrix();
-		g.pose().translate(x + 6, y + 5);
-		g.pose().scale(scale);
-		int cx = 0;
-		for (int i = 0; i < logo.length(); i++) {
-			String ch = String.valueOf(logo.charAt(i));
-			g.text(font, ch, cx, 0, Theme.wave(i * 0.08f), true);
-			cx += font.width(ch);
+		int h = 17;
+		int w = 23 + font.width(first) + 4 + font.width(second);
+		for (String text : info) {
+			w += 11 + font.width(text);
 		}
-		g.pose().popMatrix();
+		w += 6;
+		panel(g, x, y, w, h);
 
-		g.text(font, info.toString(), x + 6 + logoW, y + 8, Theme.TEXT_DIM, true);
+		Draw.icon(g, Draw.Icon.PHANTOM, x + 6, y + 3, 11, Theme.wave(0f));
+		int cx = x + 21;
+		g.text(font, first, cx, y + 5, Theme.TEXT, true);
+		cx += font.width(first) + 4;
+		g.text(font, second, cx, y + 5, Theme.accent(), true);
+		cx += font.width(second) + 5;
+		for (String text : info) {
+			g.fill(cx, y + 4, cx + 1, y + h - 4, 0x38FFFFFF);
+			g.text(font, text, cx + 6, y + 5, Theme.TEXT_DIM, true);
+			cx += 11 + font.width(text);
+		}
 
 		width = w + 8;
 		height = h + 8;

@@ -101,7 +101,7 @@ public class SessionInfo extends HudModule {
 		}
 		int w = labelW + valueW + 18;
 		int h = rows.size() * 11 + 6;
-		panel(g, x + 2, y + 2, w, h, Theme.accent());
+		panel(g, x + 2, y + 2, w, h);
 		int ty = y + 6;
 		for (String[] row : rows) {
 			g.text(font, row[0], x + 7, ty, Theme.TEXT_DIM, true);

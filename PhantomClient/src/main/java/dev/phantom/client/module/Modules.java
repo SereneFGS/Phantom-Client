@@ -160,6 +160,7 @@ public final class Modules {
 	public static Blink BLINK;
 	public static NameTags NAME_TAGS;
 	public static GameTimer TIMER;
+	public static Watermark WATERMARK;
 
 	public static void init() {
 		if (!ALL.isEmpty()) {
@@ -263,7 +264,7 @@ public final class Modules {
 		TIMER = register(new GameTimer());
 		register(new AutoLogout());
 
-		register(new Watermark());
+		WATERMARK = register(new Watermark());
 		register(new ArrayListHud());
 		register(new InfoHud());
 		register(new Keystrokes());

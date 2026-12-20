@@ -47,8 +47,7 @@ public class Radar extends HudModule {
 		int y0 = y + 2;
 		int cx = x0 + s / 2;
 		int cy = y0 + s / 2;
-		g.fill(x0, y0, x0 + s, y0 + s, 0xB0101014);
-		g.fill(x0, y0, x0 + s, y0 + 1, Theme.accent());
+		panel(g, x0, y0, s, s);
 		g.fill(cx, y0 + 2, cx + 1, y0 + s - 1, 0x30FFFFFF);
 		g.fill(x0 + 1, cy, x0 + s - 1, cy + 1, 0x30FFFFFF);
 
@@ -81,9 +80,9 @@ public class Radar extends HudModule {
 			g.fill(ex - d, ey - d, ex + d + 1, ey + d + 1, color);
 		}
 		// Du selbst: kleiner Pfeil nach oben
-		g.fill(cx, cy - 3, cx + 1, cy + 2, 0xFFFFFFFF);
-		g.fill(cx - 1, cy - 1, cx + 2, cy + 1, 0xFFFFFFFF);
-		g.fill(cx - 2, cy + 1, cx + 3, cy + 2, 0xFFFFFFFF);
+		g.fill(cx, cy - 3, cx + 1, cy + 2, Theme.accent());
+		g.fill(cx - 1, cy - 1, cx + 2, cy + 1, Theme.accent());
+		g.fill(cx - 2, cy + 1, cx + 3, cy + 2, Theme.accent());
 
 		width = s + 4;
 		height = s + 4;

@@ -22,6 +22,9 @@ public class ClickGuiModule extends Module {
 	public final NumberSetting rainbowSpeed = add(
 		new NumberSetting("Regenbogen-Tempo", "Wie schnell sich die Farbe ändert.", 1.0, 0.1, 5.0, 0.1))
 		.visibleWhen(rainbow::isOn);
+	public final ModeSetting size = add(new ModeSetting("Menü-Größe",
+		"Größe dieses Menüs, unabhängig von der GUI-Größe in Minecraft. Wirkt beim nächsten Öffnen.", "Automatisch",
+		"Automatisch", "Klein", "Mittel", "Groß", "Sehr groß"));
 	public final BoolSetting dim = add(new BoolSetting("Abdunkeln", "Dunkelt das Spiel hinter dem GUI ab.", true));
 	public final NumberSetting panelRows = add(new NumberSetting("Panel-Höhe",
 		"So viele Module zeigt ein Panel auf einmal. Den Rest erreichst du mit dem Mausrad.", 8, 4, 30, 1));
@@ -45,6 +48,11 @@ public class ClickGuiModule extends Module {
 		if (state) {
 			PhantomClient.requestOpenGui();
 		}
+	}
+
+	/** Feste Skalierung des Menüs oder 0 für automatisch. */
+	public int fixedScale() {
+		return size.getModes().indexOf(size.get());
 	}
 
 	/** Hauptfarbe des gewählten Schemas (RGB). */

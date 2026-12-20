@@ -22,7 +22,7 @@ public class ReachDisplay extends HudModule {
 		int w = font.width(text) + 10;
 		int h = 14;
 		boolean fresh = reach >= 0 && PvpStats.msSinceReach() < 3000;
-		panel(g, x + 2, y + 2, w, h, fresh ? Theme.accent() : 0xFF3A3A44);
+		panel(g, x + 2, y + 2, w, h);
 		g.text(font, "Reach ", x + 7, y + 5, Theme.TEXT_DIM, true);
 		g.text(font, value, x + 7 + font.width("Reach "), y + 5, fresh ? Theme.TEXT : Theme.TEXT_MUTED, true);
 		width = w + 4;

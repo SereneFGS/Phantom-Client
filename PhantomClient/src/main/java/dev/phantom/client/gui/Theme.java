@@ -12,14 +12,16 @@ public final class Theme {
 	private Theme() {
 	}
 
-	public static final int PANEL = 0xF0101014;
-	public static final int HEADER = 0xFF15151A;
-	public static final int ROW_HOVER = 0x16FFFFFF;
-	public static final int SETTINGS_BG = 0xFF0B0B0E;
-	public static final int TEXT = 0xFFEDEDF2;
-	public static final int TEXT_DIM = 0xFF9A9AA6;
-	public static final int TEXT_MUTED = 0xFF5E5E6A;
-	public static final int TRACK = 0xFF26262E;
+	/** Leicht durchsichtig, damit man das Spiel dahinter noch ahnt. */
+	public static final int PANEL = 0xDC121217;
+	public static final int SETTINGS_BG = 0x50000000;
+	public static final int TOOLTIP = 0xF4101014;
+	public static final int LINE = 0x16FFFFFF;
+	public static final int HUD_BOX = 0x96101014;
+	public static final int TEXT = 0xFFF2F2F6;
+	public static final int TEXT_DIM = 0xFFA6A6B2;
+	public static final int TEXT_MUTED = 0xFF6C6C7A;
+	public static final int TRACK = 0xFF2B2B34;
 	public static final int OUTLINE = 0x30FFFFFF;
 
 	/** Akzentfarbe; bei Regenbogen-Modus abhängig von einem Versatz (z. B. Zeile). */

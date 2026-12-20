@@ -27,7 +27,6 @@ public class InfoHud extends HudModule {
 	private double lastX;
 	private double lastZ;
 	private double bps;
-	private int tick;
 
 	public InfoHud() {
 		super("Info", "Zeigt FPS, Ping, CPS, Koordinaten und mehr.", 0.0, 0.98);
@@ -49,7 +48,6 @@ public class InfoHud extends HudModule {
 			now = 0;
 		}
 		bps = bps * 0.6 + now * 0.4;
-		tick++;
 	}
 
 	private String facingName(float yaw) {
@@ -123,11 +121,11 @@ public class InfoHud extends HudModule {
 		int py = y + 2;
 
 		if (background.isOn()) {
-			panel(g, px, py, w, h, Theme.wave(0.3f));
+			panel(g, px, py, w, h);
 		}
 		int ly = py + 4;
 		for (String[] l : lines) {
-			g.text(font, l[0], px + 5, ly, Theme.accent(ly * 0.003f), true);
+			g.text(font, l[0], px + 5, ly, Theme.TEXT_DIM, true);
 			g.text(font, l[1], px + 11 + labelW, ly, Theme.TEXT, true);
 			ly += 10;
 		}

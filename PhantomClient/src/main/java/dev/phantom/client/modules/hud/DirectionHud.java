@@ -22,8 +22,7 @@ public class DirectionHud extends HudModule {
 		int y0 = y + 2;
 		int cx = x0 + W / 2;
 		int h = 22;
-		g.fill(x0, y0, x0 + W, y0 + h, 0xB0101014);
-		g.fill(x0, y0, x0 + W, y0 + 1, Theme.accent());
+		panel(g, x0, y0, W, h);
 
 		for (int deg = 0; deg < 360; deg += 15) {
 			float offset = wrap(deg - heading);

@@ -9,8 +9,9 @@ import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
-import dev.phantom.client.module.Category;
+import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
@@ -18,93 +19,128 @@ import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
 
 /**
- * Liste der aktiven Module am rechten Bildschirmrand, sortiert nach Breite.
+ * Liste der aktiven Module, sortiert nach Breite. Standard ist oben links unter dem Logo. In der rechten
+ * Bildschirmhälfte wird sie rechtsbündig.
  */
-public class ArrayListHud extends Module {
-	public final ModeSetting colorMode = add(
-		new ModeSetting("Farbe", "Farbe der Einträge.", "Welle", "Welle", "Akzent", "Weiß"));
+public class ArrayListHud extends HudModule {
+	public final ModeSetting textColor = add(
+		new ModeSetting("Textfarbe", "Farbe der Modulnamen. Modus und Werte sind immer grau.", "Weiß", "Weiß", "Akzent",
+			"Welle"));
 	public final BoolSetting suffix = add(new BoolSetting("Zusatzinfo", "Zeigt z. B. den Modus hinter dem Namen.", true));
-	public final BoolSetting sideBar = add(new BoolSetting("Seitenleiste", "Farbiger Balken rechts.", true));
+	public final BoolSetting accentBar = add(
+		new BoolSetting("Akzentstreifen", "Schmaler farbiger Streifen am Rand der Liste.", false));
 	public final NumberSetting background = add(
 		new NumberSetting("Hintergrund", "Deckkraft des Hintergrunds.", 140, 0, 255, 5));
-	public final NumberSetting offsetY = add(new NumberSetting("Abstand oben", "Abstand vom oberen Rand.", 2, 0, 100, 1));
+
+	private static final int ROW_H = 11;
+	private static final int MARGIN = 4;
+
+	/** Ein eingeblendetes Modul samt Breite seiner Zeile. */
+	private record Row(Module module, String name, String extra, int width, float shown) {
+	}
 
 	private final Map<Module, Float> anim = new HashMap<>();
 
 	public ArrayListHud() {
-		super("ArrayList", "Zeigt alle aktiven Module am rechten Rand.", Category.HUD);
+		super("ArrayList", "Zeigt alle aktiven Module, standardmäßig oben links.", 0.0, 0.0);
 		setEnabledSilently(true);
+		width = 70;
+		height = 40;
 	}
 
-	private String label(Module m) {
-		String s = m.getName();
-		if (suffix.isOn()) {
-			String extra = m.getSuffix();
-			if (extra != null && !extra.isEmpty()) {
-				s += " §7" + extra;
-			}
-		}
-		return s;
+	private boolean rightSide() {
+		return posX.get() > 0.5;
+	}
+
+	// Die Liste ändert ständig ihre Höhe. Damit sie dabei nicht wandert, beziehen sich X und Y auf die obere Ecke und
+	// nicht wie bei den anderen Elementen auf den freien Platz.
+
+	@Override
+	public int getX(int screenW) {
+		int anchor = (int) Math.round(posX.get() * screenW);
+		return Math.clamp(rightSide() ? anchor - width : anchor, 0, Math.max(0, screenW - width));
 	}
 
 	@Override
-	public void onRender2D(GuiGraphicsExtractor g, float partialTicks) {
-		if (!inGame()) {
-			return;
-		}
-		Font font = mc.font;
-		int screenW = g.guiWidth();
+	public int getY(int screenH) {
+		return Math.clamp((int) Math.round(posY.get() * screenH), 0, Math.max(0, screenH - 20));
+	}
 
+	@Override
+	public void setPixelPos(int x, int y, int screenW, int screenH) {
+		x = Math.clamp(x, 0, Math.max(0, screenW - width));
+		boolean right = x + width / 2 > screenW / 2;
+		posX.set((right ? x + width : x) / (double) Math.max(1, screenW));
+		posY.set(y / (double) Math.max(1, screenH));
+	}
+
+	@Override
+	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
+		Font font = mc.font;
+		int space = font.width(" ");
+		List<Row> rows = new ArrayList<>();
 		for (Module m : Modules.all()) {
 			if (!m.showsInArrayList()) {
 				continue;
 			}
-			float current = anim.getOrDefault(m, 0f);
-			float target = m.isEnabled() ? 1f : 0f;
-			current += (target - current) * 0.2f;
-			if (Math.abs(target - current) < 0.01f) {
-				current = target;
+			float shown = Draw.approach(anim.getOrDefault(m, 0f), m.isEnabled() ? 1f : 0f, HudRenderer.frameSeconds(), 14f);
+			anim.put(m, shown);
+			if (shown <= 0.01f) {
+				continue;
 			}
-			anim.put(m, current);
+			String extra = suffix.isOn() ? m.getSuffix() : null;
+			if (extra == null) {
+				extra = "";
+			}
+			int w = font.width(m.getName()) + (extra.isEmpty() ? 0 : space + font.width(extra));
+			rows.add(new Row(m, m.getName(), extra, w + 7 + (accentBar.isOn() ? 2 : 0), shown));
+		}
+		rows.sort(Comparator.comparingInt(Row::width).reversed().thenComparing(Row::name));
+
+		boolean right = rightSide();
+		x += right ? -MARGIN : MARGIN;
+		y += MARGIN;
+		// Liegt das Logo an derselben Stelle, beginnt die Liste darunter
+		Watermark logo = Modules.WATERMARK;
+		if (logo != null && logo.isEnabled()) {
+			int logoX = logo.getX(g.guiWidth());
+			int logoY = logo.getY(g.guiHeight());
+			int logoBottom = logoY + logo.getHeight();
+			if (x < logoX + logo.getWidth() && x + width > logoX && y >= logoY && y < logoBottom) {
+				y = logoBottom;
+			}
 		}
 
-		List<Module> shown = new ArrayList<>();
-		for (Map.Entry<Module, Float> e : anim.entrySet()) {
-			if (e.getValue() > 0.01f) {
-				shown.add(e.getKey());
-			}
-		}
-		shown.sort(Comparator.comparingInt((Module m) -> font.width(label(m))).reversed()
-			.thenComparing(Module::getName));
-
-		int rowH = 11;
-		float y = offsetY.getInt();
-		int bgAlpha = background.getInt();
-		int index = 0;
-		for (Module m : shown) {
-			float a = anim.get(m);
-			String text = label(m);
-			int textW = font.width(text);
-			int w = textW + 6 + (sideBar.isOn() ? 2 : 0);
-			int x = screenW - Math.round(w * a);
-			int yi = Math.round(y);
-
-			int color = switch (colorMode.get()) {
-				case "Akzent" -> Theme.accent(index * 0.03f);
-				case "Weiß" -> 0xFFFFFFFF;
-				default -> Theme.wave(index * 0.07f);
+		int rightEdge = x + width;
+		int background = this.background.getInt() << 24 | 0x0C0C10;
+		int widest = 40;
+		float rowY = y;
+		for (int i = 0; i < rows.size(); i++) {
+			Row row = rows.get(i);
+			widest = Math.max(widest, row.width());
+			int top = Math.round(rowY);
+			int slide = Math.round((1f - row.shown()) * (row.width() + MARGIN));
+			int x1 = right ? rightEdge - row.width() + slide : x - slide;
+			int x2 = x1 + row.width();
+			int color = switch (textColor.get()) {
+				case "Akzent" -> Theme.accent(i * 0.03f);
+				case "Welle" -> Theme.wave(i * 0.07f);
+				default -> 0xFFFFFFFF;
 			};
-
-			if (bgAlpha > 0) {
-				g.fill(x, yi, screenW, yi + rowH, (bgAlpha << 24) | 0x0C0C10);
+			g.fill(x1, top, x2, top + ROW_H, background);
+			int textX = x1 + 4;
+			if (accentBar.isOn()) {
+				int bar = right ? x2 - 2 : x1;
+				g.fill(bar, top, bar + 2, top + ROW_H, Theme.accent(i * 0.03f));
+				textX += right ? -1 : 2;
 			}
-			if (sideBar.isOn()) {
-				g.fill(screenW - 2, yi, screenW, yi + rowH, color);
+			g.text(font, row.name(), textX, top + 2, color, true);
+			if (!row.extra().isEmpty()) {
+				g.text(font, row.extra(), textX + font.width(row.name()) + space, top + 2, 0xFFA0A0A8, true);
 			}
-			g.text(font, text, x + 3, yi + 2, color, true);
-
-			y += rowH * a;
-			index++;
+			rowY += ROW_H * row.shown();
 		}
+		width = widest;
+		height = Math.max(20, Math.round(rowY) - getY(g.guiHeight()));
 	}
 }

@@ -12,7 +12,18 @@ public final class HudRenderer {
 	private HudRenderer() {
 	}
 
+	private static long lastFrame = System.nanoTime();
+	private static float frameSeconds;
+
+	/** Zeit seit dem letzten Bild in Sekunden, für Animationen unabhängig von der Bildrate. */
+	public static float frameSeconds() {
+		return frameSeconds;
+	}
+
 	public static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+		long now = System.nanoTime();
+		frameSeconds = Math.min(0.1f, (now - lastFrame) / 1_000_000_000f);
+		lastFrame = now;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.options.hideGui || mc.player == null || !Modules.isReady()) {
 			return;

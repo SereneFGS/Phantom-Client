@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
 import dev.phantom.client.module.Modules;
 
@@ -67,22 +68,22 @@ public final class Notifications {
 			Entry e = visible.get(i);
 			long age = now - e.start;
 			float target = age > DURATION ? 0f : 1f;
-			e.slide += (target - e.slide) * 0.25f;
+			e.slide = Draw.approach(e.slide, target, HudRenderer.frameSeconds(), 14f);
 
 			String status = e.state ? "aktiviert" : "deaktiviert";
-			String text = e.title + " " + status;
-			int w = Math.max(110, font.width(text) + 20);
-			int h = 24;
-			int x = screenW - Math.round(w * e.slide) - 4;
-
-			g.fill(x, y - h, x + w, y, 0xE0101014);
+			int w = Math.max(116, Math.max(font.width(e.title), font.width(status)) + 36);
+			int h = 26;
+			int x = screenW - Math.round((w + 4) * e.slide);
 			int stateColor = e.state ? Theme.accent() : 0xFFE05555;
-			g.fill(x, y - h, x + 2, y, stateColor);
-			g.text(font, e.title, x + 8, y - h + 4, Theme.TEXT, false);
-			g.text(font, status, x + 8, y - h + 13, e.state ? Theme.accent() : 0xFFE07777, false);
+
+			Draw.shadow(g, x, y - h, x + w, y, 4, 0.8f);
+			Draw.roundRect(g, x, y - h, x + w, y, 4, Theme.PANEL);
+			Draw.icon(g, e.state ? Draw.Icon.CHECK : Draw.Icon.CLOSE, x + 8, y - h + 8, 10, stateColor);
+			g.text(font, e.title, x + 25, y - h + 5, Theme.TEXT, true);
+			g.text(font, status, x + 25, y - h + 14, Theme.TEXT_DIM, true);
 
 			float progress = Math.clamp(1f - age / (float) DURATION, 0f, 1f);
-			g.fill(x + 2, y - 1, x + 2 + Math.round((w - 2) * progress), y, Theme.withAlpha(stateColor, 160));
+			g.fill(x + 4, y - 1, x + 4 + Math.round((w - 8) * progress), y, Theme.withAlpha(stateColor, 200));
 
 			y -= h + 4;
 		}

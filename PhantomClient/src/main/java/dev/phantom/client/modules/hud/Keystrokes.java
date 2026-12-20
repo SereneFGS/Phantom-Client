@@ -7,7 +7,9 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
+import dev.phantom.client.gui.Draw;
 import dev.phantom.client.gui.Theme;
+import dev.phantom.client.hud.HudRenderer;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.util.ClickCounter;
 
@@ -18,20 +20,18 @@ public class Keystrokes extends HudModule {
 	private final Map<String, Float> press = new HashMap<>();
 
 	public Keystrokes() {
-		super("Keystrokes", "Zeigt gedrückte Tasten (WASD, Maus, Leertaste).", 0.01, 0.35);
+		super("Keystrokes", "Zeigt gedrückte Tasten (WASD, Maus, Leertaste).", 0.99, 0.2);
 	}
 
 	private void key(GuiGraphicsExtractor g, Font font, String id, String label, boolean down, int x, int y, int w,
 		int h) {
-		float p = press.getOrDefault(id, 0f);
-		p += ((down ? 1f : 0f) - p) * 0.35f;
+		float p = Draw.approach(press.getOrDefault(id, 0f), down ? 1f : 0f, HudRenderer.frameSeconds(), 20f);
 		press.put(id, p);
 
-		int bg = Theme.mix(0xA0101014, Theme.withAlpha(Theme.accent(), 0xD0), p);
-		g.fill(x, y, x + w, y + h, bg);
-		int tc = Theme.mix(Theme.TEXT, 0xFFFFFFFF, p);
-		int tw = font.width(label);
-		g.text(font, label, x + (w - tw) / 2, y + (h - 8) / 2, tc, true);
+		Draw.roundRect(g, x, y, x + w, y + h, 3, Theme.mix(Theme.HUD_BOX, 0xD0F2F2F6, p));
+		// Gedrückt: helle Taste mit dunkler Schrift
+		g.text(font, label, x + (w - font.width(label) + 1) / 2, y + (h - 7) / 2, Theme.mix(Theme.TEXT, 0xFF16161C, p),
+			p < 0.5f);
 	}
 
 	private static boolean down(KeyMapping k) {
@@ -62,7 +62,10 @@ public class Keystrokes extends HudModule {
 			oy += s - 4 + gap;
 		}
 		if (space.isOn()) {
-			key(g, font, "space", "Space", down(mc.options.keyJump), ox, oy, total, 12);
+			key(g, font, "space", "", down(mc.options.keyJump), ox, oy, total, 12);
+			// Strich statt Text, in der Farbe der Schrift
+			g.fill(ox + total / 2 - 10, oy + 5, ox + total / 2 + 10, oy + 7,
+				Theme.mix(Theme.TEXT, 0xFF16161C, press.get("space")));
 			oy += 12 + gap;
 		}
 

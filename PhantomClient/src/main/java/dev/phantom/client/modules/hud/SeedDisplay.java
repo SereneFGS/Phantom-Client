@@ -48,7 +48,7 @@ public class SeedDisplay extends HudModule {
 		String label = "Seed ";
 		int w = font.width(label + value) + 10;
 		int h = 14;
-		panel(g, x + 2, y + 2, w, h, seed == null ? 0xFF3A3A44 : Theme.accent());
+		panel(g, x + 2, y + 2, w, h);
 		g.text(font, label, x + 7, y + 5, Theme.TEXT_DIM, true);
 		g.text(font, value, x + 7 + font.width(label), y + 5, seed == null ? Theme.TEXT_MUTED : Theme.TEXT, true);
 		width = w + 4;

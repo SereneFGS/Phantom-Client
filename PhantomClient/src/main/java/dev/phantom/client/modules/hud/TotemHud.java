@@ -39,12 +39,12 @@ public class TotemHud extends HudModule {
 		int w = 22 + font.width(text) + 6;
 		int h = 20;
 		int accent = count == 0 ? 0xFFFF5252 : inOffhand ? 0xFF69F0AE : 0xFFFFD740;
-		panel(g, x + 2, y + 2, w, h, accent);
+		panel(g, x + 2, y + 2, w, h);
 		if (icon == null) {
 			icon = new ItemStack(Items.TOTEM_OF_UNDYING);
 		}
 		g.item(icon, x + 4, y + 4);
-		g.text(font, text, x + 24, y + 8, count == 0 ? 0xFFFF7777 : Theme.TEXT, true);
+		g.text(font, text, x + 24, y + 8, accent, true);
 		width = w + 4;
 		height = h + 4;
 

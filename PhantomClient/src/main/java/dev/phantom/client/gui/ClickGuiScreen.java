@@ -2,11 +2,9 @@ package dev.phantom.client.gui;
 
 import java.awt.Color;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,6 +22,7 @@ import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import dev.phantom.client.PhantomClient;
 import dev.phantom.client.config.Config;
@@ -38,24 +37,32 @@ import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.setting.Setting;
 
 /**
- * ClickGUI im Stil von Vape: ein Panel pro Kategorie, Linksklick = an/aus,
- * Rechtsklick = Einstellungen, Mittelklick = Taste belegen.
+ * ClickGUI: ein Panel pro Kategorie. Linksklick = an/aus, Rechtsklick = Einstellungen, Mittelklick = Taste belegen.
+ *
+ * Das Menü hat eine eigene Skalierung, unabhängig von der GUI-Größe in den Minecraft-Optionen. Alle Koordinaten in
+ * dieser Klasse (viewW, viewH, Panels, Hitboxen, Maus) sind deshalb Menü-Pixel, siehe {@link #updateScale()}.
  */
 public class ClickGuiScreen extends Screen {
-	private static final int W = 140;
-	private static final int HEADER_H = 20;
+	private static final int W = 128;
+	private static final int GAP = 6;
+	private static final int HEADER_H = 22;
 	private static final int ROW_H = 16;
 	private static final int SET_H = 14;
 	private static final int NUM_H = 21;
 	private static final int BAR_H = 8;
+	/** Freier Rand unter der letzten Zeile eines Panels. */
+	private static final int FOOT_H = 4;
+	private static final int RADIUS = 5;
+	private static final int LEFT = 8;
 	/** Oberste Panel-Reihe. */
-	private static final int TOP_Y = 30;
+	private static final int TOP_Y = 14;
 	/** Platz für Suche und Fußzeile am unteren Rand. */
 	private static final int BOTTOM_SPACE = 46;
 
 	// ---------------------------------------------------------------- Panel-Zustand (bleibt zwischen Öffnungen)
 
 	private static final class Panel {
+		final String id;
 		final Category category;
 		int x;
 		int y;
@@ -65,31 +72,56 @@ public class ClickGuiScreen extends Screen {
 		boolean collapsed;
 		float open = 1f;
 		float scroll;
+		/** Angezeigter Scrollstand, läuft scroll weich hinterher. */
+		float shownScroll;
+		float hover;
 		int visibleTop;
 		int visibleBottom;
 
 		Panel(Category category) {
+			this.id = category.name();
 			this.category = category;
-			setHome(12, TOP_Y);
+			setHome(LEFT, TOP_Y);
 		}
 
 		void setHome(int x, int y) {
 			this.x = homeX = x;
 			this.y = homeY = y;
 		}
+
+		String title() {
+			return category.getDisplayName();
+		}
+
+		List<Module> modules() {
+			return Modules.byCategory(category);
+		}
+
+		/** Versatz der Akzentfarbe, damit der Regenbogen durch die Panels läuft. */
+		float tint() {
+			return DEFAULT_ORDER.indexOf(this) * 0.12f;
+		}
 	}
 
-	private static final Map<Category, Panel> PANEL_STATE = new EnumMap<>(Category.class);
+	private static final Map<String, Panel> PANELS = new LinkedHashMap<>();
+	private static final List<Panel> DEFAULT_ORDER = new ArrayList<>();
+	/** Zeichenreihenfolge: das letzte Panel liegt oben. */
 	private static final List<Panel> ORDER = new ArrayList<>();
-	/** Kategorien ohne gespeicherte Position (z. B. neu dazugekommen), die beim Öffnen eine freie Lücke bekommen. */
-	private static final Set<Category> UNPLACED = EnumSet.noneOf(Category.class);
+	/** Panels ohne gespeicherte Position (z. B. neu dazugekommen), die beim Öffnen eine freie Lücke bekommen. */
+	private static final Set<Panel> UNPLACED = new HashSet<>();
+
+	private static void addPanel(Panel panel) {
+		PANELS.put(panel.id, panel);
+		DEFAULT_ORDER.add(panel);
+		ORDER.add(panel);
+	}
 
 	private static void ensurePanels() {
 		if (!ORDER.isEmpty()) {
 			return;
 		}
 		for (Category c : Category.values()) {
-			ORDER.add(PANEL_STATE.computeIfAbsent(c, Panel::new));
+			addPanel(new Panel(c));
 		}
 	}
 
@@ -104,14 +136,14 @@ public class ClickGuiScreen extends Screen {
 			return obj;
 		}
 		for (Panel p : ORDER) {
-			if (UNPLACED.contains(p.category)) {
+			if (UNPLACED.contains(p)) {
 				continue;
 			}
 			JsonObject o = new JsonObject();
 			o.addProperty("x", p.homeX);
 			o.addProperty("y", p.homeY);
 			o.addProperty("collapsed", p.collapsed);
-			obj.add(p.category.name(), o);
+			obj.add(p.id, o);
 		}
 		return obj;
 	}
@@ -125,18 +157,16 @@ public class ClickGuiScreen extends Screen {
 			arrange(screenW, screenH);
 			return;
 		}
-		Set<Category> missing = EnumSet.noneOf(Category.class);
-		missing.addAll(UNPLACED);
+		Set<Panel> missing = new HashSet<>(UNPLACED);
 		for (Panel p : ORDER) {
 			p.x = p.homeX;
 			p.y = p.homeY;
 			if (!isReachable(p, screenW, screenH)) {
-				missing.add(p.category);
+				missing.add(p);
 			}
 		}
 		placeInGaps(missing, screenW, screenH);
-		for (Category c : UNPLACED) {
-			Panel p = PANEL_STATE.get(c);
+		for (Panel p : UNPLACED) {
 			p.setHome(p.x, p.y);
 		}
 		UNPLACED.clear();
@@ -154,9 +184,10 @@ public class ClickGuiScreen extends Screen {
 	private static void arrange(int screenW, int screenH) {
 		arranged = true;
 		UNPLACED.clear();
-		ORDER.sort(Comparator.comparing(p -> p.category));
+		ORDER.clear();
+		ORDER.addAll(DEFAULT_ORDER);
 
-		int columns = Math.max(1, (screenW - 10) / (W + 8));
+		int columns = Math.max(1, (screenW - 2 * LEFT + GAP) / (W + GAP));
 		int rows = (ORDER.size() + columns - 1) / columns;
 		int rowHeight = 0;
 		for (Panel p : ORDER) {
@@ -171,7 +202,7 @@ public class ClickGuiScreen extends Screen {
 			}
 		}
 		for (int i = 0; i < ORDER.size(); i++) {
-			ORDER.get(i).setHome(12 + i % columns * (W + 8), TOP_Y + i / columns * rowHeight);
+			ORDER.get(i).setHome(LEFT + i % columns * (W + GAP), TOP_Y + i / columns * rowHeight);
 		}
 	}
 
@@ -179,17 +210,17 @@ public class ClickGuiScreen extends Screen {
 	 * Setzt Panels in die erste freie Lücke, ohne die übrige Anordnung zu verändern. Sie kommen außerdem nach vorne,
 	 * damit sie nie unter einem anderen Panel verschwinden.
 	 */
-	private static void placeInGaps(Set<Category> missing, int screenW, int screenH) {
+	private static void placeInGaps(Set<Panel> missing, int screenW, int screenH) {
 		List<Panel> placed = new ArrayList<>();
 		for (Panel p : ORDER) {
-			if (!missing.contains(p.category)) {
+			if (!missing.contains(p)) {
 				continue;
 			}
 			// Keine Lücke frei: versetzt übereinander, damit jede Kopfzeile sichtbar bleibt
-			p.x = 12;
+			p.x = LEFT;
 			p.y = TOP_Y + placed.size() * (HEADER_H + 2);
 			search:
-			for (int x = 12; x + W <= screenW - 6; x += W + 8) {
+			for (int x = LEFT; x + W <= screenW - LEFT; x += W + GAP) {
 				for (int y = TOP_Y; y + HEADER_H <= screenH - BOTTOM_SPACE; y += 10) {
 					if (isFree(p, x, y, screenH, missing)) {
 						p.x = x;
@@ -198,7 +229,7 @@ public class ClickGuiScreen extends Screen {
 					}
 				}
 			}
-			missing.remove(p.category);
+			missing.remove(p);
 			placed.add(p);
 		}
 		ORDER.removeAll(placed);
@@ -208,10 +239,10 @@ public class ClickGuiScreen extends Screen {
 	/** Ungefähre Höhe eines Panels (ohne aufgeklappte Einstellungen), so wie es gezeichnet wird. */
 	private static int estimatedHeight(Panel p, int y, int screenH) {
 		if (p.collapsed) {
-			return HEADER_H + 3;
+			return HEADER_H;
 		}
-		int content = Modules.byCategory(p.category).size() * ROW_H;
-		return HEADER_H + Math.min(content, maxContentHeight(y, screenH)) + 3;
+		int content = Math.max(1, p.modules().size()) * ROW_H;
+		return HEADER_H + Math.min(content, maxContentHeight(y, screenH)) + FOOT_H;
 	}
 
 	/**
@@ -224,14 +255,14 @@ public class ClickGuiScreen extends Screen {
 		return Math.min(screenLimit, Math.max(1, rows) * ROW_H);
 	}
 
-	private static boolean isFree(Panel self, int x, int y, int screenH, Set<Category> ignored) {
+	private static boolean isFree(Panel self, int x, int y, int screenH, Set<Panel> ignored) {
 		int selfH = estimatedHeight(self, y, screenH);
 		for (Panel q : ORDER) {
-			if (q == self || ignored.contains(q.category)) {
+			if (q == self || ignored.contains(q)) {
 				continue;
 			}
 			int qh = estimatedHeight(q, q.y, screenH);
-			if (x < q.x + W + 6 && q.x < x + W + 6 && y < q.y + qh + 6 && q.y < y + selfH + 6) {
+			if (x < q.x + W + GAP && q.x < x + W + GAP && y < q.y + qh + GAP && q.y < y + selfH + GAP) {
 				return false;
 			}
 		}
@@ -242,15 +273,14 @@ public class ClickGuiScreen extends Screen {
 		if (obj.isEmpty()) {
 			return; // ClickGUI war noch nie offen, siehe savePanels
 		}
+		ensurePanels();
 		arranged = true;
-		for (Category c : Category.values()) {
-			if (!obj.has(c.name()) || !obj.get(c.name()).isJsonObject()) {
-				UNPLACED.add(c);
+		for (Panel p : DEFAULT_ORDER) {
+			if (!obj.has(p.id) || !obj.get(p.id).isJsonObject()) {
+				UNPLACED.add(p);
 				continue;
 			}
-			UNPLACED.remove(c);
-			JsonObject o = obj.getAsJsonObject(c.name());
-			Panel p = PANEL_STATE.computeIfAbsent(c, Panel::new);
+			JsonObject o = obj.getAsJsonObject(p.id);
 			p.setHome(o.has("x") ? o.get("x").getAsInt() : p.homeX, o.has("y") ? o.get("y").getAsInt() : p.homeY);
 			if (o.has("collapsed")) {
 				p.collapsed = o.get("collapsed").getAsBoolean();
@@ -305,6 +335,10 @@ public class ClickGuiScreen extends Screen {
 	private final long openedAt = System.currentTimeMillis();
 	private long lastFrame = System.nanoTime();
 	private float openAnim;
+	/** Größe des Menüs in eigenen Pixeln und Umrechnung von Minecrafts GUI-Pixeln. */
+	private int viewW = 1;
+	private int viewH = 1;
+	private float viewScale = 1f;
 	private String tooltip;
 
 	public ClickGuiScreen() {
@@ -315,7 +349,27 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	protected void init() {
 		super.init();
-		layoutPanels(width, height);
+		updateScale();
+		layoutPanels(viewW, viewH);
+	}
+
+	/**
+	 * Wählt eine ganzzahlige Skalierung, bei der alle Panels Platz haben. Ganzzahlig, damit die Minecraft-Schrift
+	 * scharf bleibt.
+	 */
+	private void updateScale() {
+		var window = minecraft.getWindow();
+		int current = Math.max(1, window.getGuiScale());
+		int wanted = Modules.CLICK_GUI == null ? 0 : Modules.CLICK_GUI.fixedScale();
+		if (wanted == 0) {
+			wanted = current;
+			while (wanted > 2 && (window.getWidth() / wanted < 900 || window.getHeight() / wanted < 480)) {
+				wanted--;
+			}
+		}
+		viewScale = wanted / (float) current;
+		viewW = Math.round(width / viewScale);
+		viewH = Math.round(height / viewScale);
 	}
 
 	@Override
@@ -334,9 +388,7 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks) {
 		if (Modules.CLICK_GUI == null || Modules.CLICK_GUI.dim.isOn()) {
-			int a = Math.round(openAnim * 255);
-			g.fillGradient(0, 0, width, height, Theme.withAlpha(0x000000, a * 0x70 / 255),
-				Theme.withAlpha(0x05050A, a * 0xA8 / 255));
+			g.fillGradient(0, 0, width, height, Theme.fade(0x60000000, openAnim), Theme.fade(0xA005050A, openAnim));
 		}
 	}
 
@@ -345,83 +397,56 @@ public class ClickGuiScreen extends Screen {
 		long now = System.nanoTime();
 		float dt = Math.min(0.1f, (now - lastFrame) / 1_000_000_000f);
 		lastFrame = now;
-		float speed = Math.min(1f, dt * 14f);
+		float speed = 1f - (float) Math.exp(-14f * dt);
 		openAnim = Math.min(1f, (System.currentTimeMillis() - openedAt) / 180f);
 		float ease = 1f - (1f - openAnim) * (1f - openAnim);
+		int mx = (int) (mouseX / viewScale);
+		int my = (int) (mouseY / viewScale);
 
 		hits.clear();
 		tooltip = null;
-		updateDrags(mouseX, mouseY);
+		updateDrags(mx, my);
 
 		drawHudOutlines(g, mouseX, mouseY);
 		g.guiRenderState.up();
 
-		int slide = Math.round((1f - ease) * -14f);
-		for (Panel p : ORDER) {
-			p.open += ((p.collapsed ? 0f : 1f) - p.open) * speed;
-			if (Math.abs((p.collapsed ? 0f : 1f) - p.open) < 0.002f) {
-				p.open = p.collapsed ? 0f : 1f;
-			}
-			drawPanel(g, p, mouseX, mouseY, slide, speed);
+		g.pose().pushMatrix();
+		g.pose().scale(viewScale);
+		int slide = Math.round((1f - ease) * -10f);
+		for (Panel p : List.copyOf(ORDER)) {
+			p.open = Draw.approach(p.open, p.collapsed ? 0f : 1f, dt, 14f);
+			p.shownScroll = Draw.approach(p.shownScroll, p.scroll, dt, 20f);
+			drawPanel(g, p, mx, my, slide, speed);
 			g.guiRenderState.up();
 		}
 
-		drawSearch(g, mouseX, mouseY);
+		drawToolbar(g, mx, my);
 		drawFooter(g);
 		g.guiRenderState.up();
-		drawTooltip(g, mouseX, mouseY);
+		drawTooltip(g, mx, my);
+		g.pose().popMatrix();
 	}
 
-	private static String categoryIcon(Category c) {
-		return switch (c) {
-			case COMBAT -> "\u2694";
-			case RENDER -> "\u25C9";
-			case MOVEMENT -> "\u27A4";
-			case PLAYER -> "\u263A";
-			case UTILITY -> "\u2699";
-			case HUD -> "\u25A4";
-			case CLIENT -> "\u2726";
+	private static Draw.Icon icon(Panel p) {
+		return switch (p.category) {
+			case COMBAT -> Draw.Icon.COMBAT;
+			case RENDER -> Draw.Icon.RENDER;
+			case MOVEMENT -> Draw.Icon.MOVEMENT;
+			case PLAYER -> Draw.Icon.PLAYER;
+			case UTILITY -> Draw.Icon.UTILITY;
+			case HUD -> Draw.Icon.HUD;
+			case CLIENT -> Draw.Icon.CLIENT;
 		};
 	}
 
-	/** Waagerechter Farbverlauf aus schmalen Streifen. */
-	private static void hGradient(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int left, int right) {
-		int w = x2 - x1;
-		if (w <= 0) {
-			return;
-		}
-		int step = 4;
-		for (int i = 0; i < w; i += step) {
-			float t = i / (float) Math.max(1, w - 1);
-			g.fill(x1 + i, y1, Math.min(x2, x1 + i + step), y2, Theme.mix(left, right, t));
-		}
-	}
-
-	/** Rechteck mit 2 px runden Ecken. */
-	private static void roundRect(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int color) {
-		if (y2 - y1 < 4 || x2 - x1 < 4) {
-			g.fill(x1, y1, x2, y2, color);
-			return;
-		}
-		g.fill(x1 + 2, y1, x2 - 2, y1 + 1, color);
-		g.fill(x1 + 1, y1 + 1, x2 - 1, y1 + 2, color);
-		g.fill(x1, y1 + 2, x2, y2 - 2, color);
-		g.fill(x1 + 1, y2 - 2, x2 - 1, y2 - 1, color);
-		g.fill(x1 + 2, y2 - 1, x2 - 2, y2, color);
-	}
-
-	/** Unterer Abschluss eines Panels mit runden Ecken. */
-	private static void bottomCap(GuiGraphicsExtractor g, int x, int y, int color) {
-		g.fill(x, y, x + W, y + 1, color);
-		g.fill(x + 1, y + 1, x + W - 1, y + 2, color);
-		g.fill(x + 2, y + 2, x + W - 2, y + 3, color);
-	}
-
-	private List<Module> visibleModules(Category c) {
-		List<Module> list = new ArrayList<>();
+	private List<Module> visibleModules(Panel p) {
 		String q = search.toLowerCase(Locale.ROOT).trim();
-		for (Module m : Modules.byCategory(c)) {
-			if (q.isEmpty() || m.getName().toLowerCase(Locale.ROOT).contains(q)) {
+		if (q.isEmpty()) {
+			return p.modules();
+		}
+		List<Module> list = new ArrayList<>();
+		for (Module m : p.modules()) {
+			if (m.getName().toLowerCase(Locale.ROOT).contains(q)) {
 				list.add(m);
 			}
 		}
@@ -445,19 +470,19 @@ public class ClickGuiScreen extends Screen {
 				h += settingHeight(s);
 			}
 		}
-		return h + SET_H + 3;
+		return h + SET_H + 4;
 	}
 
 	private void drawPanel(GuiGraphicsExtractor g, Panel p, int mx, int my, int slide, float speed) {
-		List<Module> modules = visibleModules(p.category);
+		List<Module> modules = visibleModules(p);
 		if (modules.isEmpty() && !search.isBlank()) {
+			p.visibleTop = p.visibleBottom = 0;
 			return;
 		}
-		Font font = this.font;
 		float fade = openAnim;
 		int x = p.x;
 		int y = p.y + slide;
-		int accent = Theme.accent(p.category.ordinal() * 0.12f);
+		int accent = Theme.accent(p.tint());
 
 		// Inhaltshöhe berechnen
 		int content = 0;
@@ -471,63 +496,59 @@ public class ClickGuiScreen extends Screen {
 			expandAnim.put(m, e);
 			content += ROW_H + Math.round(settingsBlockHeight(m) * e);
 		}
+		content = Math.max(content, ROW_H);
 
-		int maxVisible = maxContentHeight(y, height);
-		int visible = Math.min(content, maxVisible);
-		visible = Math.round(visible * p.open);
+		int maxVisible = maxContentHeight(p.y, viewH);
+		int full = Math.min(content, maxVisible);
+		int visible = Math.round(full * p.open);
 		float maxScroll = Math.max(0, content - maxVisible);
 		p.scroll = Math.clamp(p.scroll, 0, maxScroll);
-
-		// Weicher Schatten (mehrere Lagen) + Klick-Blocker für die ganze Fläche
-		int panelBottom = y + HEADER_H + visible + 3;
-		for (int i = 4; i >= 1; i--) {
-			roundRect(g, x - i, y - i + 2, x + W + i, panelBottom + i, Theme.fade(0x14000000, fade));
-		}
-		hits.add(new Hit(HitType.BLOCK, x, y, x + W, y + HEADER_H + visible + 2, p, null, null, 0));
-
-		// Kopfzeile mit abgerundeten Ecken oben
-		g.fill(x + 2, y, x + W - 2, y + 1, Theme.fade(0xFF1C1C23, fade));
-		g.fill(x + 1, y + 1, x + W - 1, y + 2, Theme.fade(0xFF1C1C23, fade));
-		g.fillGradient(x, y + 2, x + W, y + HEADER_H, Theme.fade(0xFF1C1C23, fade), Theme.fade(Theme.HEADER, fade));
-		hGradient(g, x, y + HEADER_H - 1, x + W, y + HEADER_H, Theme.fade(accent, fade),
-			Theme.fade(Theme.accentSecondary(p.category.ordinal() * 0.12f), fade));
-		String icon = categoryIcon(p.category);
-		g.text(font, icon, x + 7, y + 6, Theme.fade(accent, fade), true);
-		g.text(font, p.category.getDisplayName(), x + 9 + font.width(icon), y + 6, Theme.fade(Theme.TEXT, fade), true);
-		String count = Integer.toString(modules.size());
-		g.text(font, count, x + W - 8 - font.width(count), y + 6, Theme.fade(Theme.TEXT_MUTED, fade), false);
-		hits.add(new Hit(HitType.HEADER, x, y, x + W, y + HEADER_H, p, null, null, 0));
+		p.shownScroll = Math.clamp(p.shownScroll, 0, maxScroll);
 
 		int top = y + HEADER_H;
 		int bottom = top + visible;
+		int panelBottom = bottom + Math.round(FOOT_H * p.open);
 		p.visibleTop = top;
 		p.visibleBottom = bottom;
+
+		Draw.shadow(g, x, y, x + W, panelBottom, RADIUS, fade);
+		Draw.roundRect(g, x, y, x + W, panelBottom, RADIUS, Theme.fade(Theme.PANEL, fade));
+		// Blocker: Klicks auf freie Stellen gehen nicht an das Panel dahinter
+		hits.add(new Hit(HitType.BLOCK, x, y, x + W, panelBottom, p, null, null, 0));
+		drawHeader(g, p, x, y, mx, my, fade, accent, speed);
 		if (visible <= 0) {
-			bottomCap(g, x, top, Theme.fade(Theme.PANEL, fade));
 			return;
 		}
 
-		g.fill(x, top, x + W, bottom, Theme.fade(Theme.PANEL, fade));
 		g.enableScissor(x, top, x + W, bottom);
-
-		int cy = top - Math.round(p.scroll);
+		int cy = top - Math.round(p.shownScroll);
 		for (Module m : modules) {
 			cy = drawModule(g, p, m, x, cy, top, bottom, mx, my, speed, fade);
 		}
-
 		g.disableScissor();
 
-		// Abschluss unten mit runden Ecken
-		bottomCap(g, x, bottom, Theme.fade(Theme.PANEL, fade));
-
-		// Scrollbalken
 		if (maxScroll > 0) {
-			float frac = visible / (float) content;
-			int barH = Math.max(10, Math.round(visible * frac));
-			int barY = top + Math.round((visible - barH) * (p.scroll / maxScroll));
-			g.fill(x + W - 3, top, x + W - 1, bottom, Theme.fade(0x30FFFFFF, fade));
-			g.fill(x + W - 3, barY, x + W - 1, barY + barH, Theme.fade(Theme.withAlpha(accent, 0xC0), fade));
+			int barH = Math.max(12, Math.round(visible * visible / (float) content));
+			int barY = top + Math.round((visible - barH) * (p.shownScroll / maxScroll));
+			Draw.roundRect(g, x + W - 3, barY, x + W - 1, barY + barH, 1, Theme.fade(0x58FFFFFF, fade));
 		}
+	}
+
+	private void drawHeader(GuiGraphicsExtractor g, Panel p, int x, int y, int mx, int my, float fade, int accent,
+		float speed) {
+		boolean hovered = mx >= x && mx < x + W && my >= y && my < y + HEADER_H;
+		p.hover += ((hovered ? 1f : 0f) - p.hover) * speed;
+		Draw.icon(g, icon(p), x + 8, y + 6, 10, Theme.fade(accent, fade));
+		g.text(font, p.title(), x + 23, y + 7, Theme.fade(Theme.TEXT, fade), true);
+		Draw.chevron(g, x + W - 16, y + 7, 8, 1f - p.open,
+			Theme.fade(Theme.mix(Theme.TEXT_MUTED, Theme.TEXT, p.hover), fade));
+		if (p.open > 0.02f) {
+			// Trennlinie mit einem farbigen Stück unter dem Symbol
+			g.fill(x, y + HEADER_H - 1, x + W, y + HEADER_H, Theme.fade(Theme.LINE, fade * p.open));
+			g.fill(x + 8, y + HEADER_H - 1, x + 8 + Math.round(10 + 8 * p.hover), y + HEADER_H,
+				Theme.fade(accent, fade * p.open));
+		}
+		hits.add(new Hit(HitType.HEADER, x, y, x + W, y + HEADER_H, p, null, null, 0));
 	}
 
 	private boolean inView(int y1, int y2, int top, int bottom) {
@@ -554,33 +575,35 @@ public class ClickGuiScreen extends Screen {
 		float speed, float fade) {
 		Font font = this.font;
 		boolean hovered = mx >= x && mx < x + W && my >= Math.max(cy, top) && my < Math.min(cy + ROW_H, bottom);
-		float h = hover(m, hovered, speed);
-		int accent = Theme.accent((cy - top) * 0.004f + p.category.ordinal() * 0.12f);
+		int accent = Theme.accent((cy - top) * 0.004f + p.tint());
 
 		if (inView(cy, cy + ROW_H, top, bottom)) {
+			float h = hover(m, hovered, speed);
 			if (m.isEnabled()) {
-				int strong = Theme.fade(Theme.withAlpha(accent, 0x58 + Math.round(h * 0x20)), fade);
-				int weak = Theme.fade(Theme.withAlpha(accent, 0x10 + Math.round(h * 0x10)), fade);
-				hGradient(g, x, cy, x + W, cy + ROW_H, strong, weak);
-				g.fill(x, cy, x + 2, cy + ROW_H, Theme.fade(accent, fade));
+				Draw.roundRect(g, x + 3, cy + 1, x + W - 4, cy + ROW_H, 3,
+					Theme.fade(Theme.withAlpha(accent, 0x2C + Math.round(h * 0x1C)), fade));
+				Draw.roundRect(g, x + 3, cy + 4, x + 5, cy + ROW_H - 3, 1, Theme.fade(accent, fade));
 			} else if (h > 0.01f) {
-				g.fill(x, cy, x + W, cy + ROW_H, Theme.fade(Theme.withAlpha(0xFFFFFF, Math.round(h * 0x14)), fade));
+				Draw.roundRect(g, x + 3, cy + 1, x + W - 4, cy + ROW_H, 3,
+					Theme.fade(Theme.withAlpha(0xFFFFFF, Math.round(h * 0x12)), fade));
 			}
 
-			int nameColor = m.isEnabled() ? Theme.TEXT : Theme.mix(Theme.TEXT_DIM, Theme.TEXT, h);
-			g.text(font, m.getName(), x + 8 + Math.round(h * 2), cy + 4, Theme.fade(nameColor, fade), m.isEnabled());
-
-			String right;
-			if (binding == m) {
-				right = "...";
-			} else if (m.getKey() >= 0) {
-				right = keyName(m.getKey());
-			} else {
-				right = hasVisibleSettings(m) ? (EXPANDED.contains(m) ? "-" : "+") : "";
+			int right = x + W - 8;
+			if (hasVisibleSettings(m)) {
+				Draw.chevron(g, right - 7, cy + 5, 7, 1f - expandAnim.getOrDefault(m, 0f),
+					Theme.fade(Theme.mix(Theme.TEXT_MUTED, Theme.TEXT_DIM, h), fade));
+				right -= 11;
 			}
-			if (!right.isEmpty()) {
-				g.text(font, right, x + W - 7 - font.width(right), cy + 4, Theme.fade(Theme.TEXT_MUTED, fade), false);
+			String key = binding == m ? "..." : m.getKey() >= 0 ? keyName(m.getKey()) : "";
+			if (!key.isEmpty()) {
+				right -= font.width(key);
+				g.text(font, key, right, cy + 5, Theme.fade(binding == m ? accent : Theme.TEXT_MUTED, fade), false);
+				right -= 4;
 			}
+			int nameColor = m.isEnabled() ? Theme.mix(accent, 0xFFFFFFFF, 0.3f + h * 0.2f)
+				: Theme.mix(Theme.TEXT_DIM, Theme.TEXT, h);
+			int nameX = x + 9 + Math.round(h * 2);
+			g.text(font, fit(m.getName(), right - nameX), nameX, cy + 5, Theme.fade(nameColor, fade), true);
 			addHit(new Hit(HitType.MODULE, x, cy, x + W, cy + ROW_H, p, m, null, 0), top, bottom);
 			if (hovered) {
 				tooltip = m.getDescription();
@@ -592,15 +615,14 @@ public class ClickGuiScreen extends Screen {
 		if (e <= 0.001f) {
 			return cy;
 		}
-		int full = settingsBlockHeight(m);
-		int shown = Math.round(full * e);
+		int shown = Math.round(settingsBlockHeight(m) * e);
 		int sTop = Math.max(cy, top);
 		int sBottom = Math.min(cy + shown, bottom);
 		if (sBottom > sTop) {
 			g.fill(x, sTop, x + W, sBottom, Theme.fade(Theme.SETTINGS_BG, fade));
-			g.fill(x + 3, sTop, x + 4, sBottom, Theme.fade(Theme.withAlpha(accent, 0x70), fade));
+			g.fill(x + 3, sTop, x + 4, sBottom, Theme.fade(Theme.withAlpha(accent, 0x90), fade));
 			g.enableScissor(x, sTop, x + W, sBottom);
-			int sy = cy + 1;
+			int sy = cy + 2;
 			for (Setting<?> s : m.getSettings()) {
 				if (!s.isVisible()) {
 					continue;
@@ -644,78 +666,71 @@ public class ClickGuiScreen extends Screen {
 		int lx = x + 10;
 		int rx = x + W - 8;
 		boolean hovered = mx >= x && mx < x + W && my >= Math.max(sy, top) && my < Math.min(sy + settingHeight(s), bottom);
-		if (hovered && s.getDescription() != null && !s.getDescription().isEmpty()) {
-			tooltip = s.getDescription();
-		}
 		int labelColor = Theme.fade(hovered ? Theme.TEXT : Theme.TEXT_DIM, fade);
+		int labelSpace = rx - lx;
 
 		if (s instanceof BoolSetting b) {
 			float a = switchAnim.getOrDefault(b, b.isOn() ? 1f : 0f);
 			a += ((b.isOn() ? 1f : 0f) - a) * speed;
 			switchAnim.put(b, a);
-			int tw = 16;
-			int th = 8;
+			int tw = 15;
 			int tx = rx - tw;
-			int ty = sy + (SET_H - th) / 2;
-			g.text(font, fit(b.getName(), tx - lx - 4), lx, sy + 3, labelColor, false);
-			g.fill(tx, ty, tx + tw, ty + th, Theme.fade(Theme.mix(Theme.TRACK, accent, a), fade));
+			int ty = sy + 3;
+			labelSpace = tx - lx - 4;
+			Draw.roundRect(g, tx, ty, tx + tw, ty + 8, 4, Theme.fade(Theme.mix(Theme.TRACK, accent, a), fade));
 			int kx = tx + 1 + Math.round(a * (tw - 8));
-			g.fill(kx, ty + 1, kx + 6, ty + th - 1, Theme.fade(0xFFF5F5F8, fade));
+			Draw.roundRect(g, kx, ty + 1, kx + 6, ty + 7, 3, Theme.fade(Theme.mix(0xFF9A9AA6, 0xFFFFFFFF, a), fade));
 			addHit(new Hit(HitType.BOOL, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
-			return;
-		}
-
-		if (s instanceof NumberSetting n) {
+		} else if (s instanceof NumberSetting n) {
 			String value = n.getDisplay();
 			int vw = font.width(value);
-			g.text(font, fit(n.getName(), rx - lx - vw - 6), lx, sy + 3, labelColor, false);
+			labelSpace = rx - lx - vw - 5;
 			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.TEXT, fade), false);
-			int bx1 = lx;
-			int bx2 = rx;
-			int by = sy + 14;
-			g.fill(bx1, by, bx2, by + 3, Theme.fade(Theme.TRACK, fade));
-			int fx = bx1 + Math.round((float) n.getPercent() * (bx2 - bx1));
-			g.fillGradient(bx1, by, fx, by + 3, Theme.fade(accent, fade), Theme.fade(Theme.mix(accent, 0xFF000000, 0.25f), fade));
-			g.fill(fx - 1, by - 1, fx + 2, by + 4, Theme.fade(0xFFF5F5F8, fade));
-			addHit(new Hit(HitType.NUMBER, bx1 - 3, sy, bx2 + 3, sy + NUM_H, p, m, s, 0), top, bottom);
+			int by = sy + 15;
+			Draw.roundRect(g, lx, by, rx, by + 2, 1, Theme.fade(Theme.TRACK, fade));
+			int fx = lx + Math.round((float) n.getPercent() * (rx - lx));
+			Draw.roundRect(g, lx, by, fx, by + 2, 1, Theme.fade(accent, fade));
+			int r = hovered || activeSlider == n ? 3 : 2;
+			Draw.roundRect(g, fx - r, by + 1 - r, fx + r, by + 1 + r, r, Theme.fade(0xFFFFFFFF, fade));
+			addHit(new Hit(HitType.NUMBER, lx - 3, sy, rx + 3, sy + NUM_H, p, m, s, 0), top, bottom);
 			if (activeSlider == n) {
-				sliderX1 = bx1;
-				sliderX2 = bx2;
+				sliderX1 = lx;
+				sliderX2 = rx;
 			}
-			return;
-		}
-
-		if (s instanceof ModeSetting mode) {
-			String value = mode.get();
+		} else if (s instanceof ModeSetting mode) {
+			String value = fit(mode.get(), (rx - lx) * 2 / 3);
 			int vw = font.width(value);
-			g.text(font, fit(mode.getName(), rx - lx - vw - 6), lx, sy + 3, labelColor, false);
-			g.text(font, value, rx - vw, sy + 3, Theme.fade(accent, fade), false);
+			labelSpace = rx - lx - vw - 5;
+			g.text(font, value, rx - vw, sy + 3, Theme.fade(Theme.mix(accent, 0xFFFFFFFF, hovered ? 0.5f : 0.25f), fade),
+				false);
 			addHit(new Hit(HitType.MODE, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
-			return;
+		} else if (s instanceof ColorSetting c) {
+			int pw = 15;
+			int px = rx - pw;
+			labelSpace = px - lx - 4;
+			Draw.roundRect(g, px, sy + 3, rx, sy + 11, 3, Theme.fade(0xFF000000 | c.getRgb(), fade));
+			addHit(new Hit(HitType.COLOR, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
+			if (EXPANDED_COLORS.contains(c)) {
+				int by = sy + SET_H;
+				for (int ch = 0; ch < 4; ch++) {
+					drawColorBar(g, c, ch, lx, by, rx, by + BAR_H, fade);
+					addHit(new Hit(HitType.COLOR_BAR, lx - 2, by - 1, rx + 2, by + BAR_H + 1, p, m, s, ch), top, bottom);
+					if (activeColor == c && activeChannel == ch) {
+						sliderX1 = lx;
+						sliderX2 = rx;
+					}
+					by += BAR_H + 3;
+				}
+			}
 		}
 
-		if (s instanceof ColorSetting c) {
-			int pw = 14;
-			int px = rx - pw;
-			g.text(font, fit(c.getName(), px - lx - 4), lx, sy + 3, labelColor, false);
-			g.fill(px - 1, sy + 2, px + pw + 1, sy + SET_H - 2, Theme.fade(Theme.OUTLINE, fade));
-			g.fill(px, sy + 3, px + pw, sy + SET_H - 3, Theme.fade(0xFF000000 | c.getRgb(), fade));
-			addHit(new Hit(HitType.COLOR, x, sy, x + W, sy + SET_H, p, m, s, 0), top, bottom);
-			if (!EXPANDED_COLORS.contains(c)) {
-				return;
-			}
-			int by = sy + SET_H;
-			int bx1 = lx;
-			int bx2 = rx;
-			for (int ch = 0; ch < 4; ch++) {
-				drawColorBar(g, c, ch, bx1, by, bx2, by + BAR_H, fade);
-				addHit(new Hit(HitType.COLOR_BAR, bx1 - 2, by - 1, bx2 + 2, by + BAR_H + 1, p, m, s, ch), top, bottom);
-				if (activeColor == c && activeChannel == ch) {
-					sliderX1 = bx1;
-					sliderX2 = bx2;
-				}
-				by += BAR_H + 3;
-			}
+		String label = fit(s.getName(), labelSpace);
+		g.text(font, label, lx, sy + 3, labelColor, false);
+		if (hovered) {
+			String description = s.getDescription() == null ? "" : s.getDescription();
+			// Abgekürzte Namen stehen ausgeschrieben im Tooltip
+			tooltip = label.equals(s.getName()) ? description
+				: s.getName() + (description.isEmpty() ? "" : ": " + description);
 		}
 	}
 
@@ -731,7 +746,7 @@ public class ClickGuiScreen extends Screen {
 				case 2 -> Color.HSBtoRGB(c.getHue(), c.getSaturation(), t);
 				default -> Theme.mix(0xFF202024, 0xFF000000 | c.getRgb(), t);
 			};
-			g.fill(x1 + i, y1, Math.min(x2, x1 + i + step), y2, Theme.fade(0xFF000000 | color, fade));
+			g.fill(x1 + i, y1 + 1, Math.min(x2, x1 + i + step), y2 - 1, Theme.fade(0xFF000000 | color, fade));
 		}
 		float value = switch (channel) {
 			case 0 -> c.getHue();
@@ -740,8 +755,8 @@ public class ClickGuiScreen extends Screen {
 			default -> c.getAlpha() / 255f;
 		};
 		int ix = x1 + Math.round(value * (w - 1));
-		g.fill(ix - 1, y1 - 1, ix + 2, y2 + 1, Theme.fade(0xFF000000, fade));
-		g.fill(ix, y1 - 1, ix + 1, y2 + 1, Theme.fade(0xFFFFFFFF, fade));
+		Draw.roundRect(g, ix - 2, y1 - 1, ix + 3, y2 + 1, 2, Theme.fade(0xFF000000, fade));
+		Draw.roundRect(g, ix - 1, y1, ix + 2, y2, 1, Theme.fade(0xFFFFFFFF, fade));
 	}
 
 	private void drawKeyRow(GuiGraphicsExtractor g, Panel p, Module m, int x, int sy, int top, int bottom, int mx,
@@ -750,18 +765,18 @@ public class ClickGuiScreen extends Screen {
 		int lx = x + 10;
 		int rx = x + W - 8;
 		boolean hovered = mx >= x && mx < x + W && my >= Math.max(sy, top) && my < Math.min(sy + SET_H, bottom);
-		String value = binding == m ? "Drücke Taste..." : (m.getKey() >= 0 ? keyName(m.getKey()) : "Keine");
+		String value = binding == m ? "Drücken..." : (m.getKey() >= 0 ? keyName(m.getKey()) : "Keine");
 		int vw = font.width(value);
 		String label = m.isHoldKey() ? "Taste (halten)" : "Taste";
 		g.text(font, label, lx, sy + 3, Theme.fade(hovered ? Theme.TEXT : Theme.TEXT_DIM, fade), false);
-		g.text(font, value, rx - vw, sy + 3,
-			Theme.fade(binding == m ? Theme.accent() : Theme.TEXT_MUTED, fade), false);
+		g.text(font, value, rx - vw, sy + 3, Theme.fade(binding == m ? Theme.accent() : Theme.TEXT_MUTED, fade), false);
 		addHit(new Hit(HitType.KEY, x, sy, x + W, sy + SET_H, p, m, null, 0), top, bottom);
 		if (hovered) {
 			tooltip = "Klicken, dann Taste drücken. Entf = keine Taste, Esc = abbrechen.";
 		}
 	}
 
+	/** Rahmen um die HUD-Elemente. Gezeichnet in Minecrafts GUI-Pixeln, die Hitboxen in Menü-Pixeln. */
 	private void drawHudOutlines(GuiGraphicsExtractor g, int mx, int my) {
 		for (Module m : Modules.byCategory(Category.HUD)) {
 			if (!(m instanceof HudModule hud) || !hud.isEnabled()) {
@@ -772,73 +787,71 @@ public class ClickGuiScreen extends Screen {
 			int hw = hud.getWidth();
 			int hh = hud.getHeight();
 			boolean hovered = mx >= hx && mx < hx + hw && my >= hy && my < hy + hh;
-			int c = (hovered || draggingHud == hud) ? Theme.accent() : 0x50FFFFFF;
-			g.fill(hx, hy, hx + hw, hy + 1, c);
-			g.fill(hx, hy + hh - 1, hx + hw, hy + hh, c);
-			g.fill(hx, hy, hx + 1, hy + hh, c);
-			g.fill(hx + hw - 1, hy, hx + hw, hy + hh, c);
+			g.outline(hx, hy, hw, hh, hovered || draggingHud == hud ? Theme.accent() : 0x50FFFFFF);
 			if (hovered && draggingHud == null) {
 				tooltip = hud.getName() + " – ziehen zum Verschieben";
 			}
-			hits.add(new Hit(HitType.HUD, hx, hy, hx + hw, hy + hh, null, hud, null, 0));
+			hits.add(new Hit(HitType.HUD, (int) (hx / viewScale), (int) (hy / viewScale), (int) ((hx + hw) / viewScale),
+				(int) ((hy + hh) / viewScale), null, hud, null, 0));
 		}
 	}
 
-	private void drawSearch(GuiGraphicsExtractor g, int mx, int my) {
-		Font font = this.font;
-		int w = 170;
-		int h = 16;
-		int x = (width - w) / 2;
-		int y = height - 40;
+	/** Suche unten in der Mitte, rechts daneben die Knöpfe. */
+	private void drawToolbar(GuiGraphicsExtractor g, int mx, int my) {
+		int w = 150;
+		int h = 18;
+		int x = (viewW - w) / 2;
+		int y = viewH - 38;
 		float fade = openAnim;
-		int accent = Theme.accent();
-		g.fill(x, y, x + w, y + h, Theme.fade(0xE0101014, fade));
-		g.fill(x, y + h - 1, x + w, y + h, Theme.fade(searchFocused ? accent : Theme.TRACK, fade));
-		String text;
-		int color;
+		boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
+		Draw.shadow(g, x, y, x + w, y + h, 6, fade);
+		Draw.roundRect(g, x, y, x + w, y + h, 6, Theme.fade(Theme.PANEL, fade));
+		Draw.icon(g, Draw.Icon.SEARCH, x + 7, y + 5, 8,
+			Theme.fade(searchFocused ? Theme.accent() : hovered ? Theme.TEXT_DIM : Theme.TEXT_MUTED, fade));
 		if (search.isEmpty() && !searchFocused) {
-			text = "Suchen...";
-			color = Theme.TEXT_MUTED;
+			g.text(font, "Modul suchen", x + 20, y + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
 		} else {
 			boolean caret = searchFocused && (System.currentTimeMillis() / 500) % 2 == 0;
-			text = search + (caret ? "_" : "");
-			color = Theme.TEXT;
+			g.text(font, search + (caret ? "_" : ""), x + 20, y + 5, Theme.fade(Theme.TEXT, fade), false);
 		}
-		g.text(font, text, x + 6, y + 4, Theme.fade(color, fade), false);
 		hits.add(new Hit(HitType.SEARCH, x, y, x + w, y + h, null, null, null, 0));
-		drawResetButton(g, x + w + 6, y, h, mx, my);
+		drawButton(g, x + w + GAP, y, h, Draw.Icon.RESET, "Panels anordnen",
+			"Ordnet alle Panels neu an, sodass jedes sichtbar ist.", HitType.RESET_PANELS, mx, my);
 	}
 
-	/** Knopf rechts neben der Suche: alle Panels neu anordnen. Auf schmalen Bildschirmen nur ein Symbol. */
-	private void drawResetButton(GuiGraphicsExtractor g, int x, int y, int h, int mx, int my) {
-		String label = "Panels zurücksetzen";
-		if (x + font.width(label) + 12 > width - 4) {
-			label = "\u21BA";
-		}
-		int w = font.width(label) + 12;
+	/**
+	 * Knopf mit Symbol und Text, auf schmalen Bildschirmen nur mit Symbol.
+	 * @return x-Position rechts neben dem Knopf
+	 */
+	private int drawButton(GuiGraphicsExtractor g, int x, int y, int h, Draw.Icon icon, String label, String description,
+		HitType type, int mx, int my) {
+		boolean wide = viewW >= 560;
+		int w = wide ? font.width(label) + 24 : h;
 		boolean hovered = mx >= x && mx < x + w && my >= y && my < y + h;
-		g.fill(x, y, x + w, y + h, Theme.fade(0xE0101014, openAnim));
-		g.fill(x, y + h - 1, x + w, y + h, Theme.fade(hovered ? Theme.accent() : Theme.TRACK, openAnim));
-		g.text(font, label, x + 6, y + 4, Theme.fade(hovered ? Theme.TEXT : Theme.TEXT_MUTED, openAnim), false);
-		hits.add(new Hit(HitType.RESET_PANELS, x, y, x + w, y + h, null, null, null, 0));
-		if (hovered) {
-			tooltip = "Ordnet alle Panels neu an, sodass jedes sichtbar ist.";
+		float a = hover(type, hovered, 0.25f);
+		Draw.shadow(g, x, y, x + w, y + h, 6, openAnim);
+		Draw.roundRect(g, x, y, x + w, y + h, 6, Theme.fade(Theme.PANEL, openAnim));
+		Draw.roundRect(g, x, y, x + w, y + h, 6, Theme.fade(Theme.withAlpha(Theme.accent(), 0x50), openAnim * a));
+		Draw.icon(g, icon, x + (wide ? 7 : (w - 8) / 2), y + 5, 8, Theme.fade(Theme.mix(Theme.TEXT_DIM, Theme.TEXT, a), openAnim));
+		if (wide) {
+			g.text(font, label, x + 18, y + 5, Theme.fade(Theme.mix(Theme.TEXT_DIM, Theme.TEXT, a), openAnim), false);
 		}
+		hits.add(new Hit(type, x, y, x + w, y + h, null, null, null, 0));
+		if (hovered) {
+			tooltip = description;
+		}
+		return x + w + GAP;
 	}
 
 	private void drawFooter(GuiGraphicsExtractor g) {
-		Font font = this.font;
-		float fade = openAnim;
-		String brand = PhantomClient.NAME + " " + PhantomClient.VERSION;
-		int bx = width - font.width(brand) - 6;
-		int cx = bx;
-		for (int i = 0; i < brand.length(); i++) {
-			String ch = String.valueOf(brand.charAt(i));
-			g.text(font, ch, cx, height - 12, Theme.fade(Theme.wave(i * 0.06f), fade), true);
-			cx += font.width(ch);
-		}
-		String hint = "Links: an/aus  •  Rechts: Optionen  •  Mitte: Taste";
-		g.text(font, hint, 6, height - 12, Theme.fade(Theme.TEXT_MUTED, fade), false);
+		int y = viewH - 12;
+		String version = PhantomClient.VERSION;
+		int x = viewW - font.width(PhantomClient.NAME + " " + version) - 18;
+		Draw.icon(g, Draw.Icon.PHANTOM, x, y - 1, 10, Theme.fade(Theme.accent(), openAnim));
+		g.text(font, PhantomClient.NAME, x + 13, y, Theme.fade(Theme.TEXT, openAnim), true);
+		g.text(font, version, viewW - font.width(version) - 5, y, Theme.fade(Theme.TEXT_MUTED, openAnim), true);
+		g.text(font, "Links: an/aus  •  Rechts: Optionen  •  Mitte: Taste", 6, y, Theme.fade(Theme.TEXT_MUTED, openAnim),
+			true);
 	}
 
 	private void drawTooltip(GuiGraphicsExtractor g, int mx, int my) {
@@ -848,16 +861,21 @@ public class ClickGuiScreen extends Screen {
 		if (dragging != null || draggingHud != null || activeSlider != null || activeColor != null) {
 			return;
 		}
-		Font font = this.font;
-		int w = font.width(tooltip) + 10;
-		int x = Math.min(mx + 10, width - w - 2);
-		int y = my + 12;
-		if (y + 14 > height) {
-			y = my - 16;
+		List<FormattedCharSequence> lines = font.split(Component.literal(tooltip), 220);
+		int w = 0;
+		for (FormattedCharSequence line : lines) {
+			w = Math.max(w, font.width(line));
 		}
-		g.fill(x, y, x + w, y + 14, 0xF0101014);
-		g.fill(x, y, x + 1, y + 14, Theme.accent());
-		g.text(font, tooltip, x + 5, y + 3, Theme.TEXT, false);
+		w += 12;
+		int h = lines.size() * 10 + 7;
+		int x = Math.max(2, Math.min(mx + 10, viewW - w - 2));
+		int y = my + 12 + h > viewH ? my - h - 4 : my + 12;
+		Draw.shadow(g, x, y, x + w, y + h, 4, 1f);
+		Draw.roundRect(g, x, y, x + w, y + h, 4, Theme.TOOLTIP);
+		Draw.roundRect(g, x + 2, y + 4, x + 3, y + h - 4, 0, Theme.accent());
+		for (int i = 0; i < lines.size(); i++) {
+			g.text(font, lines.get(i), x + 7, y + 4 + i * 10, Theme.TEXT, false);
+		}
 	}
 
 	private static String keyName(int key) {
@@ -889,11 +907,11 @@ public class ClickGuiScreen extends Screen {
 
 	private void updateDrags(int mx, int my) {
 		if (dragging != null) {
-			dragging.setHome(Math.clamp(mx - dragOffX, -W / 2, width - W / 2),
-				Math.clamp(my - dragOffY, 0, height - HEADER_H));
+			dragging.setHome(Math.clamp(mx - dragOffX, -W / 2, viewW - W / 2),
+				Math.clamp(my - dragOffY, 0, viewH - HEADER_H));
 		}
 		if (draggingHud != null) {
-			draggingHud.setPixelPos(mx - hudOffX, my - hudOffY, width, height);
+			draggingHud.setPixelPos(Math.round(mx * viewScale) - hudOffX, Math.round(my * viewScale) - hudOffY, width, height);
 		}
 		if (activeSlider != null && sliderX2 > sliderX1) {
 			activeSlider.setPercent((mx - sliderX1) / (double) (sliderX2 - sliderX1));
@@ -913,8 +931,8 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		double mx = event.x();
-		double my = event.y();
+		double mx = event.x() / viewScale;
+		double my = event.y() / viewScale;
 		int button = event.button();
 
 		if (binding != null) {
@@ -1006,12 +1024,12 @@ public class ClickGuiScreen extends Screen {
 			}
 			case KEY -> binding = hit.module();
 			case SEARCH -> searchFocused = true;
-			case RESET_PANELS -> arrange(width, height);
+			case RESET_PANELS -> arrange(viewW, viewH);
 			case HUD -> {
 				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hit.module() instanceof HudModule hud) {
 					draggingHud = hud;
-					hudOffX = (int) mx - hud.getX(width);
-					hudOffY = (int) my - hud.getY(height);
+					hudOffX = (int) (mx * viewScale) - hud.getX(width);
+					hudOffY = (int) (my * viewScale) - hud.getY(height);
 				}
 			}
 		}
@@ -1028,9 +1046,11 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		double mx = mouseX / viewScale;
+		double my = mouseY / viewScale;
 		for (int i = ORDER.size() - 1; i >= 0; i--) {
 			Panel p = ORDER.get(i);
-			if (mouseX >= p.x && mouseX < p.x + W && mouseY >= p.visibleTop && mouseY < p.visibleBottom) {
+			if (mx >= p.x && mx < p.x + W && my >= p.visibleTop && my < p.visibleBottom) {
 				p.scroll -= (float) verticalAmount * ROW_H; // eine Modul-Zeile pro Raste
 				return true;
 			}
