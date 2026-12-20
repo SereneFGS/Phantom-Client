@@ -26,6 +26,7 @@ import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Blocks;
 import dev.phantom.client.util.Placement;
 import dev.phantom.client.util.Rotations;
+import dev.phantom.client.util.SlotSwap;
 
 /**
  * Baut beim Laufen Blöcke unter dich.
@@ -79,7 +80,7 @@ public class Scaffold extends Module {
 	private int cellY;
 	private int wait;
 	private int sincePlace = 1000;
-	private int oldSlot = -1;
+	private final SlotSwap slots = new SlotSwap();
 	private boolean building;
 
 	public Scaffold() {
@@ -108,11 +109,12 @@ public class Scaffold extends Module {
 	private void release() {
 		plan = null;
 		building = false;
-		Placement.spoofSlot(-1);
-		if (oldSlot >= 0 && mc.player != null && swapBack.isOn()) {
-			mc.player.getInventory().setSelectedSlot(oldSlot);
-		}
-		oldSlot = -1;
+		slots.release(swapBack.isOn());
+	}
+
+	/** Für Clutch: Einen normalen Sprung fängt Scaffold selbst auf. */
+	public boolean isHoldingHeight() {
+		return isEnabled() && building && inGame() && mc.player.getY() >= cellY + 1;
 	}
 
 	/** Für den PlayerMixin: an Kanten stehen bleiben? */
@@ -151,7 +153,7 @@ public class Scaffold extends Module {
 			return;
 		}
 		building = true;
-		selectSlot(slot);
+		slots.select(slot, spoof.isOn());
 
 		float back = Rotations.moveYaw() + 180f;
 		plan = null;
@@ -356,21 +358,6 @@ public class Scaffold extends Module {
 			last = cell;
 		}
 		return null;
-	}
-
-	private void selectSlot(int slot) {
-		Inventory inv = mc.player.getInventory();
-		if (spoof.isOn()) {
-			Placement.spoofSlot(slot);
-			return;
-		}
-		Placement.spoofSlot(-1);
-		if (slot != inv.getSelectedSlot()) {
-			if (oldSlot < 0) {
-				oldSlot = inv.getSelectedSlot();
-			}
-			inv.setSelectedSlot(slot);
-		}
 	}
 
 	// ------------------------------------------------------------------ Setzen

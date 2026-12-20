@@ -11,6 +11,7 @@ import net.minecraft.world.item.Items;
 
 import dev.phantom.client.module.Category;
 import dev.phantom.client.module.Module;
+import dev.phantom.client.module.Modules;
 import dev.phantom.client.setting.BoolSetting;
 import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.util.Hotbar;
@@ -47,7 +48,7 @@ public class AutoArmor extends Module {
 			cooldown--;
 			return;
 		}
-		if (!inGame() || mc.gameMode == null) {
+		if (!inGame() || mc.gameMode == null || Modules.AUTO_MEND.holdsArmorOff()) {
 			return;
 		}
 		LocalPlayer player = mc.player;

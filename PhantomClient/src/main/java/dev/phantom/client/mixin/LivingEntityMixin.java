@@ -24,6 +24,15 @@ public abstract class LivingEntityMixin {
 		return entity == Minecraft.getInstance().player ? Rotations.jumpYaw(yaw) : yaw;
 	}
 
+	/** HighJump: höhere Absprung-Geschwindigkeit. */
+	@ModifyReturnValue(method = "getJumpPower()F", at = @At("RETURN"))
+	private float phantom$highJump(float original) {
+		if (Modules.HIGH_JUMP == null || (Object) this != Minecraft.getInstance().player) {
+			return original;
+		}
+		return Modules.HIGH_JUMP.jumpPower(original);
+	}
+
 	/** Step: höhere Stufenhöhe nur für den eigenen Spieler. */
 	@ModifyReturnValue(method = "maxUpStep()F", at = @At("RETURN"))
 	private float phantom$stepHeight(float original) {

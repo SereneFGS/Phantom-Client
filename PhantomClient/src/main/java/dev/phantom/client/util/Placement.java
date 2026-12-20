@@ -109,6 +109,38 @@ public final class Placement {
 		return best;
 	}
 
+	/** Sichtbare Stelle auf diesem Block, am liebsten nahe der jetzigen Blickrichtung. null = verdeckt oder zu weit. */
+	public static Vec3 visiblePoint(Vec3 eye, BlockPos pos, double reach) {
+		double[] offsets = {0, -0.3, 0.3};
+		Vec3 best = null;
+		float bestAngle = Float.MAX_VALUE;
+		for (Direction face : Direction.values()) {
+			Vec3 center = faceCenter(pos, face);
+			if (eye.subtract(center).dot(Vec3.atLowerCornerOf(face.getUnitVec3i())) < 0.02) {
+				continue;
+			}
+			for (double u : offsets) {
+				for (double v : offsets) {
+					Vec3 point = switch (face.getAxis()) {
+						case X -> center.add(0, u, v);
+						case Y -> center.add(u, 0, v);
+						case Z -> center.add(u, v, 0);
+					};
+					float angle = Rotations.angleTo(Rotations.yawTo(eye, point), Rotations.pitchTo(eye, point));
+					if (angle >= bestAngle || point.distanceToSqr(eye) > reach * reach) {
+						continue;
+					}
+					BlockHitResult hit = clip(eye, point.add(point.subtract(eye).normalize().scale(0.05)));
+					if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)) {
+						bestAngle = angle;
+						best = hit.getLocation();
+					}
+				}
+			}
+		}
+		return best;
+	}
+
 	private static Vec3 faceCenter(BlockPos pos, Direction face) {
 		return Vec3.atCenterOf(pos).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
 	}

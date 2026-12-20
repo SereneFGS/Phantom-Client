@@ -43,6 +43,10 @@ public final class Rotations {
 	private static float targetPitch;
 	private static float speed;
 	private static float deviation;
+	/** So schnell bewegt sich das Ziel selbst, in Grad pro Sekunde. */
+	private static float rateYaw;
+	private static float ratePitch;
+	private static boolean following;
 	/** null = nicht eingreifen, sonst: darf beim Laufen gesprintet werden, obwohl man woanders hinschaut? */
 	private static Boolean sprint;
 
@@ -94,6 +98,16 @@ public final class Rotations {
 		if (isAiming() && priority < Rotations.priority) {
 			return;
 		}
+		float changeYaw = Mth.wrapDegrees(yaw - targetYaw);
+		float changePitch = pitch - targetPitch;
+		if (mode == wanted && lastRequest == tick - 1 && Math.abs(changeYaw) + Math.abs(changePitch) < 10f) {
+			rateYaw = Mth.lerp(0.4f, rateYaw, changeYaw * 20f);
+			ratePitch = Mth.lerp(0.4f, ratePitch, changePitch * 20f);
+		} else {
+			rateYaw = 0; // neues Ziel
+			ratePitch = 0;
+		}
+		following = false;
 		if (mode != wanted) {
 			start(player, wanted);
 		}
@@ -111,6 +125,11 @@ public final class Rotations {
 	/** Nach {@link #aim}: Spur vorgeben, error = wie weit man gerade zu weit rechts läuft. */
 	public static void setLane(double error) {
 		laneError = error;
+	}
+
+	/** Nach {@link #aim}: Das Ziel bewegt sich. Der Blick eilt so weit voraus, dass er nicht hinterherhinkt. */
+	public static void follow() {
+		following = true;
 	}
 
 	/** Nach {@link #aim}: Sprinten unabhängig von der Blickrichtung erlauben oder ganz verhindern. */
@@ -253,14 +272,26 @@ public final class Rotations {
 
 	/** Nächste Blickrichtung oder null, wenn die Rückdrehung fertig ist. */
 	private static float[] step(float yaw, float pitch, boolean aiming, float homeYaw, float homePitch, float seconds) {
+		// In kleinen Schritten rechnen. Ein ganzer Tick auf einmal würde die Feder stark ausbremsen
+		int parts = Math.max(1, (int) Math.ceil(seconds / 0.011f));
+		float[] result = {yaw, pitch};
+		for (int i = 0; i < parts && result != null; i++) {
+			result = smallStep(result[0], result[1], aiming, homeYaw, homePitch, seconds / parts);
+		}
+		return result;
+	}
+
+	private static float[] smallStep(float yaw, float pitch, boolean aiming, float homeYaw, float homePitch, float seconds) {
 		float smooth = 36f / speed;
 		float limit = speed;
 		float toYaw;
 		float toPitch;
 		if (aiming) {
 			double t = System.nanoTime() / 1.0E9;
-			toYaw = targetYaw + deviation * wander(t, 0);
-			toPitch = Mth.clamp(targetPitch + deviation * 0.25f * wander(t, 17), -90f, 90f);
+			// Eine gedämpfte Feder läuft einem bewegten Ziel genau um smooth Sekunden hinterher
+			float lead = following ? smooth : 0;
+			toYaw = targetYaw + rateYaw * lead + deviation * wander(t, 0);
+			toPitch = Mth.clamp(targetPitch + ratePitch * lead + deviation * 0.25f * wander(t, 17), -90f, 90f);
 		} else {
 			returning += seconds;
 			float left = 1f - returning / RETURN_SECONDS;

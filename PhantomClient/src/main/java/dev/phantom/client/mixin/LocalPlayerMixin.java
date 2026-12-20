@@ -9,6 +9,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.HitResult;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.Rotations;
@@ -47,6 +51,16 @@ public abstract class LocalPlayerMixin {
 			((LocalPlayer) (Object) this).input = phantom$realInput;
 			phantom$realInput = null;
 		}
+	}
+
+	/** HitThroughWebs: Spinnweben und Pflanzen beim Zielen überspringen. */
+	@ModifyReturnValue(method = "raycastHitResult", at = @At("RETURN"))
+	private HitResult phantom$hitThroughWebs(HitResult original, float partialTicks, Entity camera) {
+		if (Modules.HIT_THROUGH_WEBS == null) {
+			return original;
+		}
+		return Modules.HIT_THROUGH_WEBS.adjust(original, camera, partialTicks,
+			((LocalPlayer) (Object) this).entityInteractionRange());
 	}
 
 	/** Silent-Drehung: nur während des Spieler-Ticks schaut der Spieler in die unsichtbare Richtung. */

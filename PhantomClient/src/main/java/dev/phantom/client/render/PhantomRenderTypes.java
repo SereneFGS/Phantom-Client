@@ -5,6 +5,7 @@ import java.util.Optional;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
 import com.mojang.blaze3d.pipeline.DepthStencilState;
+import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -63,8 +64,34 @@ public final class PhantomRenderTypes {
 			.withCull(false)
 			.build());
 
+	private static RenderPipeline chamsPipeline(String name, CompareOp depthTest) {
+		return RenderPipelines.register(RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
+			.withLocation(id("pipeline/" + name))
+			.withShaderDefine("PER_FACE_LIGHTING")
+			.withShaderDefine("NO_OVERLAY")
+			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+			.withDepthStencilState(new DepthStencilState(depthTest, false))
+			.withCull(true)
+			.build());
+	}
+
+	/** Chams: nur dort zeichnen, wo schon etwas davor liegt, oder nur dort, wo nichts davor liegt. */
+	public static final RenderPipeline CHAMS_HIDDEN_PIPELINE = chamsPipeline("chams_hidden", CompareOp.GREATER_THAN);
+	public static final RenderPipeline CHAMS_VISIBLE_PIPELINE = chamsPipeline("chams_visible",
+		CompareOp.LESS_THAN_OR_EQUAL);
+
 	/** RenderTypes erst beim ersten Zeichnen erzeugen. */
 	private static final class Types {
+		static final RenderType CHAMS_HIDDEN = chams("chams_hidden", CHAMS_HIDDEN_PIPELINE);
+		static final RenderType CHAMS_VISIBLE = chams("chams_visible", CHAMS_VISIBLE_PIPELINE);
+
+		private static RenderType chams(String name, RenderPipeline pipeline) {
+			return RenderType.create("phantomclient:" + name, RenderSetup.builder(pipeline)
+				.withTexture("Sampler0", id("textures/white.png"))
+				.useLightmap()
+				.createRenderSetup());
+		}
+
 		static final RenderType LINES_DEPTH = RenderType.create("phantomclient:lines_depth",
 			RenderSetup.builder(LINES_DEPTH_PIPELINE)
 				.setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
@@ -90,6 +117,10 @@ public final class PhantomRenderTypes {
 
 	public static RenderType lines(boolean seeThrough) {
 		return seeThrough ? Types.LINES_SEE_THROUGH : Types.LINES_DEPTH;
+	}
+
+	public static RenderType chams(boolean hidden) {
+		return hidden ? Types.CHAMS_HIDDEN : Types.CHAMS_VISIBLE;
 	}
 
 	public static RenderType quads(boolean seeThrough) {
