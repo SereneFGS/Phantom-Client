@@ -30,7 +30,7 @@ public class Wallhack extends Module {
 
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler zeigen.", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Feindliche Mobs zeigen.", false));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Tiere zeigen.", false));
+	public final BoolSetting animals = add(new BoolSetting("Tiere", "Tiere und andere friedliche Mobs zeigen.", false));
 	public final ColorSetting hiddenColor = add(new ColorSetting("Farbe verdeckt", "Farbe hinter Wänden.", 0xFFFF4D6D));
 	public final NumberSetting hiddenAlpha = add(
 		new NumberSetting("Deckkraft verdeckt", "0 = verdeckte Teile nicht zeigen.", 200, 0, 255, 5));

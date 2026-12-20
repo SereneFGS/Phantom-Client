@@ -50,7 +50,8 @@ public class BowAimbot extends Module {
 		new BoolSetting("Zielpunkt zeigen", "Kleine Box am berechneten Treffpunkt.", true));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Auf Spieler zielen.", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Auf feindliche Mobs zielen.", true));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Auf Tiere zielen.", false));
+	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
+		"Auch darauf zielen: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 	public final BoolSetting throughWalls = add(
 		new BoolSetting("Durch Wände", "Auch Ziele ohne freie Sichtlinie anvisieren.", false));
 

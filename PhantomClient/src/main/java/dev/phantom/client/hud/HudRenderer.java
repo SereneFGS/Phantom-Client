@@ -5,8 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import dev.phantom.client.PhantomClient;
+import dev.phantom.client.gui.HudEditScreen;
 import dev.phantom.client.module.Module;
 import dev.phantom.client.module.Modules;
+import dev.phantom.client.modules.hud.HudModule;
 
 public final class HudRenderer {
 	private HudRenderer() {
@@ -32,8 +34,9 @@ public final class HudRenderer {
 			return;
 		}
 		float partialTicks = deltaTracker.getGameTimeDeltaPartialTick(true);
+		boolean editing = mc.screen instanceof HudEditScreen; // dort sieht man auch ausgeschaltete Elemente
 		for (Module m : Modules.all()) {
-			if (m.isEnabled()) {
+			if (m.isEnabled() || editing && m instanceof HudModule) {
 				try {
 					m.onRender2D(graphics, partialTicks);
 				} catch (RuntimeException e) {

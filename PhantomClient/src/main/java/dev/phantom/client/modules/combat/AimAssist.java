@@ -38,13 +38,14 @@ public class AimAssist extends Module {
 		"Wie weit ein Ziel vom Fadenkreuz entfernt sein darf (Winkel in Grad).", 60, 10, 180, 5).suffix("°"));
 	public final NumberSetting strength = add(new NumberSetting("Stärke",
 		"Wie stark zum Ziel gezogen wird. Höher = schneller.", 5, 1, 20, 0.5));
-	public final BoolSetting onlyClick = add(new BoolSetting("Nur beim Klicken",
-		"Nur helfen, solange du die linke Maustaste hältst.", true));
+	public final BoolSetting onlyClick = add(new BoolSetting("Nur mit Linksklick",
+		"Nur helfen, solange du die linke Maustaste hältst.", false));
 	public final BoolSetting vertical = add(new BoolSetting("Vertikal",
 		"Auch nach oben und unten nachziehen, nicht nur zur Seite.", true));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Auf Spieler zielen.", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Auf feindliche Mobs zielen.", true));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Auf Tiere zielen.", false));
+	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
+		"Auch darauf zielen: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 	public final BoolSetting throughWalls = add(new BoolSetting("Durch Wände",
 		"Auch Ziele ohne freie Sichtlinie anvisieren.", false));
 

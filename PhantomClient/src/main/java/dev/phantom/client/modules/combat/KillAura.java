@@ -29,7 +29,7 @@ public class KillAura extends Module {
 	private static final double AIM_EARLY = 0.7;
 
 	public final NumberSetting range = add(new NumberSetting("Reichweite",
-		"Maximaler Abstand von deinen Augen zum Ziel in Blöcken. Mehr als 3 erlauben Server normalerweise nicht.", 3.0,
+		"Maximaler Abstand von deinen Augen zum Ziel in Blöcken. Mehr als 3 erlauben Server normalerweise nicht. Im Kreativmodus kommen 2 dazu.", 3.0,
 		1.0, 6.0, 0.1));
 	public final ModeSetting priority = add(new ModeSetting("Priorität", "Welches Ziel zuerst angegriffen wird.",
 		"Nähe", "Nähe", "Leben", "Fadenkreuz"));
@@ -37,7 +37,8 @@ public class KillAura extends Module {
 		"Nur Ziele in diesem Winkel um deine Blickrichtung angreifen (360 = rundum).", 360, 30, 360, 10).suffix("°"));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler angreifen.", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Feindliche Mobs angreifen.", true));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Tiere angreifen.", false));
+	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
+		"Auch angreifen: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 	public final BoolSetting invisibles = add(new BoolSetting("Unsichtbare", "Auch unsichtbare Ziele angreifen.", false));
 	public final BoolSetting rotate = add(new BoolSetting("Drehen",
 		"Zum Ziel drehen. Aus = auch schlagen, ohne hinzuschauen.", true));
@@ -123,14 +124,19 @@ public class KillAura extends Module {
 	private boolean isLookingAt(LocalPlayer player, LivingEntity entity) {
 		Vec3 eye = player.getEyePosition();
 		AABB box = entity.getBoundingBox().inflate(0.1);
-		Vec3 look = Rotations.direction(Rotations.serverYaw(), Rotations.serverPitch()).scale(range.get() + 1);
+		Vec3 look = Rotations.direction(Rotations.serverYaw(), Rotations.serverPitch()).scale(reach(player) + 1);
 		return box.contains(eye) || box.clip(eye, eye.add(look)).isPresent();
+	}
+
+	/** Im Kreativmodus reicht der Arm auch in Minecraft 2 Blöcke weiter. */
+	private double reach(LocalPlayer player) {
+		return range.get() + (player.isCreative() ? 2 : 0);
 	}
 
 	private boolean isValid(LocalPlayer player, LivingEntity entity, double extraRange) {
 		return Targets.isWanted(entity, players.isOn(), monsters.isOn(), animals.isOn())
 			&& (invisibles.isOn() || !entity.isInvisible())
-			&& Targets.reachDistance(player.getEyePosition(), entity) <= range.get() + extraRange
+			&& Targets.reachDistance(player.getEyePosition(), entity) <= reach(player) + extraRange
 			&& (throughWalls.isOn() || player.hasLineOfSight(entity));
 	}
 
@@ -153,7 +159,7 @@ public class KillAura extends Module {
 				default -> distance;
 			};
 			// Wer schon getroffen werden kann, kommt vor denen, die erst in die Nähe kommen
-			if (distance > range.get()) {
+			if (distance > reach(player)) {
 				score += 10_000;
 			}
 			if (score < bestScore) {

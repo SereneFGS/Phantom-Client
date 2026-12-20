@@ -24,7 +24,8 @@ public class TriggerBot extends Module {
 		"Erst schlagen, wenn der Schlag voll aufgeladen ist.", true));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Auf Spieler reagieren.", true));
 	public final BoolSetting monsters = add(new BoolSetting("Monster", "Auf feindliche Mobs reagieren.", true));
-	public final BoolSetting animals = add(new BoolSetting("Tiere", "Auf Tiere reagieren.", false));
+	public final BoolSetting animals = add(new BoolSetting("Friedliche Mobs",
+		"Auch darauf reagieren: Tiere, Dorfbewohner, Golems usw., deine eigenen Haustiere nie.", true));
 
 	private Entity lastTarget;
 	private int aimedTicks;

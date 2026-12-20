@@ -4,7 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -17,8 +18,11 @@ public final class Targets {
 	private Targets() {
 	}
 
-	/** Rüstungsständer, Dorfbewohner usw. sind nie ein Ziel, Bots auch nicht (AntiBot). */
-	public static boolean isWanted(LivingEntity entity, boolean players, boolean monsters, boolean animals) {
+	/**
+	 * Friedlich ist jeder Mob, der kein Monster ist: Tiere, Dorfbewohner, Golems. Rüstungsständer, die eigenen Haustiere
+	 * und Bots (AntiBot) sind nie ein Ziel.
+	 */
+	public static boolean isWanted(LivingEntity entity, boolean players, boolean monsters, boolean friendly) {
 		if (entity == Minecraft.getInstance().player || !entity.isAlive() || entity.isDeadOrDying()) {
 			return false;
 		}
@@ -28,7 +32,8 @@ public final class Targets {
 		if (entity instanceof Enemy) {
 			return monsters;
 		}
-		return entity instanceof Animal && animals;
+		return friendly && entity instanceof Mob
+			&& !(entity instanceof TamableAnimal pet && pet.isOwnedBy(Minecraft.getInstance().player));
 	}
 
 	/** Abstand vom Auge zum nächsten Punkt der Hitbox. So misst auch der Server die Reichweite. */

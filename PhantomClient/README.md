@@ -20,12 +20,11 @@ Im ClickGUI:
 - **Linksklick** auf Modul: an/aus
 - **Rechtsklick** auf Modul: Einstellungen auf-/zuklappen
 - **Mittelklick** auf Modul: Taste belegen (Entf = keine Taste, Esc = abbrechen)
-- **Kopfzeile ziehen**: Panel verschieben, **Rechtsklick auf Kopfzeile**: einklappen
+- **Klick auf die Kopfzeile**: Panel ein-/ausklappen
 - **Regler**: ziehen, Rechtsklick = Standardwert
 - **Farben**: anklicken → Farbton, Sättigung, Helligkeit, Deckkraft
-- **Panels zurücksetzen** (neben der Suche): alle Panels neu anordnen
 - **Stern** neben einem Modul: als Favorit markieren, es erscheint dann im Panel „Favoriten“
-- **HUD bearbeiten**: HUD-Elemente mit der Maus verschieben (nur dort möglich), „Fertig“ oder Esc beendet
+- **HUD bearbeiten**: HUD-Elemente ziehen, Rechtsklick schaltet sie ein oder aus. Über „Menü-Panels“ verschiebst du die Panels. Außerhalb dieses Modus ist nichts verschiebbar
 - **Listen** (Block-Suche, Struktur-Suche): anklicken = auswählen, Stern = Favorit, steht dann oben
 - Einfach lostippen = Suche
 

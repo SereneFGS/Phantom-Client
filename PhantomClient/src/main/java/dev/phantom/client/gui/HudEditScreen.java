@@ -1,6 +1,7 @@
 package dev.phantom.client.gui;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import org.lwjgl.glfw.GLFW;
@@ -18,6 +19,9 @@ import dev.phantom.client.modules.hud.HudModule;
 /**
  * Modus "HUD bearbeiten": Nur hier lassen sich die HUD-Elemente verschieben. Sie rasten an den Bildschirmrändern und
  * an der Mitte ein. Die Elemente selbst zeichnet weiter der HudRenderer, hier kommen nur die Rahmen dazu.
+ *
+ * Auch ausgeschaltete Elemente sind zu sehen (abgedunkelt) und lassen sich mit Rechtsklick einschalten. Die Panels der
+ * ClickGUI verschiebt man über den Knopf "Menü-Panels".
  */
 public class HudEditScreen extends Screen {
 	/** So nah (in GUI-Pixeln) muss ein Element an einer Kante sein, damit es einrastet. */
@@ -60,7 +64,7 @@ public class HudEditScreen extends Screen {
 	private List<Box> boxes() {
 		List<Box> list = new ArrayList<>();
 		for (Module m : Modules.all()) {
-			if (m instanceof HudModule hud && hud.isEnabled()) {
+			if (m instanceof HudModule hud) {
 				int w = Math.max(hud.getWidth(), 40);
 				int h = Math.max(hud.getHeight(), 14);
 				int x = Math.clamp(hud.getX(width), 0, Math.max(0, width - w));
@@ -68,11 +72,13 @@ public class HudEditScreen extends Screen {
 				list.add(new Box(hud, x, y, w, h));
 			}
 		}
+		// Eingeschaltete liegen oben, sonst verdecken die ausgeschalteten sie
+		list.sort(Comparator.comparing(box -> box.hud().isEnabled()));
 		return list;
 	}
 
 	private int buttonsX() {
-		return (width - BUTTON_W * 2 - 6) / 2;
+		return (width - BUTTON_W * 3 - 12) / 2;
 	}
 
 	private int buttonsY() {
@@ -104,16 +110,18 @@ public class HudEditScreen extends Screen {
 
 		List<Box> boxes = boxes();
 		Box hovered = dragging == null && !overButton(0, mouseX, mouseY) && !overButton(1, mouseX, mouseY)
-			? topBox(boxes, mouseX, mouseY) : null;
+			&& !overButton(2, mouseX, mouseY) ? topBox(boxes, mouseX, mouseY) : null;
 		for (Box box : boxes) {
 			boolean active = box == hovered || box.hud() == dragging;
-			g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(), Theme.withAlpha(accent, active ? 0x38 : 0x14));
-			g.outline(box.x(), box.y(), box.w(), box.h(), active ? accent : 0x80FFFFFF);
+			boolean on = box.hud().isEnabled();
+			g.fill(box.x(), box.y(), box.x() + box.w(), box.y() + box.h(),
+				active ? Theme.withAlpha(accent, 0x38) : on ? Theme.withAlpha(accent, 0x14) : 0x90101014);
+			g.outline(box.x(), box.y(), box.w(), box.h(), active ? accent : on ? 0xC0FFFFFF : 0x38FFFFFF);
 		}
 		g.guiRenderState.up();
 		for (Box box : boxes) {
 			if (box == hovered || box.hud() == dragging) {
-				String name = box.hud().getName();
+				String name = box.hud().getName() + (box.hud().isEnabled() ? "" : " (aus)");
 				int w = font.width(name) + 8;
 				int x = Math.clamp(box.x() + (box.w() - w) / 2, 2, Math.max(2, width - w - 2));
 				int y = box.y() >= 16 ? box.y() - 15 : Math.min(box.y() + box.h() + 2, height - 14);
@@ -125,9 +133,10 @@ public class HudEditScreen extends Screen {
 		if (dragging == null) {
 			int y = buttonsY();
 			Draw.centered(g, font, "HUD bearbeiten", width / 2, y - 30, Theme.TEXT);
-			Draw.centered(g, font, "Elemente mit der Maus ziehen. Esc beendet den Modus.", width / 2, y - 17, Theme.TEXT_DIM);
+			Draw.centered(g, font, "Ziehen: verschieben  •  Rechtsklick: ein/aus  •  Esc: fertig", width / 2, y - 17, Theme.TEXT_DIM);
 			button(g, 0, Draw.Icon.CHECK, "Fertig", mouseX, mouseY);
 			button(g, 1, Draw.Icon.RESET, "Zurücksetzen", mouseX, mouseY);
+			button(g, 2, Draw.Icon.EDIT, "Menü-Panels", mouseX, mouseY);
 		}
 	}
 
@@ -185,6 +194,10 @@ public class HudEditScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			Box box = topBox(boxes(), event.x(), event.y());
+			if (event.button() == GLFW.GLFW_MOUSE_BUTTON_RIGHT && box != null && dragging == null) {
+				box.hud().toggle();
+			}
 			return true;
 		}
 		if (overButton(0, event.x(), event.y())) {
@@ -197,6 +210,11 @@ public class HudEditScreen extends Screen {
 					hud.resetPosition();
 				}
 			}
+			return true;
+		}
+		if (overButton(2, event.x(), event.y())) {
+			Config.save();
+			minecraft.setScreen(new ClickGuiScreen(true));
 			return true;
 		}
 		Box box = topBox(boxes(), event.x(), event.y());
