@@ -37,7 +37,8 @@ import dev.phantom.client.setting.NumberSetting;
 import dev.phantom.client.setting.Setting;
 
 /**
- * ClickGUI: ein Panel pro Kategorie. Linksklick = an/aus, Rechtsklick = Einstellungen, Mittelklick = Taste belegen.
+ * ClickGUI: ein Panel pro Kategorie. Linksklick = an/aus, Rechtsklick = Einstellungen, Mittelklick = Taste belegen,
+ * Stern = Favorit.
  *
  * Das Menü hat eine eigene Skalierung, unabhängig von der GUI-Größe in den Minecraft-Optionen. Alle Koordinaten in
  * dieser Klasse (viewW, viewH, Panels, Hitboxen, Maus) sind deshalb Menü-Pixel, siehe {@link #updateScale()}.
@@ -53,6 +54,7 @@ public class ClickGuiScreen extends Screen {
 	/** Freier Rand unter der letzten Zeile eines Panels. */
 	private static final int FOOT_H = 4;
 	private static final int RADIUS = 5;
+	private static final int FAVORITE = 0xFFFFC83D;
 	private static final int LEFT = 8;
 	/** Oberste Panel-Reihe. */
 	private static final int TOP_Y = 14;
@@ -63,6 +65,7 @@ public class ClickGuiScreen extends Screen {
 
 	private static final class Panel {
 		final String id;
+		/** null beim Panel "Favoriten". */
 		final Category category;
 		int x;
 		int y;
@@ -79,7 +82,7 @@ public class ClickGuiScreen extends Screen {
 		int visibleBottom;
 
 		Panel(Category category) {
-			this.id = category.name();
+			this.id = category == null ? "FAVORITES" : category.name();
 			this.category = category;
 			setHome(LEFT, TOP_Y);
 		}
@@ -90,11 +93,11 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		String title() {
-			return category.getDisplayName();
+			return category == null ? "Favoriten" : category.getDisplayName();
 		}
 
 		List<Module> modules() {
-			return Modules.byCategory(category);
+			return category == null ? Modules.favorites() : Modules.byCategory(category);
 		}
 
 		/** Versatz der Akzentfarbe, damit der Regenbogen durch die Panels läuft. */
@@ -120,6 +123,7 @@ public class ClickGuiScreen extends Screen {
 		if (!ORDER.isEmpty()) {
 			return;
 		}
+		addPanel(new Panel(null));
 		for (Category c : Category.values()) {
 			addPanel(new Panel(c));
 		}
@@ -292,7 +296,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, RESET_PANELS, HUD
+		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, COLOR, COLOR_BAR, KEY, SEARCH, RESET_PANELS, HUD
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -306,10 +310,14 @@ public class ClickGuiScreen extends Screen {
 
 	// ---------------------------------------------------------------- Interaktionszustand
 
-	private static final Set<Module> EXPANDED = new HashSet<>();
+	/** Ein Modul in einem bestimmten Panel. Favoriten stehen in zwei Panels und klappen dort getrennt auf. */
+	private record Slot(Panel panel, Module module) {
+	}
+
+	private static final Set<Slot> EXPANDED = new HashSet<>();
 	private static final Set<ColorSetting> EXPANDED_COLORS = new HashSet<>();
 
-	private final Map<Module, Float> expandAnim = new HashMap<>();
+	private final Map<Slot, Float> expandAnim = new HashMap<>();
 	private final Map<Object, Float> hoverAnim = new HashMap<>();
 	private final Map<BoolSetting, Float> switchAnim = new HashMap<>();
 
@@ -429,6 +437,7 @@ public class ClickGuiScreen extends Screen {
 
 	private static Draw.Icon icon(Panel p) {
 		return switch (p.category) {
+			case null -> Draw.Icon.STAR;
 			case COMBAT -> Draw.Icon.COMBAT;
 			case RENDER -> Draw.Icon.RENDER;
 			case MOVEMENT -> Draw.Icon.MOVEMENT;
@@ -487,13 +496,14 @@ public class ClickGuiScreen extends Screen {
 		// Inhaltshöhe berechnen
 		int content = 0;
 		for (Module m : modules) {
-			float e = expandAnim.getOrDefault(m, 0f);
-			float target = EXPANDED.contains(m) ? 1f : 0f;
+			Slot slot = new Slot(p, m);
+			float e = expandAnim.getOrDefault(slot, 0f);
+			float target = EXPANDED.contains(slot) ? 1f : 0f;
 			e += (target - e) * speed;
 			if (Math.abs(target - e) < 0.002f) {
 				e = target;
 			}
-			expandAnim.put(m, e);
+			expandAnim.put(slot, e);
 			content += ROW_H + Math.round(settingsBlockHeight(m) * e);
 		}
 		content = Math.max(content, ROW_H);
@@ -524,6 +534,9 @@ public class ClickGuiScreen extends Screen {
 		int cy = top - Math.round(p.shownScroll);
 		for (Module m : modules) {
 			cy = drawModule(g, p, m, x, cy, top, bottom, mx, my, speed, fade);
+		}
+		if (modules.isEmpty()) {
+			g.text(font, "Stern anklicken", x + 9, top + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
 		}
 		g.disableScissor();
 
@@ -576,9 +589,10 @@ public class ClickGuiScreen extends Screen {
 		Font font = this.font;
 		boolean hovered = mx >= x && mx < x + W && my >= Math.max(cy, top) && my < Math.min(cy + ROW_H, bottom);
 		int accent = Theme.accent((cy - top) * 0.004f + p.tint());
+		float expanded = expandAnim.getOrDefault(new Slot(p, m), 0f);
 
 		if (inView(cy, cy + ROW_H, top, bottom)) {
-			float h = hover(m, hovered, speed);
+			float h = hover(new Slot(p, m), hovered, speed);
 			if (m.isEnabled()) {
 				Draw.roundRect(g, x + 3, cy + 1, x + W - 4, cy + ROW_H, 3,
 					Theme.fade(Theme.withAlpha(accent, 0x2C + Math.round(h * 0x1C)), fade));
@@ -590,8 +604,17 @@ public class ClickGuiScreen extends Screen {
 
 			int right = x + W - 8;
 			if (hasVisibleSettings(m)) {
-				Draw.chevron(g, right - 7, cy + 5, 7, 1f - expandAnim.getOrDefault(m, 0f),
+				Draw.chevron(g, right - 7, cy + 5, 7, 1f - expanded,
 					Theme.fade(Theme.mix(Theme.TEXT_MUTED, Theme.TEXT_DIM, h), fade));
+				right -= 11;
+			}
+			// Stern: bei Favoriten immer, sonst nur beim Drüberfahren
+			int starX = right - 8;
+			boolean overStar = hovered && mx >= starX - 2 && mx < right + 2;
+			if (m.isFavorite() ? p.category != null || h > 0.01f : h > 0.01f) {
+				int starColor = m.isFavorite() ? FAVORITE : Theme.mix(Theme.TEXT_MUTED, Theme.TEXT, overStar ? 1f : 0f);
+				Draw.icon(g, m.isFavorite() ? Draw.Icon.STAR : Draw.Icon.STAR_OUTLINE, starX, cy + 4, 8,
+					Theme.fade(starColor, fade * (m.isFavorite() && p.category != null ? 1f : h)));
 				right -= 11;
 			}
 			String key = binding == m ? "..." : m.getKey() >= 0 ? keyName(m.getKey()) : "";
@@ -605,13 +628,16 @@ public class ClickGuiScreen extends Screen {
 			int nameX = x + 9 + Math.round(h * 2);
 			g.text(font, fit(m.getName(), right - nameX), nameX, cy + 5, Theme.fade(nameColor, fade), true);
 			addHit(new Hit(HitType.MODULE, x, cy, x + W, cy + ROW_H, p, m, null, 0), top, bottom);
-			if (hovered) {
+			addHit(new Hit(HitType.FAVORITE, starX - 2, cy, starX + 10, cy + ROW_H, p, m, null, 0), top, bottom);
+			if (overStar) {
+				tooltip = m.isFavorite() ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+			} else if (hovered) {
 				tooltip = m.getDescription();
 			}
 		}
 		cy += ROW_H;
 
-		float e = expandAnim.getOrDefault(m, 0f);
+		float e = expanded;
 		if (e <= 0.001f) {
 			return cy;
 		}
@@ -985,11 +1011,21 @@ public class ClickGuiScreen extends Screen {
 				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
 					m.toggle();
 				} else if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-					if (!EXPANDED.remove(m)) {
-						EXPANDED.add(m);
+					Slot slot = new Slot(hit.panel(), m);
+					if (!EXPANDED.remove(slot)) {
+						EXPANDED.add(slot);
 					}
 				} else if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
 					binding = m;
+				}
+			}
+			case FAVORITE -> {
+				// Andere Maustasten wirken auf dem Stern wie auf der Modul-Zeile
+				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+					hit.module().setFavorite(!hit.module().isFavorite());
+				} else {
+					handleClick(new Hit(HitType.MODULE, hit.x1(), hit.y1(), hit.x2(), hit.y2(), hit.panel(), hit.module(), null, 0),
+						mx, my, button);
 				}
 			}
 			case BOOL -> ((BoolSetting) hit.setting()).toggle();

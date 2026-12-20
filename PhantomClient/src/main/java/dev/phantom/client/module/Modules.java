@@ -303,6 +303,16 @@ public final class Modules {
 		return list;
 	}
 
+	public static List<Module> favorites() {
+		List<Module> list = new ArrayList<>();
+		for (Module m : ALL) {
+			if (m.isFavorite()) {
+				list.add(m);
+			}
+		}
+		return list;
+	}
+
 	public static Module byName(String name) {
 		for (Module m : ALL) {
 			if (m.getName().equalsIgnoreCase(name)) {

@@ -22,6 +22,8 @@ public abstract class Module {
 	/** volatile: BackTrack fragt den Zustand auch im Netzwerk-Thread ab. */
 	private volatile boolean enabled;
 	private int key = -1;
+	/** Im ClickGUI per Stern markiert, erscheint dort im Panel "Favoriten". */
+	private boolean favorite;
 
 	protected Module(String name, String description, Category category) {
 		this.name = name;
@@ -84,6 +86,14 @@ public abstract class Module {
 
 	public void setKey(int key) {
 		this.key = key;
+	}
+
+	public boolean isFavorite() {
+		return favorite;
+	}
+
+	public void setFavorite(boolean favorite) {
+		this.favorite = favorite;
 	}
 
 	/** Zusatztext im ArrayList, z. B. der aktuelle Modus. */

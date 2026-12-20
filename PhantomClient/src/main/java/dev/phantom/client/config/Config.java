@@ -62,6 +62,9 @@ public final class Config {
 				obj.addProperty("enabled", m.isEnabled());
 			}
 			obj.addProperty("key", m.getKey());
+			if (m.isFavorite()) {
+				obj.addProperty("favorite", true);
+			}
 			JsonObject settings = new JsonObject();
 			for (Setting<?> s : m.getSettings()) {
 				settings.add(s.getName(), s.toJson());
@@ -111,6 +114,7 @@ public final class Config {
 					if (obj.has("key")) {
 						m.setKey(obj.get("key").getAsInt());
 					}
+					m.setFavorite(obj.has("favorite") && obj.get("favorite").getAsBoolean());
 					if (m.savesState() && obj.has("enabled")) {
 						m.setEnabledSilently(obj.get("enabled").getAsBoolean());
 					}
