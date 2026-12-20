@@ -139,6 +139,7 @@ public final class Modules {
 	public static Jesus JESUS;
 	public static ShulkerPreview SHULKER_PREVIEW;
 	public static SafeWalk SAFE_WALK;
+	public static Scaffold SCAFFOLD;
 	public static NoSlow NO_SLOW;
 	public static FreeLook FREE_LOOK;
 	public static PopCounter POP_COUNTER;
@@ -238,7 +239,7 @@ public final class Modules {
 		register(new AutoMine());
 		register(new AutoSort());
 		register(new AutoBuild());
-		register(new Scaffold());
+		SCAFFOLD = register(new Scaffold());
 		register(new AutoFarm());
 		register(new AutoArmor());
 		register(new ArmorSwitch());
@@ -345,6 +346,19 @@ public final class Modules {
 	}
 
 	/** Gehaltene Module beim Öffnen eines Screens loslassen. */
+	/** Ruft {@link Module#onInteract} für alle eingeschalteten Module auf. */
+	public static void onInteract() {
+		for (Module m : all()) {
+			if (m.isEnabled()) {
+				try {
+					m.onInteract();
+				} catch (RuntimeException e) {
+					dev.phantom.client.PhantomClient.LOGGER.error("Fehler beim Klicken von {}", m.getName(), e);
+				}
+			}
+		}
+	}
+
 	public static void releaseHoldKeys() {
 		for (Module m : ALL) {
 			if (m.isHoldKey() && m.isEnabled()) {

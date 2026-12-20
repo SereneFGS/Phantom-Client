@@ -29,6 +29,7 @@ import dev.phantom.client.render.Render3D;
 import dev.phantom.client.render.ShulkerTooltip;
 import dev.phantom.client.util.PopTracker;
 import dev.phantom.client.util.PvpStats;
+import dev.phantom.client.util.Rotations;
 import dev.phantom.client.waypoints.WaypointManager;
 
 public class PhantomClient implements ClientModInitializer {
@@ -95,6 +96,7 @@ public class PhantomClient implements ClientModInitializer {
 	}
 
 	private static void onTick(Minecraft mc) {
+		Rotations.tick();
 		PvpStats.tick();
 		PopTracker.tick();
 		if (openGuiRequested) {

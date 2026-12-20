@@ -135,6 +135,13 @@ public abstract class Module {
 	protected void onDisable() {
 	}
 
+	/**
+	 * Am Anfang eines Ticks, genau dort, wo Minecraft auch echte Mausklicks verarbeitet. Nur ohne offenes Menü.
+	 * Hier wird geklickt und geschlagen, damit es zur Blickrichtung passt, die der Server schon kennt.
+	 */
+	public void onInteract() {
+	}
+
 	public void onTick() {
 	}
 

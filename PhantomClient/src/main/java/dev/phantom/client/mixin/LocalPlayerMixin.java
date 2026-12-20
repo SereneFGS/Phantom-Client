@@ -11,6 +11,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
 
 import dev.phantom.client.module.Modules;
+import dev.phantom.client.util.Rotations;
 
 @Mixin(LocalPlayer.class)
 public abstract class LocalPlayerMixin {
@@ -46,6 +47,17 @@ public abstract class LocalPlayerMixin {
 			((LocalPlayer) (Object) this).input = phantom$realInput;
 			phantom$realInput = null;
 		}
+	}
+
+	/** Silent-Drehung: nur während des Spieler-Ticks schaut der Spieler in die unsichtbare Richtung. */
+	@Inject(method = "tick()V", at = @At("HEAD"))
+	private void phantom$beginRotation(CallbackInfo ci) {
+		Rotations.beginPlayerTick((LocalPlayer) (Object) this);
+	}
+
+	@Inject(method = "tick()V", at = @At("RETURN"))
+	private void phantom$endRotation(CallbackInfo ci) {
+		Rotations.endPlayerTick((LocalPlayer) (Object) this);
 	}
 
 	@Inject(method = "isShiftKeyDown()Z", at = @At("HEAD"), cancellable = true)

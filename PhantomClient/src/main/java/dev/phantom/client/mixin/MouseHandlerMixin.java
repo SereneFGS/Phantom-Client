@@ -18,6 +18,7 @@ import net.minecraft.client.player.LocalPlayer;
 import dev.phantom.client.module.Modules;
 import dev.phantom.client.util.ClickCounter;
 import dev.phantom.client.util.PvpStats;
+import dev.phantom.client.util.Rotations;
 
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
@@ -33,7 +34,16 @@ public abstract class MouseHandlerMixin {
 			Modules.FREE_LOOK.turn(deltaYaw, deltaPitch);
 			return;
 		}
+		if (Rotations.captureMouse(deltaYaw, deltaPitch)) {
+			return;
+		}
 		original.call(player, deltaYaw, deltaPitch);
+	}
+
+	/** Läuft einmal pro Bild, auch ohne Mausbewegung: weiche Drehungen der Module. */
+	@Inject(method = "handleAccumulatedMovement()V", at = @At("TAIL"))
+	private void phantom$rotate(CallbackInfo ci) {
+		Rotations.frame();
 	}
 
 	/** Zoom: Mausempfindlichkeit anpassen. */

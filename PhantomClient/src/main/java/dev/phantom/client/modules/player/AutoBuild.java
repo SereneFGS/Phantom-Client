@@ -2,7 +2,6 @@ package dev.phantom.client.modules.player;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,15 +19,11 @@ import dev.phantom.client.module.Module;
 import dev.phantom.client.render.Render3D;
 import dev.phantom.client.setting.ModeSetting;
 import dev.phantom.client.setting.NumberSetting;
+import dev.phantom.client.util.Blocks;
 import dev.phantom.client.util.Chat;
 
 /** Baut einfache Formen aus dem Block in deiner Hand (oder dem ersten Block in der Hotbar). */
 public class AutoBuild extends Module {
-	/** Blöcke, die bei Rechtsklick ein Menü öffnen oder umschalten. Wird auch von Scaffold benutzt. */
-	static final Set<String> INTERACTIVE = Set.of("crafting_table", "anvil", "chipped_anvil", "damaged_anvil",
-		"enchanting_table", "note_block", "repeater", "comparator", "lever", "smithing_table", "loom", "cartography_table",
-		"grindstone", "stonecutter", "beacon", "bell");
-
 	public final ModeSetting template = add(new ModeSetting("Vorlage", "Was gebaut wird.", "Plattform 3x3",
 		"Plattform 3x3", "Plattform 5x5", "Wand 5x3", "Säule", "Treppe", "Ring 7x7"));
 	public final NumberSetting perTick = add(new NumberSetting("Tempo", "Blöcke pro Tick.", 1, 1, 4, 1));
@@ -131,7 +126,7 @@ public class AutoBuild extends Module {
 				continue;
 			}
 			if (mc.level.getBlockEntity(neighbor) != null
-				|| INTERACTIVE.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath())) {
+				|| Blocks.INTERACTIVE.contains(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath())) {
 				continue;
 			}
 			Direction face = dir.getOpposite();

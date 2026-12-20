@@ -2,6 +2,8 @@ package dev.phantom.client.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 
@@ -21,6 +23,12 @@ public abstract class MinecraftMixin {
 			return original;
 		}
 		return esp.getColor(entity) != 0;
+	}
+
+	/** Vor den echten Mausklicks: hier klicken die Module. */
+	@Inject(method = "handleKeybinds()V", at = @At("HEAD"))
+	private void phantom$interact(CallbackInfo ci) {
+		Modules.onInteract();
 	}
 
 	/** Timer: kürzere Tick-Dauer = schnelleres Spiel. */

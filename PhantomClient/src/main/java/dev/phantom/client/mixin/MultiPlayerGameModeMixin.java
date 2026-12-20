@@ -7,9 +7,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+
 import dev.phantom.client.module.Modules;
+import dev.phantom.client.util.Placement;
 
 /**
  * Hängt sich an jeden Schlag ({@code MultiPlayerGameMode.attack}), egal ob von dir, KillAura, TriggerBot oder
@@ -20,6 +25,13 @@ import dev.phantom.client.module.Modules;
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin {
+	/** Spoof: dem Server einen anderen Hotbar-Slot melden, als man selbst sieht. */
+	@WrapOperation(method = "ensureHasSentCarriedItem()V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Inventory;getSelectedSlot()I"))
+	private int phantom$spoofSlot(Inventory inventory, Operation<Integer> original) {
+		return Placement.serverSlot(original.call(inventory));
+	}
+
 	@Inject(method = "attack", at = @At("HEAD"), cancellable = true, require = 0)
 	private void phantom$beforeAttack(Player player, Entity target, CallbackInfo ci) {
 		if (Modules.HIT_SELECT != null && Modules.HIT_SELECT.shouldBlock(target)) {
