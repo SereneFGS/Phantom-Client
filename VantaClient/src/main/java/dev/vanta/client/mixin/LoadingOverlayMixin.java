@@ -1,5 +1,6 @@
 package dev.vanta.client.mixin;
 
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,6 +25,11 @@ public abstract class LoadingOverlayMixin {
 	@Shadow
 	private float currentProgress;
 
+	/** Nur beim allerersten Laden aus, dann gibt es auch noch keine Schrift. */
+	@Shadow
+	@Final
+	private boolean fadeIn;
+
 	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/util/function/IntSupplier;getAsInt()I"))
 	private int vanta$background(int original) {
 		return Theme.BACKGROUND;
@@ -39,8 +45,15 @@ public abstract class LoadingOverlayMixin {
 		}
 		float alpha = (color >>> 24) / 255f;
 		Draw.smoke(g, g.guiWidth(), g.guiHeight(), alpha);
-		int size = Math.min(g.guiWidth(), g.guiHeight()) * 11 / 20;
-		Draw.logo(g, (g.guiWidth() - size) / 2, (g.guiHeight() - size) * 2 / 5, size, color);
+		int size = Math.min(g.guiWidth(), g.guiHeight()) / 3;
+		int centerX = g.guiWidth() / 2;
+		int top = (g.guiHeight() - size) * 2 / 5;
+		// Dunkler Fleck im Rauch, damit sich das Logo klar abhebt
+		Draw.spot(g, centerX, top + size * 5 / 8, size * 5 / 4, Theme.fade(0xE0000000 | Theme.BACKGROUND & 0xFFFFFF, alpha));
+		Draw.logo(g, centerX - size / 2, top, size, color);
+		if (fadeIn) {
+			Draw.title(g, centerX, top + size + 4, alpha);
+		}
 	}
 
 	@Inject(method = "extractProgressBar", at = @At("HEAD"), cancellable = true)
@@ -49,10 +62,10 @@ public abstract class LoadingOverlayMixin {
 		int w = Math.min(180, g.guiWidth() / 2);
 		int x = (g.guiWidth() - w) / 2;
 		int y = (y0 + y1) / 2 - 1;
-		Draw.roundRect(g, x, y, x + w, y + 3, 1, Theme.fade(Theme.TRACK, fade));
+		Draw.roundRect(g, x, y, x + w, y + 2, 1, Theme.fade(Theme.TRACK, fade));
 		int filled = Math.round(w * currentProgress);
 		if (filled > 2) {
-			Draw.gradient(g, x, y, x + filled, y + 3, 1, Theme.fade(0xFF000000 | Theme.GRADIENT_TO, fade),
+			Draw.gradient(g, x, y, x + filled, y + 2, 1, Theme.fade(0xFF000000 | Theme.GRADIENT_TO, fade),
 				Theme.fade(0xFF000000 | Theme.GRADIENT_FROM, fade));
 		}
 	}

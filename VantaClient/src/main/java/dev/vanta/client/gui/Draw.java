@@ -28,6 +28,7 @@ public final class Draw {
 		.mapToObj(size -> Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/logo_" + size + ".png")).toArray(Identifier[]::new);
 	private static final int RING_COUNT = 10;
 	private static final int ROUND_SIZE = 64;
+	private static final int SMOKE_SIZE = 2048;
 	private static final int ICON_SIZE = 48;
 
 	/** Symbole in icons.png, in dieser Reihenfolge. */
@@ -152,12 +153,20 @@ public final class Draw {
 		for (int row = 0; row < 3; row++) {
 			int y = row == 0 ? y1 - size : row == 1 ? y1 : y2;
 			int h = row == 1 ? y2 - y1 : size;
+			if (h <= 0) {
+				continue;
+			}
 			g.blit(RenderPipelines.GUI_TEXTURED, GLOW, x1 - size, y, 0, row * 32, size, h, 32, 32, 96, 96, color);
-			if (row != 1) {
+			if (row != 1 && x2 > x1) {
 				g.blit(RenderPipelines.GUI_TEXTURED, GLOW, x1, y, 32, row * 32, x2 - x1, h, 32, 32, 96, 96, color);
 			}
 			g.blit(RenderPipelines.GUI_TEXTURED, GLOW, x2, y, 64, row * 32, size, h, 32, 32, 96, 96, color);
 		}
+	}
+
+	/** Weicher runder Fleck: die vier Ecken des Leuchtens aneinandergesetzt. */
+	public static void spot(GuiGraphicsExtractor g, int centerX, int centerY, int radius, int color) {
+		glow(g, centerX, centerY, centerX, centerY, radius, color);
 	}
 
 	/** Das große Logo ohne Kachel, quadratisch. Nimmt das kleinste Bild, das nicht vergrößert werden muss. */
@@ -170,14 +179,27 @@ public final class Draw {
 		g.blit(RenderPipelines.GUI_TEXTURED, LOGOS[i], x, y, 0, 0, size, size, full, full, full, full, color);
 	}
 
+	/** Name des Clients in groß unter dem Logo. */
+	public static void title(GuiGraphicsExtractor g, int centerX, int y, float alpha) {
+		Font font = ClientFont.get(1.5f);
+		String name = VantaClient.NAME.toUpperCase();
+		g.pose().pushMatrix();
+		g.pose().translate(centerX, y);
+		g.pose().scale(1.5f);
+		g.text(font, name, -font.width(name) / 2, 0, Theme.fade(Theme.TEXT, alpha), false);
+		g.pose().popMatrix();
+	}
+
 	/** Zwei Lagen Rauch, die langsam aneinander vorbeiziehen. Aus im FPS-Modus und bei ClickGUI → Rauch. */
 	public static void smoke(GuiGraphicsExtractor g, int width, int height, float strength) {
 		if (Performance.reduced() || Modules.CLICK_GUI != null && !Modules.CLICK_GUI.smoke.isOn()) {
 			return;
 		}
 		float seconds = (System.currentTimeMillis() % 3_600_000L) / 1000f;
-		int size = Math.max(width, height);
-		smokeLayer(g, width, height, Math.round(size * 1.1f), seconds * 0.006f, seconds * 0.010f, strength * 0.34f);
+		// Möglichst ein Bildpunkt je Bildschirm-Pixel, sonst wirkt der Rauch verwaschen
+		float longest = Math.max(width, height);
+		float size = Math.clamp(SMOKE_SIZE / (float) Minecraft.getInstance().getWindow().getGuiScale(), longest * 0.6f, longest * 1.1f);
+		smokeLayer(g, width, height, Math.round(size), seconds * 0.006f, seconds * 0.010f, strength * 0.34f);
 		smokeLayer(g, width, height, Math.round(size * 0.75f), 0.4f - seconds * 0.008f, seconds * 0.005f, strength * 0.16f);
 	}
 
