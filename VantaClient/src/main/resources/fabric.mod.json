@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "vantaclient",
+	"version": "${version}",
+	"name": "Vanta Client",
+	"description": "Utility-Client mit ClickGUI, HUD, ESP, Freecam und Fly.",
+	"authors": [
+		"SereneFGS"
+	],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.vanta.client.VantaClient"
+		]
+	},
+	"mixins": [
+		"vantaclient.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.1.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"breaks": {
+		"phantomclient": "*",
+		"tryhideclient": "*"
+	}
+}

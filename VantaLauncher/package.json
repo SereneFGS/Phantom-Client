@@ -1,0 +1,48 @@
+{
+  "name": "vanta-client",
+  "productName": "Vanta Client",
+  "version": "0.1.0",
+  "description": "Vanta Client für Minecraft",
+  "main": "main.js",
+  "author": "SereneFGS",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "pack": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.tryhide.launcher",
+    "productName": "Vanta Client",
+    "publish": {
+      "provider": "github",
+      "owner": "SereneFGS",
+      "repo": "Phantom-Client"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "assets/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Vanta-Client-Setup-${version}.${ext}",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Vanta Client"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

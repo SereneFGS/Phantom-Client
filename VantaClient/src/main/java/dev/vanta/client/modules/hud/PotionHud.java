@@ -1,0 +1,73 @@
+package dev.vanta.client.modules.hud;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffectUtil;
+
+import dev.vanta.client.gui.ClientFont;
+import dev.vanta.client.gui.Theme;
+import dev.vanta.client.setting.BoolSetting;
+
+public class PotionHud extends HudModule {
+	public final BoolSetting background = add(new BoolSetting("Hintergrund", "Dunkler Kasten hinter dem Text.", true));
+
+	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
+
+	public PotionHud() {
+		super("PotionHUD", "Zeigt aktive Effekte mit Restzeit.", 0.99, 0.45);
+	}
+
+	private final List<String> names = new ArrayList<>();
+	private final List<String> times = new ArrayList<>();
+	private final List<Integer> colors = new ArrayList<>();
+
+	@Override
+	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
+		Font font = ClientFont.get();
+		if (textDue()) {
+			names.clear();
+			times.clear();
+			colors.clear();
+			float tickrate = mc.level.tickRateManager().tickrate();
+			for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+				int amp = effect.getAmplifier();
+				String level = amp >= 0 && amp < ROMAN.length ? ROMAN[amp] : " " + (amp + 1);
+				names.add(I18n.get(effect.getEffect().value().getDescriptionId()) + level);
+				times.add(MobEffectUtil.formatDuration(effect, 1.0f, tickrate).getString());
+				colors.add(0xFF000000 | effect.getEffect().value().getColor());
+			}
+		}
+
+		if (names.isEmpty()) {
+			width = 60;
+			height = 12;
+			return;
+		}
+
+		int w = 0;
+		for (int i = 0; i < names.size(); i++) {
+			w = Math.max(w, font.width(names.get(i)) + font.width(times.get(i)) + 18);
+		}
+		int h = names.size() * 10 + 6;
+		int px = x + 2;
+		int py = y + 2;
+		if (background.isOn()) {
+			panel(g, px, py, w, h);
+		}
+		int ly = py + 4;
+		for (int i = 0; i < names.size(); i++) {
+			g.fill(px + 4, ly, px + 5, ly + 8, colors.get(i));
+			g.text(font, names.get(i), px + 8, ly, Theme.TEXT, true);
+			String t = times.get(i);
+			g.text(font, t, px + w - 4 - font.width(t), ly, Theme.TEXT_DIM, true);
+			ly += 10;
+		}
+		width = w + 4;
+		height = h + 4;
+	}
+}

@@ -1,0 +1,29 @@
+/* Farben und Formen des Launchers an einer Stelle. Dieselben Werte stehen für das Spiel in gui/Theme.java. */
+@font-face {
+  font-family: "Poppins";
+  src: url("fonts/poppins.ttf");
+}
+
+:root {
+  --bg: #050505;
+  --panel: #0e0e0e;
+  --panel-soft: rgba(14, 14, 14, 0.82);
+  --panel-2: #141414;
+  --panel-border: #222222;
+  --field: #0a0a0a;
+  --hover: rgba(255, 255, 255, 0.06);
+  --row: rgba(255, 255, 255, 0.03);
+  --text: #e8e8e8;
+  --muted: #8a8a8a;
+  --accent: #f2f2f2;
+  --accent-2: #7a7a7a;
+  --on-accent: #0b0b0b;
+  --gradient: linear-gradient(120deg, #f2f2f2, #b4b4b4 55%, #7a7a7a);
+  --glow: 0 0 22px rgba(255, 255, 255, 0.16);
+  --danger: #ff6b6b;
+  --warning: #ffc46b;
+  --ok: #9fe0b8;
+  --radius: 14px;
+  --radius-small: 12px;
+  --sidebar: 196px;
+}

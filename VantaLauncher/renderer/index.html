@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cdn.modrinth.com; connect-src 'none'">
+  <title>Vanta Client</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="smoke smoke-a"></div>
+  <div class="smoke smoke-b"></div>
+
+  <header class="titlebar">
+    <div class="titlebar-brand">
+      <img class="logo-small" src="img/logo-small.png" alt="">
+      <span>Vanta Client</span>
+    </div>
+    <div class="titlebar-buttons">
+      <button id="btnMinimize" class="tb-btn" title="Minimieren">&#8211;</button>
+      <button id="btnClose" class="tb-btn tb-close" title="Schließen">&#10005;</button>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <button id="btnHome" class="nav-btn active"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg><span>Start</span></button>
+    <button id="btnPacks" class="nav-btn"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-packs"/></svg><span>Packs</span></button>
+    <button id="btnModsArea" class="nav-btn"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mods"/></svg><span>Mods</span></button>
+    <button id="btnScreenshots" class="nav-btn"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-camera"/></svg><span>Screenshots</span></button>
+    <button id="btnMods" class="nav-btn"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg><span>Mods-Ordner</span></button>
+    <button id="btnSettings" class="nav-btn nav-last"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-settings"/></svg><span>Einstellungen</span></button>
+    <span id="launcherVersion" class="nav-version"></span>
+  </nav>
+
+  <main class="layout">
+    <section class="hero">
+      <div class="brand">
+        <img class="logo-big" src="img/logo.png" alt="">
+        <div>
+          <h1>VANTA</h1>
+          <p class="subtitle">Client für Minecraft <span id="mcVersion">26.1.2</span></p>
+        </div>
+      </div>
+
+      <button id="btnPlay" class="play">
+        <span class="play-label">SPIELEN</span>
+      </button>
+
+      <div class="status-box">
+        <div id="statusText" class="status-text">Bereit</div>
+        <div class="bar"><div id="barFill" class="bar-fill"></div></div>
+      </div>
+
+      <div class="facts">
+        <div class="fact"><span class="fact-label">Installiert</span><span id="installedClient">–</span><span id="clientHint" class="fact-hint hidden"></span></div>
+        <div class="fact"><span class="fact-label">Profil</span><span id="profileName">Vanta Client</span></div>
+        <div class="fact"><span class="fact-label">Arbeitsspeicher</span><span id="ramInfo">4 GB</span></div>
+      </div>
+
+    </section>
+
+    <aside class="news">
+      <div class="news-head">
+        <h2>Neuigkeiten</h2>
+        <button id="btnRefresh" class="icon-btn" title="Neu laden">&#8635;</button>
+      </div>
+      <div id="newsTitle" class="news-title"></div>
+      <div id="newsDate" class="news-date"></div>
+      <div id="newsBody" class="news-body"></div>
+      <button id="btnGithub" class="text-btn hidden">Auf GitHub ansehen</button>
+    </aside>
+  </main>
+
+  <div id="settingsModal" class="modal page hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Einstellungen</h2>
+        <button id="btnSettingsClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Arbeitsspeicher: <strong id="ramValue">4 GB</strong></span>
+        <input id="ramSlider" type="range" min="2" max="16" step="1" value="4">
+        <span id="ramHint" class="field-label"></span>
+      </label>
+
+      <label class="field">
+        <span class="field-label">Sprache / Language</span>
+        <select id="languageSelect">
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+        </select>
+        <span class="field-label">Im Spiel stellst du sie im Menü unter ClickGUI um.</span>
+      </label>
+
+      <div class="field">
+        <span class="field-label">Etwas geht nicht?</span>
+        <div class="row">
+          <button id="btnCheck" class="ghost-btn">Installation prüfen</button>
+          <button id="btnLog" class="ghost-btn">Log öffnen</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="field-label">GitHub-Repository mit den Client-Releases</span>
+        <input id="repoInput" type="text" placeholder="SereneFGS/Phantom-Client" spellcheck="false">
+      </label>
+
+      <div class="field">
+        <span class="field-label">Minecraft Launcher</span>
+        <div id="launcherPath" class="path-box">Wird automatisch gesucht</div>
+        <div class="row">
+          <button id="btnPickLauncher" class="ghost-btn">Auswählen …</button>
+          <button id="btnResetLauncher" class="ghost-btn">Automatisch</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Client ohne GitHub</span>
+        <button id="btnPickJar" class="ghost-btn">Jar selbst auswählen …</button>
+      </div>
+
+      <div class="field">
+        <label class="switch"><span>Entwicklermodus</span><input id="devMode" type="checkbox"></label>
+        <span class="field-label">Behält beim Spielen eine lokal gebaute Dev-Jar (…-dev.jar), statt sie durch das
+          neueste Release zu ersetzen.</span>
+      </div>
+
+      <div class="modal-foot">
+        <button id="btnSaveSettings" class="primary-btn">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="checkModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Installation</h2>
+        <button id="btnCheckClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+      <div id="checkStatus" class="mods-hint"></div>
+      <div id="checkList"></div>
+      <div class="modal-foot">
+        <button id="btnCheckAgain" class="ghost-btn">Noch einmal prüfen</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modsModal" class="modal page hidden">
+    <div class="modal-card mods-card">
+      <div class="modal-head">
+        <div class="tabs">
+          <button id="tabDiscover" class="tab active">Entdecken</button>
+          <button id="tabInstalled" class="tab">Installiert</button>
+        </div>
+        <button id="btnModsClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <div id="discoverPane" class="mods-pane">
+        <h3 class="mods-heading">Auf Modrinth suchen</h3>
+        <div class="field">
+          <input id="modSearch" type="text" placeholder="Fabric-Mods durchsuchen …" maxlength="100" spellcheck="false">
+        </div>
+        <div id="searchList"></div>
+        <div id="searchStatus" class="mods-hint"></div>
+        <button id="btnMoreMods" class="ghost-btn hidden">Mehr laden</button>
+      </div>
+
+      <div id="installedPane" class="mods-pane hidden">
+        <div class="row pack-tools">
+          <button id="btnModAdd" class="ghost-btn">Eigenen Mod hinzufügen …</button>
+          <span class="mods-hint">oder die Jar hierher ziehen</span>
+        </div>
+        <div id="installedHint" class="mods-hint"></div>
+        <div id="installedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="packsModal" class="modal page hidden">
+    <div class="modal-card mods-card">
+      <div class="modal-head">
+        <div id="packTabs" class="tabs">
+          <button class="tab active" data-kind="texture">Texture Packs</button>
+          <button class="tab" data-kind="resource">Resource Packs</button>
+          <button class="tab" data-kind="data">Data Packs</button>
+          <button class="tab" data-kind="shader">Shader Packs</button>
+        </div>
+        <button id="btnPacksClose" class="icon-btn" title="Schließen">&#10005;</button>
+      </div>
+
+      <div class="row view-switch">
+        <button id="btnPacksOwn" class="view-btn active">Meine Packs</button>
+        <button id="btnPacksStore" class="view-btn">Herunterladen</button>
+      </div>
+
+      <div id="worldRow" class="row pack-tools hidden">
+        <label class="mods-hint" for="worldSelect">Welt</label>
+        <select id="worldSelect"></select>
+      </div>
+      <div id="shaderRow" class="row pack-tools hidden">
+        <label class="switch pack-switch"><span>Iris <small id="irisVersion"></small></span><input id="irisSwitch" type="checkbox"></label>
+        <label class="switch pack-switch"><span>Sodium <small id="sodiumVersion"></small></span><input id="sodiumSwitch" type="checkbox"></label>
+      </div>
+
+      <div id="packsStore" class="store hidden">
+        <div id="storeSearch" class="mods-pane">
+          <div class="row pack-tools store-tools">
+            <input id="packSearch" type="text" placeholder="Auf Modrinth suchen …" maxlength="100" spellcheck="false">
+            <select id="packCategory" title="Kategorie"></select>
+            <select id="packExtra" title="Auflösung oder Leistung"></select>
+            <select id="packSort" title="Sortierung">
+              <option value="relevance">Beste Treffer</option>
+              <option value="downloads">Beliebteste</option>
+              <option value="newest">Neueste</option>
+              <option value="updated">Zuletzt aktualisiert</option>
+            </select>
+          </div>
+          <div id="storeList" class="store-grid"></div>
+          <div id="storeSearchStatus" class="mods-hint"></div>
+          <button id="btnMorePacks" class="ghost-btn hidden">Mehr laden</button>
+        </div>
+        <div id="storeDetail" class="mods-pane hidden">
+          <button id="btnStoreBack" class="text-btn">← Zurück zur Suche</button>
+          <div class="store-head">
+            <div id="storeIcon"></div>
+            <div class="mod-text">
+              <h2 id="storeTitle"></h2>
+              <div id="storeInfo" class="mods-hint"></div>
+            </div>
+            <button id="btnStorePage" class="ghost-btn hidden">Auf Modrinth ansehen</button>
+            <div id="storeAction"></div>
+          </div>
+          <p id="storeText" class="store-description"></p>
+          <div id="storeGallery"></div>
+          <div id="storeStatus" class="mods-hint"></div>
+          <h3 class="mods-heading">Passende Versionen</h3>
+          <div id="storeVersions"></div>
+        </div>
+        <label class="switch pack-switch store-activate"><input id="packActivate" type="checkbox" checked><span>Nach dem Installieren gleich einschalten</span></label>
+      </div>
+
+      <div id="packsOwn" class="store">
+        <div class="mods-pane">
+          <div id="packHint" class="mods-hint"></div>
+          <div id="packList"></div>
+          <div id="packEmpty" class="pack-empty hidden">Noch keine Packs. Zieh eine ZIP-Datei oder einen Ordner hierher.
+            <div><button id="btnEmptyStore" class="ghost-btn">Packs herunterladen</button></div></div>
+          <h3 id="libraryHeading" class="mods-heading hidden">Aus der Sammlung</h3>
+          <div id="libraryList"></div>
+        </div>
+
+        <div class="row pack-foot">
+          <button id="btnPackZip" class="ghost-btn">ZIP hinzufügen …</button>
+          <button id="btnPackFolder" class="ghost-btn">Ordner hinzufügen …</button>
+          <button id="btnPackOpen" class="ghost-btn">Ordner öffnen</button>
+          <button id="btnImport" class="ghost-btn pack-import">Aus .minecraft importieren …</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="importModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Aus .minecraft importieren</h2>
+      </div>
+      <p class="update-text">Übernimmt Texture, Resource, Shader und Data Packs, fehlende Server und deine
+        Minecraft-Einstellungen (Steuerung, Grafik, Ton). Die jetzigen Einstellungen werden ersetzt, eine Sicherung
+        bleibt im Spielordner. Vorhandene Packs und Server bleiben, und in .minecraft ändert sich nichts.</p>
+      <div class="modal-foot">
+        <button id="btnImportCancel" class="ghost-btn">Abbrechen</button>
+        <button id="btnImportStart" class="primary-btn">Importieren</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dropHint" class="drop-hint hidden">Loslassen zum Hinzufügen</div>
+
+  <div id="updateModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Update bereit</h2>
+      </div>
+      <p id="updateText" class="update-text"></p>
+      <div class="modal-foot">
+        <button id="btnUpdateLater" class="ghost-btn">Später</button>
+        <button id="btnUpdateNow" class="primary-btn">Jetzt neu starten</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden">
+    <div id="toastText"></div>
+    <div id="toastTrack" class="bar toast-bar hidden"><div id="toastBar" class="bar-fill"></div></div>
+  </div>
+
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1Z"/></symbol>
+      <symbol id="i-packs" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+      <symbol id="i-mods" viewBox="0 0 24 24"><path d="M12 3 4 7.500v9L12 21l8-4.500v-9ZM4 7.500l8 4.500 8-4.500M12 12v9"/></symbol>
+      <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3.500L9 5h6l1.500 3H20v11H4Z"/><circle cx="12" cy="13" r="3.500"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2.500h10V19H3Z"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/></symbol>
+    </defs>
+  </svg>
+
+  <script src="lang.js"></script>
+  <script src="app.js"></script>
+  <script src="mods.js"></script>
+  <script src="packstore.js"></script>
+  <script src="packs.js"></script>
+</body>
+</html>
