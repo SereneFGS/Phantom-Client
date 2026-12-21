@@ -147,8 +147,8 @@ public final class QuadBatch implements GuiElementRenderState {
 			bounds = new ScreenRectangle(0, 0, g.guiWidth(), g.guiHeight());
 			g.guiRenderState.addGuiElement(this);
 		}
-		Font font = ClientFont.get();
 		for (int i = 0; i < texts; i++) {
+			Font font = ClientFont.get(textPos[i * 3 + 2]);
 			g.pose().pushMatrix();
 			g.pose().translate(textPos[i * 3], textPos[i * 3 + 1]);
 			g.pose().scale(textPos[i * 3 + 2]);

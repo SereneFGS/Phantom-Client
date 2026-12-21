@@ -1,0 +1,5 @@
+{
+  "providers": [
+    { "type": "ttf", "file": "vantaclient:poppins.ttf", "size": 9, "oversample": 2 }
+  ]
+}

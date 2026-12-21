@@ -10,6 +10,7 @@ public final class LabelText {
 	private int extraWidth;
 	private long distance = -1;
 	private Font measured;
+	private int measuredSize;
 
 	public LabelText() {
 	}
@@ -20,8 +21,9 @@ public final class LabelText {
 
 	public LabelText set(String newName, String newExtra) {
 		var font = ClientFont.get();
-		boolean fontChanged = font != measured;
+		boolean fontChanged = font != measured || ClientFont.size() != measuredSize;
 		measured = font;
+		measuredSize = ClientFont.size();
 		if (fontChanged || !newName.equals(name)) {
 			name = newName;
 			nameWidth = font.width(newName);

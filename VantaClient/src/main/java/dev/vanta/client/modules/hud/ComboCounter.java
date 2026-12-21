@@ -37,7 +37,7 @@ public class ComboCounter extends HudModule {
 		g.pose().pushMatrix();
 		g.pose().translate(x + 7, y + 5);
 		g.pose().scale(scale);
-		g.text(font, text, 0, 0, color, true);
+		g.text(ClientFont.get(scale), text, 0, 0, color, true);
 		g.pose().popMatrix();
 		width = w + 4;
 		height = h + 4;

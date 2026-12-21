@@ -10,11 +10,10 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
-import net.minecraft.resources.Identifier;
 
+import dev.vanta.client.gui.ClientFont;
 import dev.vanta.client.gui.Draw;
 import dev.vanta.client.gui.Theme;
 import dev.vanta.client.hud.HudRenderer;
@@ -31,8 +30,6 @@ import dev.vanta.client.setting.Setting;
 
 /** Liste der aktiven Module, nur mit Namen, das längste oben. Links am Bildschirm ist sie linksbündig. */
 public class ArrayListHud extends HudModule {
-	private static final Style MODERN = Style.EMPTY.withFont(
-		new FontDescription.Resource(Identifier.fromNamespaceAndPath("vantaclient", "modern")));
 	private static final int ROW_H = 12;
 	private static final int MARGIN = 4;
 	private static final int BAR_W = 2;
@@ -72,6 +69,7 @@ public class ArrayListHud extends HudModule {
 	private final List<Row> rows = new ArrayList<>();
 	private int builtModules = -1;
 	private int builtSettings = -1;
+	private int builtSize = -1;
 
 	public ArrayListHud() {
 		super("ArrayList", "Zeigt die Namen aller aktiven Module, standardmäßig oben rechts.", 1.0, 0.0);
@@ -154,15 +152,19 @@ public class ArrayListHud extends HudModule {
 	}
 
 	/** Jeder Buchstabe bekommt seine eigene Farbe zwischen Haupt- und Zweitfarbe. */
-	private static Component gradient(String text, Style style) {
+	private static Component gradient(String text) {
 		MutableComponent result = Component.empty();
 		int[] letters = text.codePoints().toArray();
 		for (int i = 0; i < letters.length; i++) {
 			float t = letters.length < 2 ? 0f : i / (float) (letters.length - 1);
 			int color = Theme.mix(Theme.accent(), Theme.accentSecondary(0f), t) & 0xFFFFFF;
-			result.append(Component.literal(Character.toString(letters[i])).withStyle(style.withColor(color)));
+			result.append(Component.literal(Character.toString(letters[i])).withStyle(Style.EMPTY.withColor(color)));
 		}
 		return result;
+	}
+
+	private Font listFont() {
+		return font.is("Modern") ? ClientFont.modern() : mc.font;
 	}
 
 	private void rebuildRows() {
@@ -171,12 +173,12 @@ public class ArrayListHud extends HudModule {
 				rows.add(new Row(m));
 			}
 		}
-		Style style = font.is("Modern") ? MODERN : Style.EMPTY;
+		Font listFont = listFont();
 		for (Row row : rows) {
 			row.listed = isListed(row.module);
-			row.name = textColor.is("Verlauf") && !Modules.CLICK_GUI.rainbow.isOn() ? gradient(row.module.getTitle(), style)
-				: Component.literal(row.module.getTitle()).withStyle(style);
-			row.width = mc.font.width(row.name) + 10 + BAR_W;
+			row.name = textColor.is("Verlauf") && !Modules.CLICK_GUI.rainbow.isOn() ? gradient(row.module.getTitle())
+				: Component.literal(row.module.getTitle());
+			row.width = listFont.width(row.name) + 10 + BAR_W;
 		}
 		rows.sort(Comparator.comparingInt((Row row) -> row.width).reversed().thenComparing(row -> row.module.getName()));
 	}
@@ -188,8 +190,9 @@ public class ArrayListHud extends HudModule {
 
 	@Override
 	protected void draw(GuiGraphicsExtractor g, int x, int y, float partialTicks) {
-		Font mcFont = mc.font;
-		if (builtModules != ModuleRunner.version() || builtSettings != Setting.version()) {
+		Font listFont = listFont();
+		if (builtModules != ModuleRunner.version() || builtSettings != Setting.version() || builtSize != ClientFont.size()) {
+			builtSize = ClientFont.size();
 			builtModules = ModuleRunner.version();
 			builtSettings = Setting.version();
 			rebuildRows();
@@ -251,7 +254,7 @@ public class ArrayListHud extends HudModule {
 				case "Welle" -> Theme.wave(i * 0.07f);
 				default -> Theme.TEXT;
 			};
-			g.text(mcFont, row.name, right ? x1 + 5 : x1 + BAR_W + 5, top + 2, Theme.fade(color, shown),
+			g.text(listFont, row.name, right ? x1 + 5 : x1 + BAR_W + 5, top + 2, Theme.fade(color, shown),
 				font.is("Minecraft"));
 		}
 		width = widest + MARGIN;

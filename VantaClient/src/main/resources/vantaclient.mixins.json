@@ -18,6 +18,7 @@
     "FluidRendererMixin",
     "FogRendererMixin",
     "FontAccessor",
+    "FontTextureMixin",
     "GameRendererMixin",
     "GuiMixin",
     "HandViewMixin",

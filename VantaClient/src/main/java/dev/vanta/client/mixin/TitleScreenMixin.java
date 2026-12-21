@@ -27,7 +27,7 @@ public abstract class TitleScreenMixin {
 		int size = Math.min(120, buttons - 30);
 		int y = Math.max(2, (buttons - size - 24) / 2);
 		Draw.logo(g, (width - size) / 2, y, size, Theme.fade(0xFFFFFFFF, alpha));
-		Font font = ClientFont.get();
+		Font font = ClientFont.get(1.5f);
 		String name = VantaClient.NAME.toUpperCase();
 		g.pose().pushMatrix();
 		g.pose().translate(width / 2f, y + size + 2);

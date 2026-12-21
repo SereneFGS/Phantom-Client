@@ -313,7 +313,7 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
-	private final Font font = ClientFont.get();
+	private Font font = ClientFont.get();
 	private final List<Hit> hits = new ArrayList<>();
 
 	// ---------------------------------------------------------------- Interaktionszustand
@@ -389,6 +389,7 @@ public class ClickGuiScreen extends Screen {
 			}
 		}
 		viewScale = wanted / (float) current;
+		font = ClientFont.get(viewScale);
 		viewW = Math.round(width / viewScale);
 		viewH = Math.round(height / viewScale);
 	}

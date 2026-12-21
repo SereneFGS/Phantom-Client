@@ -1,5 +1,6 @@
 package dev.vanta.client.gui;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -20,7 +21,11 @@ public final class Draw {
 	private static final Identifier RINGS = Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/rings.png");
 	private static final Identifier GLOW = Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/glow.png");
 	private static final Identifier SMOKE = Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/smoke.png");
-	private static final Identifier LOGO = Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/logo.png");
+	/** Dieselben Symbole doppelt so groß, für hohe GUI-Größen. */
+	private static final Identifier ICONS_LARGE = Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/icons_large.png");
+	private static final int[] LOGO_SIZES = {128, 256, 512, 1024};
+	private static final Identifier[] LOGOS = java.util.Arrays.stream(LOGO_SIZES)
+		.mapToObj(size -> Identifier.fromNamespaceAndPath(VantaClient.MOD_ID, "textures/gui/logo_" + size + ".png")).toArray(Identifier[]::new);
 	private static final int RING_COUNT = 10;
 	private static final int ROUND_SIZE = 64;
 	private static final int ICON_SIZE = 48;
@@ -35,8 +40,15 @@ public final class Draw {
 		if ((color >>> 24) == 0) {
 			return;
 		}
-		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, icon.ordinal() * ICON_SIZE, 0, size, size, ICON_SIZE, ICON_SIZE,
+		Identifier texture = pixels(g, size) > ICON_SIZE ? ICONS_LARGE : ICONS;
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, icon.ordinal() * ICON_SIZE, 0, size, size, ICON_SIZE, ICON_SIZE,
 			Icon.values().length * ICON_SIZE, ICON_SIZE, color);
+	}
+
+	/** So viele echte Bildschirm-Pixel ist diese Länge breit. */
+	private static float pixels(GuiGraphicsExtractor g, int size) {
+		float scale = (float) Math.hypot(g.pose().m00(), g.pose().m01());
+		return size * scale * Minecraft.getInstance().getWindow().getGuiScale();
 	}
 
 	/** Pfeil nach unten, um turn (0..1) nach rechts gedreht. */
@@ -148,9 +160,14 @@ public final class Draw {
 		}
 	}
 
-	/** Das große Logo ohne Kachel, quadratisch. */
+	/** Das große Logo ohne Kachel, quadratisch. Nimmt das kleinste Bild, das nicht vergrößert werden muss. */
 	public static void logo(GuiGraphicsExtractor g, int x, int y, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0, 0, size, size, 512, 512, 512, 512, color);
+		int i = 0;
+		while (i < LOGOS.length - 1 && LOGO_SIZES[i] < pixels(g, size)) {
+			i++;
+		}
+		int full = LOGO_SIZES[i];
+		g.blit(RenderPipelines.GUI_TEXTURED, LOGOS[i], x, y, 0, 0, size, size, full, full, full, full, color);
 	}
 
 	/** Zwei Lagen Rauch, die langsam aneinander vorbeiziehen. Aus im FPS-Modus und bei ClickGUI → Rauch. */
@@ -160,8 +177,8 @@ public final class Draw {
 		}
 		float seconds = (System.currentTimeMillis() % 3_600_000L) / 1000f;
 		int size = Math.max(width, height);
-		smokeLayer(g, width, height, Math.round(size * 1.3f), seconds * 0.006f, seconds * 0.010f, strength * 0.34f);
-		smokeLayer(g, width, height, Math.round(size * 0.8f), 0.4f - seconds * 0.008f, seconds * 0.005f, strength * 0.16f);
+		smokeLayer(g, width, height, Math.round(size * 1.1f), seconds * 0.006f, seconds * 0.010f, strength * 0.34f);
+		smokeLayer(g, width, height, Math.round(size * 0.75f), 0.4f - seconds * 0.008f, seconds * 0.005f, strength * 0.16f);
 	}
 
 	private static void smokeLayer(GuiGraphicsExtractor g, int width, int height, int size, float u, float v, float alpha) {
