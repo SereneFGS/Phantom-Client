@@ -43,6 +43,9 @@ abstract class MenuScreen extends Screen {
 	private final int maxHeight;
 	private final int rowHeight;
 	private float scroll;
+	private final ScrollBar bar = new ScrollBar();
+	private int mouseX;
+	private int mouseY;
 	protected String tooltip = "";
 	/** Rahmen des Fensters. */
 	protected int x1, y1, x2, y2;
@@ -88,6 +91,8 @@ abstract class MenuScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTicks) {
 		hits.clear();
+		mouseX = mx;
+		mouseY = my;
 		tooltip = "";
 		int w = Math.min(maxWidth, width - 16);
 		int h = Math.min(maxHeight, height - 16);
@@ -96,6 +101,7 @@ abstract class MenuScreen extends Screen {
 		x2 = x1 + w;
 		y2 = y1 + h;
 		Draw.card(g, x1, y1, x2, y2, 8, Theme.TOOLTIP, 1f);
+		bar.layout(0, 0, 0, 0, 0); // nicht jeder Inhalt hat eine Liste
 		drawContent(g, mx, my);
 		if (!tooltip.isEmpty()) {
 			g.guiRenderState.up();
@@ -182,6 +188,11 @@ abstract class MenuScreen extends Screen {
 		int h = bottom - top;
 		int hidden = Math.max(0, count * rowHeight - h);
 		scroll = Math.clamp(scroll, 0, hidden);
+		bar.layout(x2, top, h, h + hidden, scroll);
+		if (bar.isHeld()) {
+			scroll = bar.scrollAt(mouseY);
+		}
+		bar.layout(x2, top, h, h + hidden, scroll);
 		g.enableScissor(x1, top, x2, bottom);
 		for (int i = 0; i < count; i++) {
 			int y = top + i * rowHeight - Math.round(scroll);
@@ -191,11 +202,7 @@ abstract class MenuScreen extends Screen {
 			}
 		}
 		g.disableScissor();
-		if (hidden > 0) {
-			int bar = Math.max(12, h * h / (h + hidden));
-			int y = top + Math.round((h - bar) * scroll / hidden);
-			g.fill(x2 - 4, y, x2 - 2, y + bar, Theme.withAlpha(Theme.accent(), 0xA0));
-		}
+		bar.draw(g, mouseX, mouseY, 1f);
 	}
 
 	protected void scrollToTop() {
@@ -205,6 +212,11 @@ abstract class MenuScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (event.button() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+			if (bar.contains(event.x(), event.y())) {
+				bar.press(event.y());
+				scroll = bar.scrollAt(event.y());
+				return true;
+			}
 			for (Hit hit : List.copyOf(hits)) {
 				if (hit.contains(event.x(), event.y())) {
 					hit.action().run();
@@ -213,6 +225,12 @@ abstract class MenuScreen extends Screen {
 			}
 		}
 		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		bar.release();
+		return super.mouseReleased(event);
 	}
 
 	@Override

@@ -81,6 +81,7 @@ public class ClickGuiScreen extends Screen {
 		float scroll;
 		/** Angezeigter Scrollstand, läuft scroll weich hinterher. */
 		float shownScroll;
+		final ScrollBar bar = new ScrollBar();
 		float hover;
 		int visibleTop;
 		int visibleBottom;
@@ -255,7 +256,7 @@ public class ClickGuiScreen extends Screen {
 
 	/**
 	 * So hoch darf der Inhalt eines Panels höchstens werden: so viele Zeilen wie unter ClickGUI → Panel-Höhe
-	 * eingestellt, aber nie über den unteren Bildschirmrand hinaus. Der Rest wird mit dem Mausrad gescrollt.
+	 * eingestellt, aber nie über den unteren Bildschirmrand hinaus. Der Rest wird mit dem Mausrad oder am Balken gescrollt.
 	 */
 	private static int maxContentHeight(int y, int screenH) {
 		int screenLimit = Math.max(ROW_H, screenH - (y + HEADER_H) - 24);
@@ -302,7 +303,7 @@ public class ClickGuiScreen extends Screen {
 	// ---------------------------------------------------------------- Hitboxen des letzten Frames
 
 	private enum HitType {
-		BLOCK, HEADER, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, RESET, SEARCH,
+		BLOCK, HEADER, SCROLL, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, RESET, SEARCH,
 		EDIT_HUD, PACKS, PROFILES, KEYBINDS, INTRO
 	}
 
@@ -336,6 +337,8 @@ public class ClickGuiScreen extends Screen {
 	private int dragOffX;
 	private int dragOffY;
 
+	/** Panel, dessen Scrollbalken gerade gezogen wird. */
+	private Panel scrolling;
 	private NumberSetting activeSlider;
 	private ColorSetting activeColor;
 	private int activeChannel;
@@ -364,6 +367,7 @@ public class ClickGuiScreen extends Screen {
 	public ClickGuiScreen() {
 		super(Component.literal(VantaClient.NAME));
 		ensurePanels();
+		ORDER.forEach(p -> p.bar.release()); // falls das Menü mitten im Ziehen zuging
 	}
 
 	@Override
@@ -557,10 +561,13 @@ public class ClickGuiScreen extends Screen {
 			return;
 		}
 
+		p.bar.layout(x + W, top, visible, visible + maxScroll, p.shownScroll);
+		// Am Balken soll die Zeile daneben nicht aufleuchten und keinen Hinweis zeigen
+		int rowMx = scrolling != null || p.bar.contains(mx, my) ? -1 : mx;
 		g.enableScissor(x, top, x + W, bottom);
 		int cy = top - Math.round(p.shownScroll);
 		for (Module m : modules) {
-			cy = drawModule(g, p, m, x, cy, top, bottom, mx, my, speed, fade);
+			cy = drawModule(g, p, m, x, cy, top, bottom, rowMx, my, speed, fade);
 		}
 		if (modules.isEmpty()) {
 			g.text(font, Lang.tr("Stern anklicken"), x + 9, top + 5, Theme.fade(Theme.TEXT_MUTED, fade), false);
@@ -568,9 +575,8 @@ public class ClickGuiScreen extends Screen {
 		g.disableScissor();
 
 		if (maxScroll > 0) {
-			int barH = Math.max(12, Math.round(visible * visible / (float) content));
-			int barY = top + Math.round((visible - barH) * (p.shownScroll / maxScroll));
-			Draw.roundRect(g, x + W - 3, barY, x + W - 1, barY + barH, 1, Theme.fade(0x58FFFFFF, fade));
+			p.bar.draw(g, scrolling == null || scrolling == p ? mx : -1, my, fade);
+			hits.add(new Hit(HitType.SCROLL, x + W - ScrollBar.GRAB_W, top, x + W, bottom, p, null, null, 0));
 		}
 	}
 
@@ -1008,7 +1014,7 @@ public class ClickGuiScreen extends Screen {
 		if (tooltip == null || tooltip.isEmpty() || Modules.CLICK_GUI == null || !Modules.CLICK_GUI.descriptions.isOn()) {
 			return;
 		}
-		if (dragging != null || activeSlider != null || activeColor != null) {
+		if (dragging != null || scrolling != null || activeSlider != null || activeColor != null) {
 			return;
 		}
 		MenuScreen.drawTooltip(g, font, tooltip, mx, my, viewW, viewH);
@@ -1081,6 +1087,10 @@ public class ClickGuiScreen extends Screen {
 			dragging.setHome(Math.clamp(mx - dragOffX, -W / 2, viewW - W / 2),
 				Math.clamp(my - dragOffY, 0, viewH - HEADER_H));
 		}
+		if (scrolling != null) {
+			// Ohne Nachlauf, sonst hinkt der Balken der Maus hinterher
+			scrolling.scroll = scrolling.shownScroll = scrolling.bar.scrollAt(my);
+		}
 		if (activeSlider != null && sliderX2 > sliderX1) {
 			activeSlider.setPercent((mx - sliderX1) / (double) (sliderX2 - sliderX1));
 		}
@@ -1142,6 +1152,13 @@ public class ClickGuiScreen extends Screen {
 							}
 						}
 					}
+				}
+			}
+			case SCROLL -> {
+				if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+					scrolling = hit.panel();
+					scrolling.bar.press(my);
+					updateDrags((int) mx, (int) my);
 				}
 			}
 			case MODULE -> {
@@ -1241,6 +1258,10 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
+		if (scrolling != null) {
+			scrolling.bar.release();
+			scrolling = null;
+		}
 		activeSlider = null;
 		activeColor = null;
 		return super.mouseReleased(event);
