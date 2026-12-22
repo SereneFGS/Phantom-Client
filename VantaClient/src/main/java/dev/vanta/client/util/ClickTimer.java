@@ -25,16 +25,22 @@ public final class ClickTimer {
 		credit = 0;
 	}
 
-	/** Jeden Tick aufrufen. true = jetzt klicken. */
+	/**
+	 * Jeden Tick aufrufen. true = jetzt klicken.
+	 *
+	 * Der Rest nach einem Klick bleibt stehen. Würde er verworfen, käme man bei 12 CPS nur auf 10 (alle 2 Ticks) und bei
+	 * 8 CPS nur auf 6,7 (alle 3 Ticks).
+	 */
 	public boolean tick() {
 		if (cps <= 0) {
 			cps = roll();
 		}
-		credit = Math.min(credit + cps / 20.0, 1.0);
+		// Höchstens ein Klick Vorrat, sonst kommen nach einer Pause zwei Klicks auf einmal
+		credit = Math.min(credit + cps / 20.0, 2.0);
 		if (credit < 1.0) {
 			return false;
 		}
-		credit = 0;
+		credit = Math.min(credit - 1.0, 1.0);
 		cps = roll();
 		return true;
 	}
@@ -48,6 +54,7 @@ public final class ClickTimer {
 	}
 
 	private double roll() {
-		return low() == high() ? low() : ThreadLocalRandom.current().nextDouble(low(), high());
+		// Beide Grenzen eingeschlossen, sonst würde "Max CPS" nie ganz erreicht
+		return low() == high() ? low() : low() + ThreadLocalRandom.current().nextDouble() * (high() - low());
 	}
 }

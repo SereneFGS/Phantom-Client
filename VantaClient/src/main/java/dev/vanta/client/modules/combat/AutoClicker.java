@@ -14,6 +14,7 @@ import dev.vanta.client.module.Modules;
 import dev.vanta.client.setting.BoolSetting;
 import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
+import dev.vanta.client.util.ClickCounter;
 import dev.vanta.client.util.ClickTimer;
 import dev.vanta.client.util.Gear;
 import dev.vanta.client.util.Smash;
@@ -61,7 +62,11 @@ public class AutoClicker extends Module {
 		}
 		if (right.isOn() && mc.options.keyUse.isDown()) {
 			// Minecraft klickt gleich selbst, sobald keine Wartezeit mehr übrig ist
-			((MinecraftAccessor) mc).vanta$setRightClickDelay(rightClicks.tick() ? 0 : 2);
+			boolean click = rightClicks.tick();
+			((MinecraftAccessor) mc).vanta$setRightClickDelay(click ? 0 : 2);
+			if (click) {
+				ClickCounter.click(1); // für die CPS-Anzeige, echte Tastendrücke zählt der MouseHandlerMixin
+			}
 		}
 		if (left.isOn() && mc.options.keyAttack.isDown()
 			&& Gear.matches(weapon.get(), mc.player.getMainHandItem())) {
@@ -91,5 +96,6 @@ public class AutoClicker extends Module {
 		}
 		mc.gameMode.attack(mc.player, target);
 		mc.player.swing(InteractionHand.MAIN_HAND);
+		ClickCounter.click(0);
 	}
 }
