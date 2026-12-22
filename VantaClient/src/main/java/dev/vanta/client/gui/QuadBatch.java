@@ -2,6 +2,7 @@ package dev.vanta.client.gui;
 
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Matrix3x2f;
 
 import dev.vanta.client.VantaClient;
 
@@ -142,6 +143,7 @@ public final class QuadBatch implements GuiElementRenderState {
 	/** Übergibt alles an Minecraft: erst die Flächen, darüber die Texte. */
 	public void end(GuiGraphicsExtractor g) {
 		if (size > 0) {
+			applyPose(g.pose());
 			AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(TEXTURE);
 			texture = TextureSetup.singleTexture(t.getTextureView(), t.getSampler());
 			bounds = new ScreenRectangle(0, 0, g.guiWidth(), g.guiHeight());
@@ -155,6 +157,23 @@ public final class QuadBatch implements GuiElementRenderState {
 			g.text(font, text[i], 0, 0, textColor[i], textShadow[i]);
 			g.pose().popMatrix();
 			text[i] = null;
+		}
+	}
+
+	/**
+	 * Die Flächen gehen ohne Matrix an Minecraft. Verschiebung und Skalierung (z. B. "Größe" eines HUD-Elements) werden
+	 * deshalb hier einmal in die Koordinaten eingerechnet. Drehungen kommen im HUD nicht vor.
+	 */
+	private void applyPose(Matrix3x2f m) {
+		if (m.m00() == 1f && m.m11() == 1f && m.m20() == 0f && m.m21() == 0f) {
+			return;
+		}
+		for (int n = 0; n < size; n++) {
+			int i = n * 8;
+			pos[i] = pos[i] * m.m00() + m.m20();
+			pos[i + 1] = pos[i + 1] * m.m11() + m.m21();
+			pos[i + 2] = pos[i + 2] * m.m00() + m.m20();
+			pos[i + 3] = pos[i + 3] * m.m11() + m.m21();
 		}
 	}
 

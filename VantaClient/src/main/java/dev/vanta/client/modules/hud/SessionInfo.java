@@ -98,8 +98,8 @@ public class SessionInfo extends HudModule {
 		panel(g, x + 2, y + 2, w, h);
 		int ty = y + 6;
 		for (String[] row : rows) {
-			g.text(font, row[0], x + 7, ty, Theme.TEXT_DIM, true);
-			g.text(font, row[1], x + 2 + w - 5 - font.width(row[1]), ty, Theme.TEXT, true);
+			g.text(font, row[0], x + 7, ty, Theme.TEXT_DIM, shadow());
+			g.text(font, row[1], x + 2 + w - 5 - font.width(row[1]), ty, textColor(), shadow());
 			ty += 11;
 		}
 		width = w + 4;

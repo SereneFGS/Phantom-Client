@@ -36,12 +36,12 @@ public class DirectionHud extends HudModule {
 			if (major) {
 				String label = LABELS[deg / 45];
 				int color = label.equals("N") ? 0xFFFF5252 : Theme.TEXT;
-				g.text(font, label, tx - font.width(label) / 2, y0 + 8, color, true);
+				g.text(font, label, tx - font.width(label) / 2, y0 + 8, color, shadow());
 			}
 		}
 		g.fill(cx, y0 + 1, cx + 1, y0 + h, Theme.accent());
 		String degText = Math.round(heading) % 360 + "\u00b0";
-		g.text(font, degText, x0 + W - font.width(degText) - 3, y0 + 13, Theme.TEXT_DIM, true);
+		g.text(font, degText, x0 + W - font.width(degText) - 3, y0 + 13, Theme.TEXT_DIM, shadow());
 		width = W + 4;
 		height = h + 4;
 	}

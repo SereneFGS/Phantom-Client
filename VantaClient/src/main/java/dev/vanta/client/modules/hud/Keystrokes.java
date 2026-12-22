@@ -18,6 +18,7 @@ import dev.vanta.client.util.ClickCounter;
 public class Keystrokes extends HudModule {
 	public final BoolSetting mouse = add(new BoolSetting("Maustasten", "LMB/RMB mit CPS anzeigen.", true));
 	public final BoolSetting space = add(new BoolSetting("Leertaste", "Auch die Leertaste anzeigen.", true));
+	public final BoolSetting glow = add(new BoolSetting("Leuchten", "Gedrückte Tasten leuchten in der Akzentfarbe.", true));
 
 	private final Map<String, Float> press = new HashMap<>();
 
@@ -30,9 +31,13 @@ public class Keystrokes extends HudModule {
 		float p = Draw.approach(press.getOrDefault(id, 0f), down ? 1f : 0f, HudRenderer.frameSeconds(), 20f);
 		press.put(id, p);
 
-		boxes.round(x, y, x + w, y + h, 4, Theme.mix(Theme.HUD_BOX, 0xD0F2F2F2, p));
+		if (glow.isOn() && p > 0.01f) {
+			boxes.round(x - 2, y - 2, x + w + 2, y + h + 2, 6, Theme.withAlpha(Theme.accent(), Math.round(0x50 * p)));
+		}
+		boxes.round(x, y, x + w, y + h, 4, Theme.mix(boxColor(), 0xD0F2F2F2, p));
 		// Gedrückt: helle Taste mit dunkler Schrift
-		boxes.text(label, x + (w - font.width(label) + 1) / 2, y + (h - 7) / 2, 1f, Theme.mix(Theme.TEXT, 0xFF101010, p), p < 0.5f);
+		boxes.text(label, x + (w - font.width(label) + 1) / 2, y + (h - 7) / 2, 1f, Theme.mix(textColor(), 0xFF101010, p),
+			shadow() && p < 0.5f);
 	}
 
 	private static boolean down(KeyMapping k) {

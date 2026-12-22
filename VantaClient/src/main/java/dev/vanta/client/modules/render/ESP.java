@@ -29,6 +29,7 @@ import dev.vanta.client.module.Modules;
 import dev.vanta.client.gui.LabelText;
 import dev.vanta.client.gui.QuadBatch;
 import dev.vanta.client.modules.client.Performance;
+import dev.vanta.client.modules.combat.AntiBot;
 
 public class ESP extends Module {
 	private static final int NEAR_COLOR = 0xFFFF3B3B;
@@ -116,8 +117,8 @@ public class ESP extends Module {
 		if (entity.distanceToSqr(mc.player) > range.get() * range.get()) {
 			return false;
 		}
-		if (entity instanceof Player) {
-			return players.isOn();
+		if (entity instanceof Player player) {
+			return players.isOn() && (!AntiBot.isBot(player) || AntiBot.showsInEsp());
 		}
 		if (entity instanceof Enemy) {
 			return monsters.isOn();
@@ -135,6 +136,9 @@ public class ESP extends Module {
 	public int getColor(Entity entity) {
 		if (!isTarget(entity)) {
 			return 0;
+		}
+		if (entity instanceof Player player && AntiBot.isBot(player)) {
+			return AntiBot.espColor(); // nur erreichbar, wenn AntiBot Bots mit eigener Farbe zeigt
 		}
 		if (colorMode.is("Entfernung")) {
 			double dist = Math.sqrt(entity.distanceToSqr(mc.player));

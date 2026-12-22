@@ -124,7 +124,23 @@ public class AutoTotem extends Module {
 		pause = PAUSE_TICKS;
 	}
 
+	/** Für AutoDoubleHand: Verschiebt AutoTotem gerade ein Totem oder gleich eins? */
+	public boolean isBusy() {
+		if (!isEnabled() || !inGame()) {
+			return false;
+		}
+		if (pause > 0) {
+			return true;
+		}
+		return !mc.player.getOffhandItem().is(Items.TOTEM_OF_UNDYING) && wantsTotem();
+	}
+
+	/** Totem, das nicht gerade AutoDoubleHand in der Haupthand hält (das schützt dort schon). */
 	private static boolean isTotem(ItemStack stack) {
-		return stack.is(Items.TOTEM_OF_UNDYING);
+		if (!stack.is(Items.TOTEM_OF_UNDYING)) {
+			return false;
+		}
+		int reserved = AutoDoubleHand.reservedSlot();
+		return reserved < 0 || stack != mc.player.getInventory().getItem(reserved);
 	}
 }

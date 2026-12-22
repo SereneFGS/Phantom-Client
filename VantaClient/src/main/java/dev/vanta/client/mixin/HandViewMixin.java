@@ -31,6 +31,9 @@ public abstract class HandViewMixin {
 		if (Modules.HAND_VIEW != null && Modules.HAND_VIEW.isEnabled()) {
 			Modules.HAND_VIEW.apply(poseStack, hand);
 		}
+		if (Modules.LOW_SHIELD != null) {
+			Modules.LOW_SHIELD.apply(poseStack, player, hand, itemStack);
+		}
 	}
 
 	@Inject(method = "renderArmWithItem",

@@ -32,11 +32,19 @@ public class SafeWalk extends Module {
 			|| Modules.SCAFFOLD.isEnabled()) {
 			return false;
 		}
+		return !mc.options.keyJump.isDown() && nearEdge(player, 0.05);
+	}
+
+	/**
+	 * Geht es im nächsten Schritt in Laufrichtung nach unten? {@code ahead} = so viele Blöcke wird zusätzlich zum Tempo
+	 * vorausgeschaut. Auch für FastBridge.
+	 */
+	public static boolean nearEdge(LocalPlayer player, double ahead) {
 		Vec3 direction = Rotations.moveDirection();
-		if (direction == null || mc.options.keyJump.isDown()) {
+		if (direction == null) {
 			return false;
 		}
-		double step = 0.05 + Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
+		double step = ahead + Math.hypot(player.getX() - player.xo, player.getZ() - player.zo);
 		AABB next = player.getBoundingBox().move(direction.x * step, 0, direction.z * step);
 		return mc.level.noCollision(player, next.expandTowards(0, -player.maxUpStep(), 0).move(0, -0.01, 0))
 			&& mc.level.noCollision(player, next);

@@ -29,7 +29,9 @@ public abstract class KeyboardInputMixin extends ClientInput {
 			keyPresses = fixed;
 			moveVector = Rotations.moveVector(fixed);
 		}
-		if (!keyPresses.shift() && ModuleRunner.ask(Modules.SAFE_WALK, false, m -> m.shouldSneak(player))) {
+		// FastBridge zuerst fragen: Es zählt seine Schleich-Ticks bei jedem Aufruf herunter.
+		boolean bridge = ModuleRunner.ask(Modules.FAST_BRIDGE, false, m -> m.shouldSneak(player));
+		if (!keyPresses.shift() && (bridge || ModuleRunner.ask(Modules.SAFE_WALK, false, m -> m.shouldSneak(player)))) {
 			keyPresses = new Input(keyPresses.forward(), keyPresses.backward(), keyPresses.left(), keyPresses.right(),
 				keyPresses.jump(), true, keyPresses.sprint());
 		}

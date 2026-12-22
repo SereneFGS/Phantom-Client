@@ -10,6 +10,11 @@ import dev.vanta.client.modules.client.NotificationsModule;
 import dev.vanta.client.modules.client.Performance;
 import dev.vanta.client.modules.combat.AimAssist;
 import dev.vanta.client.modules.combat.AntiBot;
+import dev.vanta.client.modules.combat.AutoDoubleHand;
+import dev.vanta.client.modules.ghost.FastBridge;
+import dev.vanta.client.modules.ghost.KnockbackDelay;
+import dev.vanta.client.modules.render.LowFire;
+import dev.vanta.client.modules.render.LowShield;
 import dev.vanta.client.modules.combat.AutoShieldBreak;
 import dev.vanta.client.modules.combat.BackTrack;
 import dev.vanta.client.modules.combat.BowAimbot;
@@ -50,6 +55,13 @@ import dev.vanta.client.modules.combat.Offhand;
 import dev.vanta.client.modules.combat.Reach;
 import dev.vanta.client.modules.combat.Velocity;
 import dev.vanta.client.modules.hud.ArmorHud;
+import dev.vanta.client.modules.hud.ClockHud;
+import dev.vanta.client.modules.hud.CoordsHud;
+import dev.vanta.client.modules.hud.CpsHud;
+import dev.vanta.client.modules.hud.FpsHud;
+import dev.vanta.client.modules.hud.PingHud;
+import dev.vanta.client.modules.hud.SpeedHud;
+import dev.vanta.client.modules.utility.SetWaypoint;
 import dev.vanta.client.modules.hud.ComboCounter;
 import dev.vanta.client.modules.hud.Hitmarker;
 import dev.vanta.client.modules.hud.ReachDisplay;
@@ -191,6 +203,11 @@ public final class Modules {
 	public static ArrayListHud ARRAY_LIST;
 	public static CleanHud CLEAN_HUD;
 	public static BlockSearch BLOCK_SEARCH;
+	public static FastBridge FAST_BRIDGE;
+	public static KnockbackDelay KNOCKBACK_DELAY;
+	public static AutoDoubleHand AUTO_DOUBLE_HAND;
+	public static LowFire LOW_FIRE;
+	public static LowShield LOW_SHIELD;
 
 	public static void init() {
 		if (!ALL.isEmpty()) {
@@ -219,6 +236,10 @@ public final class Modules {
 		HIT_THROUGH_WEBS = register(new HitThroughWebs());
 		BOW_AIMBOT = register(new BowAimbot());
 		register(new BowSpam());
+		AUTO_DOUBLE_HAND = register(new AutoDoubleHand());
+
+		FAST_BRIDGE = register(new FastBridge());
+		KNOCKBACK_DELAY = register(new KnockbackDelay());
 
 		ENTITY_ESP = register(new ESP());
 		WALLHACK = register(new Wallhack());
@@ -244,6 +265,8 @@ public final class Modules {
 		PARTICLES = register(new Particles());
 		HAND_VIEW = register(new HandView());
 		NO_FOG = register(new NoFog());
+		LOW_FIRE = register(new LowFire());
+		LOW_SHIELD = register(new LowShield());
 
 		FLY = register(new Fly());
 		SPRINT = register(new Sprint());
@@ -299,6 +322,7 @@ public final class Modules {
 		register(new AutoRespawn());
 		register(new AntiAFK());
 		register(new DeathPoint());
+		register(new SetWaypoint());
 		register(new DurabilityWarning());
 		register(new EffectWarning());
 		POP_COUNTER = register(new PopCounter());
@@ -322,6 +346,12 @@ public final class Modules {
 		register(new Radar());
 		register(new DirectionHud());
 		register(new SessionInfo());
+		register(new FpsHud());
+		register(new CpsHud());
+		register(new PingHud());
+		register(new CoordsHud());
+		register(new SpeedHud());
+		register(new ClockHud());
 
 		CLICK_GUI = register(new ClickGuiModule());
 		PERFORMANCE = register(new Performance());

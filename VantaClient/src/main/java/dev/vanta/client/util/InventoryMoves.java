@@ -71,6 +71,18 @@ public final class InventoryMoves {
 		return target;
 	}
 
+	/**
+	 * Holt einen Slot (9–35) in einen bestimmten Hotbar-Slot (0–8). Was dort lag, landet an seiner Stelle.
+	 * @return false, wenn gerade nicht geklickt werden darf
+	 */
+	public static boolean toHotbarSlot(int source, int hotbarSlot) {
+		if (!isPossible() || source < 9 || source > 35 || hotbarSlot < 0 || hotbarSlot > 8) {
+			return false;
+		}
+		swap(source, hotbarSlot);
+		return true;
+	}
+
 	private static void swap(int slot, int button) {
 		Minecraft mc = Minecraft.getInstance();
 		mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, Hotbar.menuSlot(slot), button,

@@ -4,6 +4,8 @@ import java.util.Locale;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,6 +26,7 @@ import dev.vanta.client.util.Lang;
 public class TargetHud extends HudModule {
 	public final BoolSetting onlyPlayers = add(new BoolSetting("Nur Spieler", "Nur bei Spielern anzeigen, nicht bei Mobs.", true));
 	public final BoolSetting armor = add(new BoolSetting("Rüstung", "Rüstung und Item des Gegners zeigen.", true));
+	public final BoolSetting head = add(new BoolSetting("Kopf", "Den Kopf des Gegners mit seinem Skin zeigen.", true));
 
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
 		EquipmentSlot.LEGS, EquipmentSlot.FEET};
@@ -79,15 +82,19 @@ public class TargetHud extends HudModule {
 		int px = x + 2;
 		int py = y + 2;
 		int alphaScale = Math.round(appear * 255);
-		Draw.roundRect(g, px, py, px + w, py + h, 4, Theme.fade(Theme.HUD_BOX, appear));
+		Draw.roundRect(g, px, py, px + w, py + h, 4, Theme.fade(boxColor(), appear));
 
-		// Initiale als "Kopf"
+		// Kopf mit Skin, bei Mobs die Initiale
 		String name = shown.getName().getString();
-		Draw.roundRect(g, px + 6, py + 5, px + 28, py + 27, 3, Theme.withAlpha(Theme.accent(), Math.round(0x90 * appear)));
-		String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
-		g.text(font, initial, px + 17 - font.width(initial) / 2, py + 12, Theme.withAlpha(Theme.textOn(Theme.accent()), alphaScale), false);
+		if (head.isOn() && shown instanceof AbstractClientPlayer player) {
+			PlayerFaceExtractor.extractRenderState(g, player.getSkin(), px + 6, py + 5, 22, Theme.withAlpha(0xFFFFFF, alphaScale));
+		} else {
+			Draw.roundRect(g, px + 6, py + 5, px + 28, py + 27, 3, Theme.withAlpha(Theme.accent(), Math.round(0x90 * appear)));
+			String initial = name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(Locale.ROOT);
+			g.text(font, initial, px + 17 - font.width(initial) / 2, py + 12, Theme.withAlpha(Theme.textOn(Theme.accent()), alphaScale), false);
+		}
 
-		g.text(font, name, px + 34, py + 5, Theme.withAlpha(0xFFFFFF, alphaScale), true);
+		g.text(font, name, px + 34, py + 5, Theme.withAlpha(textColor() & 0xFFFFFF, alphaScale), shadow());
 
 		double dist = Math.sqrt(shown.distanceToSqr(mc.player));
 		float myHealth = mc.player.getHealth() + mc.player.getAbsorptionAmount();

@@ -2,6 +2,7 @@ package dev.vanta.client.module;
 
 public enum Category {
 	COMBAT("Combat"),
+	GHOST("Ghost"),
 	RENDER("Render"),
 	MOVEMENT("Movement"),
 	PLAYER("Player"),

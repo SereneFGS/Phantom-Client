@@ -465,6 +465,7 @@ public class ClickGuiScreen extends Screen {
 		return switch (p.category) {
 			case null -> Draw.Icon.STAR;
 			case COMBAT -> Draw.Icon.COMBAT;
+			case GHOST -> Draw.Icon.VANTA;
 			case RENDER -> Draw.Icon.RENDER;
 			case MOVEMENT -> Draw.Icon.MOVEMENT;
 			case PLAYER -> Draw.Icon.PLAYER;

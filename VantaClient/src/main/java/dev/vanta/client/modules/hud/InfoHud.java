@@ -95,8 +95,8 @@ public class InfoHud extends HudModule {
 		}
 		int ly = py + 4;
 		for (String[] l : lines) {
-			g.text(font, l[0], px + 5, ly, Theme.TEXT_DIM, true);
-			g.text(font, l[1], px + 11 + labelW, ly, Theme.TEXT, true);
+			g.text(font, l[0], px + 5, ly, Theme.TEXT_DIM, shadow());
+			g.text(font, l[1], px + 11 + labelW, ly, textColor(), shadow());
 			ly += 10;
 		}
 

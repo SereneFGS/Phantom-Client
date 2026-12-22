@@ -43,4 +43,16 @@ public abstract class ConnectionMixin {
 			ci.cancel();
 		}
 	}
+
+	/** Knockback Delay: eigenen Rückstoß zurückhalten und später anwenden. */
+	@Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V",
+		at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/network/Connection;genericsFtw(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;)V",
+			shift = At.Shift.BEFORE),
+		cancellable = true, require = 0)
+	private void vanta$knockbackDelay(ChannelHandlerContext ctx, Packet<?> packet, CallbackInfo ci) {
+		if (!ci.isCancelled() && ModuleRunner.ask(Modules.KNOCKBACK_DELAY, false, m -> m.intercept(packet))) {
+			ci.cancel();
+		}
+	}
 }

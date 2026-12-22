@@ -45,7 +45,7 @@ public class TotemHud extends HudModule {
 			icon = new ItemStack(Items.TOTEM_OF_UNDYING);
 		}
 		g.item(icon, x + 4, y + 4);
-		g.text(font, text, x + 24, y + 8, accent, true);
+		g.text(font, text, x + 24, y + 8, accent, shadow());
 		width = w + 4;
 		height = h + 4;
 
@@ -55,7 +55,11 @@ public class TotemHud extends HudModule {
 				String warn = Lang.tr("KEIN TOTEM IN DER NEBENHAND");
 				int sw = g.guiWidth();
 				int sh = g.guiHeight();
-				g.text(font, warn, (sw - font.width(warn)) / 2, sh / 2 + 18, 0xFFFF5252, true);
+				// In der Bildschirmmitte, unabhängig von der Größe des Elements
+				g.pose().pushMatrix();
+				g.pose().identity();
+				g.text(font, warn, (sw - font.width(warn)) / 2, sh / 2 + 18, 0xFFFF5252, shadow());
+				g.pose().popMatrix();
 			}
 		}
 	}

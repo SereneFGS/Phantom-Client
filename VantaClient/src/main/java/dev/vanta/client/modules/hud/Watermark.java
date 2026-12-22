@@ -61,13 +61,13 @@ public class Watermark extends HudModule {
 
 		Draw.icon(g, Draw.Icon.VANTA, x + 5, y + 2, 13, Theme.accent());
 		int cx = x + 21;
-		g.text(font, first, cx, y + 5, Theme.TEXT, true);
+		g.text(font, first, cx, y + 5, textColor(), shadow());
 		cx += font.width(first) + 4;
 		g.text(font, second, cx, y + 5, Theme.mix(Theme.accent(), Theme.accentSecondary(0f), 0.5f), true);
 		cx += font.width(second) + 5;
 		for (String text : info) {
 			g.fill(cx, y + 4, cx + 1, y + h - 4, 0x38FFFFFF);
-			g.text(font, text, cx + 6, y + 5, Theme.TEXT_DIM, true);
+			g.text(font, text, cx + 6, y + 5, Theme.TEXT_DIM, shadow());
 			cx += 11 + font.width(text);
 		}
 

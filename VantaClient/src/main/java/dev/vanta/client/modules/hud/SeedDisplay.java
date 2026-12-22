@@ -51,8 +51,8 @@ public class SeedDisplay extends HudModule {
 		int w = font.width(label + value) + 10;
 		int h = 14;
 		panel(g, x + 2, y + 2, w, h);
-		g.text(font, label, x + 7, y + 5, Theme.TEXT_DIM, true);
-		g.text(font, value, x + 7 + font.width(label), y + 5, seed == null ? Theme.TEXT_MUTED : Theme.TEXT, true);
+		g.text(font, label, x + 7, y + 5, Theme.TEXT_DIM, shadow());
+		g.text(font, value, x + 7 + font.width(label), y + 5, seed == null ? Theme.TEXT_MUTED : textColor(), shadow());
 		width = w + 4;
 		height = h + 4;
 	}

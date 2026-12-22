@@ -62,9 +62,9 @@ public class PotionHud extends HudModule {
 		int ly = py + 4;
 		for (int i = 0; i < names.size(); i++) {
 			g.fill(px + 4, ly, px + 5, ly + 8, colors.get(i));
-			g.text(font, names.get(i), px + 8, ly, Theme.TEXT, true);
+			g.text(font, names.get(i), px + 8, ly, textColor(), shadow());
 			String t = times.get(i);
-			g.text(font, t, px + w - 4 - font.width(t), ly, Theme.TEXT_DIM, true);
+			g.text(font, t, px + w - 4 - font.width(t), ly, Theme.TEXT_DIM, shadow());
 			ly += 10;
 		}
 		width = w + 4;
