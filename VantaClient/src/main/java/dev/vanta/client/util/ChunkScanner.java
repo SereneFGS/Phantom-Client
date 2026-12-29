@@ -5,6 +5,7 @@ import dev.vanta.client.VantaClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -45,6 +46,8 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 
 	private final Predicate<BlockState> wanted;
 	private final Factory<T> factory;
+	/** So viele Funde derselben Blockart gibt es höchstens pro 16er-Würfel. */
+	private final int sameBlockLimit;
 
 	private final Map<Long, List<T>> results = new HashMap<>();
 	/** Gelesene und eingeplante Chunks. Was fehlt, wird als Nächstes gelesen. */
@@ -61,8 +64,14 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 	private boolean complete;
 
 	public ChunkScanner(Predicate<BlockState> wanted, Factory<T> factory) {
+		this(wanted, factory, Integer.MAX_VALUE);
+	}
+
+	/** @param sameBlockLimit begrenzt Massenblöcke wie Stein, die sonst den Speicher füllen: Funde pro Art und 16er-Würfel */
+	public ChunkScanner(Predicate<BlockState> wanted, Factory<T> factory, int sameBlockLimit) {
 		this.wanted = wanted;
 		this.factory = factory;
+		this.sameBlockLimit = sameBlockLimit;
 	}
 
 	/** Vergisst alles, z. B. wenn sich die Suchliste ändert. */
@@ -87,6 +96,11 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 
 	public Collection<List<T>> results() {
 		return results.values();
+	}
+
+	/** Funde pro Chunk, Schlüssel wie bei {@link ChunkPos#pack(int, int)}. */
+	public Map<Long, List<T>> byChunk() {
+		return results;
 	}
 
 	@Override
@@ -199,16 +213,19 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 		int baseX = chunk.getPos().getMinBlockX();
 		int baseZ = chunk.getPos().getMinBlockZ();
 		int minY = chunk.getMinY();
+		Map<Block, Integer> counts = new HashMap<>();
 		for (int i = 0; i < sections.length && started == generation; i++) {
 			LevelChunkSection section = sections[i];
 			if (section == null || section.hasOnlyAir() || !section.maybeHas(wanted)) {
 				continue;
 			}
+			counts.clear();
 			for (int y = 0; y < 16; y++) {
 				for (int z = 0; z < 16; z++) {
 					for (int x = 0; x < 16; x++) {
 						BlockState state = section.getBlockState(x, y, z);
-						if (wanted.test(state)) {
+						if (wanted.test(state) && (sameBlockLimit == Integer.MAX_VALUE
+							|| counts.merge(state.getBlock(), 1, Integer::sum) <= sameBlockLimit)) {
 							hits.add(factory.create(new BlockPos(baseX + x, minY + i * 16 + y, baseZ + z), state));
 						}
 					}

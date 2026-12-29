@@ -1216,7 +1216,9 @@ public class ClickGuiScreen extends Screen {
 			}
 			case LIST -> {
 				ListSetting list = (ListSetting) hit.setting();
-				if (!EXPANDED_LISTS.remove(list)) {
+				if (list.getWindow() != null) {
+					minecraft.setScreen(list.getWindow().apply(this));
+				} else if (!EXPANDED_LISTS.remove(list)) {
 					EXPANDED_LISTS.add(list);
 				}
 			}

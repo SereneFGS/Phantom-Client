@@ -1,5 +1,7 @@
 package dev.vanta.client.setting;
 
+import net.minecraft.client.gui.screens.Screen;
+
 import dev.vanta.client.util.Lang;
 
 import java.util.ArrayList;
@@ -8,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -24,6 +27,7 @@ public class ListSetting extends Setting<Set<String>> {
 	private final boolean multiple;
 	private final Supplier<List<Option>> options;
 	private final Set<String> favorites = new LinkedHashSet<>();
+	private UnaryOperator<Screen> window;
 
 	/**
 	 * @param multiple true = mehrere Einträge gleichzeitig, false = genau einer
@@ -34,6 +38,17 @@ public class ListSetting extends Setting<Set<String>> {
 		super(name, description, Set.copyOf(selected));
 		this.multiple = multiple;
 		this.options = options;
+	}
+
+	/** Für sehr lange Listen: Ein Klick öffnet dieses Fenster, statt die Liste aufzuklappen. Übergeben wird das ClickGUI. */
+	public ListSetting window(UnaryOperator<Screen> window) {
+		this.window = window;
+		return this;
+	}
+
+	/** null = die Liste klappt im ClickGUI auf */
+	public UnaryOperator<Screen> getWindow() {
+		return window;
 	}
 
 	/** Favoriten zuerst, sonst in normaler Reihenfolge. */

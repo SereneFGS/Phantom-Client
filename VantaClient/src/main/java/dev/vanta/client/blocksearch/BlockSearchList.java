@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -61,6 +62,15 @@ public final class BlockSearchList {
 		snapshot = Set.copyOf(IDS);
 		version++;
 		save();
+	}
+
+	/** Mehrere Blöcke auf einmal, damit nur einmal gespeichert und neu gesucht wird. */
+	public static void change(Collection<String> add, Collection<String> remove) {
+		boolean changed = IDS.removeAll(Set.copyOf(remove));
+		changed |= IDS.addAll(add);
+		if (changed) {
+			changed();
+		}
 	}
 
 	private static Identifier parse(String raw) {
