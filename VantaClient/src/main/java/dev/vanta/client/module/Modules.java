@@ -12,6 +12,7 @@ import dev.vanta.client.modules.combat.AimAssist;
 import dev.vanta.client.modules.combat.AntiBot;
 import dev.vanta.client.modules.combat.AutoDoubleHand;
 import dev.vanta.client.modules.ghost.FastBridge;
+import dev.vanta.client.modules.ghost.JumpReset;
 import dev.vanta.client.modules.ghost.KnockbackDelay;
 import dev.vanta.client.modules.render.LowFire;
 import dev.vanta.client.modules.render.LowShield;
@@ -116,6 +117,7 @@ import dev.vanta.client.modules.movement.LongJump;
 import dev.vanta.client.modules.movement.NoSlow;
 import dev.vanta.client.modules.movement.SafeWalk;
 import dev.vanta.client.modules.movement.Strafe;
+import dev.vanta.client.modules.movement.TridentBoost;
 import dev.vanta.client.modules.player.AutoBuild;
 import dev.vanta.client.modules.player.Scaffold;
 import dev.vanta.client.modules.player.AutoFarm;
@@ -205,6 +207,8 @@ public final class Modules {
 	public static BlockSearch BLOCK_SEARCH;
 	public static FastBridge FAST_BRIDGE;
 	public static KnockbackDelay KNOCKBACK_DELAY;
+	public static JumpReset JUMP_RESET;
+	public static TridentBoost TRIDENT_BOOST;
 	public static AutoDoubleHand AUTO_DOUBLE_HAND;
 	public static LowFire LOW_FIRE;
 	public static LowShield LOW_SHIELD;
@@ -240,6 +244,7 @@ public final class Modules {
 
 		FAST_BRIDGE = register(new FastBridge());
 		KNOCKBACK_DELAY = register(new KnockbackDelay());
+		JUMP_RESET = register(new JumpReset());
 
 		ENTITY_ESP = register(new ESP());
 		WALLHACK = register(new Wallhack());
@@ -282,6 +287,7 @@ public final class Modules {
 		HIGH_JUMP = register(new HighJump());
 		register(new Strafe());
 		register(new ElytraFly());
+		TRIDENT_BOOST = register(new TridentBoost());
 		register(new AntiVoid());
 		register(new FastLadder());
 		register(new EntitySpeed());

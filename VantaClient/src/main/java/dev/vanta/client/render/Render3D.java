@@ -201,9 +201,36 @@ public final class Render3D {
 		if ((argb >>> 24) == 0) {
 			return;
 		}
-		float d = 1.5f;
-		rel(lookX * d, lookY * d, lookZ * d, (float) (target.x - camX), (float) (target.y - camY),
-			(float) (target.z - camZ), argb, width, true);
+		tracer(target, lookX, lookY, lookZ, argb, width);
+	}
+
+	/**
+	 * Bis zu diesem Abstand vor der Kamera werden Linien durch Wände gezeichnet. Was weiter weg ist, rückt entlang
+	 * seiner Blickrichtung heran und liegt damit auf dem Bildschirm an derselben Stelle.
+	 */
+	private static final float FAR = 48f;
+	/** Abstand des Linienanfangs bei Zielen, die näher als das sind. */
+	private static final float TRACER_START = 1.5f;
+
+	/**
+	 * Beide Enden kommen in dieselbe Ebene vor der Kamera. Minecraft speichert die Richtung einer Linie nur auf etwa
+	 * 1 % genau. Läuft sie weit in die Tiefe, verdreht dieser Fehler ihr fernes Ende, und sie wird dort unsichtbar dünn
+	 * (ab etwa 70 Blöcken deutlich). In einer Ebene passiert das nicht, und die Sichtweite schneidet auch nichts ab.
+	 *
+	 * @param sx Strahl durch den Anfang der Linie auf dem Bildschirm, mit Tiefe 1
+	 */
+	private void tracer(Vec3 target, float sx, float sy, float sz, int argb, float width) {
+		float x = (float) (target.x - camX);
+		float y = (float) (target.y - camY);
+		float z = (float) (target.z - camZ);
+		float depth = x * lookX + y * lookY + z * lookZ;
+		if (depth < TRACER_START) {
+			rel(sx * TRACER_START, sy * TRACER_START, sz * TRACER_START, x, y, z, argb, width, true);
+			return;
+		}
+		float d = Math.min(depth, FAR);
+		float k = d / depth;
+		rel(sx * d, sy * d, sz * d, x * k, y * k, z * k, argb, width, true);
 	}
 
 	/** Linie vom unteren Bildschirmrand, also dort, wo in der Ego-Sicht die Füße wären. */
@@ -211,10 +238,8 @@ public final class Render3D {
 		if ((argb >>> 24) == 0) {
 			return;
 		}
-		float d = 1.5f;
-		float down = d * Projection.tanHalfFov();
-		rel(lookX * d - upX * down, lookY * d - upY * down, lookZ * d - upZ * down, (float) (target.x - camX),
-			(float) (target.y - camY), (float) (target.z - camZ), argb, width, true);
+		float down = Projection.tanHalfFov();
+		tracer(target, lookX - upX * down, lookY - upY * down, lookZ - upZ * down, argb, width);
 	}
 
 	/** Dünne Linie vom Fadenkreuz im einheitlichen Stil der Such-Module. */
@@ -246,6 +271,21 @@ public final class Render3D {
 			x2 += (x1 - x2) * t;
 			y2 += (y1 - y2) * t;
 			z2 += (z1 - z2) * t;
+		}
+		if (seeThrough) {
+			// Ohne Tiefentest zählt nur die Stelle auf dem Bildschirm
+			if (depth1 > FAR) {
+				float k = FAR / depth1;
+				x1 *= k;
+				y1 *= k;
+				z1 *= k;
+			}
+			if (depth2 > FAR) {
+				float k = FAR / depth2;
+				x2 *= k;
+				y2 *= k;
+				z2 *= k;
+			}
 		}
 		// Immer von nah nach fern: Der Shader rechnet mit Punkten in Linienrichtung, die vor der Kamera liegen müssen
 		Batch batch = lines[seeThrough ? 1 : 0];

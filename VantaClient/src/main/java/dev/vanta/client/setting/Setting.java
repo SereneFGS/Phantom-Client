@@ -14,6 +14,7 @@ public abstract class Setting<T> {
 	protected T value;
 	private final T defaultValue;
 	private BooleanSupplier visibility = () -> true;
+	private String formerName;
 
 	protected Setting(String name, String description, T defaultValue) {
 		this.name = name;
@@ -33,6 +34,18 @@ public abstract class Setting<T> {
 
 	public String getDescription() {
 		return Lang.tr(description);
+	}
+
+	/** So hieß die Einstellung früher. Fehlt sie in der Konfiguration, gilt der Wert unter diesem Namen. */
+	@SuppressWarnings("unchecked")
+	public <S extends Setting<T>> S formerly(String name) {
+		formerName = name;
+		return (S) this;
+	}
+
+	/** null = hieß schon immer so */
+	public String getFormerName() {
+		return formerName;
 	}
 
 	public T get() {

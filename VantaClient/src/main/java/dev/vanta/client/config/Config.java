@@ -211,6 +211,8 @@ public final class Config {
 			for (Setting<?> s : m.getSettings()) {
 				if (settings.has(s.getName())) {
 					s.fromJson(settings.get(s.getName()));
+				} else if (s.getFormerName() != null && settings.has(s.getFormerName())) {
+					s.fromJson(settings.get(s.getFormerName()));
 				}
 			}
 			m.migrate(settings);

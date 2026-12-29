@@ -3,15 +3,12 @@ package dev.vanta.client.modules.render;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -34,19 +31,16 @@ import dev.vanta.client.setting.ColorSetting;
 import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
 import dev.vanta.client.setting.Setting;
-import dev.vanta.client.util.ChunkWatcher;
+import dev.vanta.client.util.BlockEntityCache;
 
 /**
  * Markiert Blöcke mit eigenen Daten (Kisten, Spawner usw.) in allen geladenen Chunks. Welche das sind, bestimmen die
  * Unterklassen StorageESP und SpawnerFinder.
  *
- * Ein Chunk wird nur gelesen, wenn er neu ist oder sich darin ein solcher Block geändert hat. Die Funde bleiben in einer
- * Liste, beim Zeichnen wird nichts mehr gesucht.
+ * Die Blöcke kommen aus dem gemeinsamen {@link BlockEntityCache}. Die Funde bleiben in einer Liste, beim Zeichnen wird
+ * nichts mehr gesucht. Gezeichnet wird immer durch Wände.
  */
 public abstract class BlockEntityFinder extends Module {
-	/** Damit nach einem Weltwechsel nicht alle Chunks in einem Tick drankommen. */
-	private static final int CHUNKS_PER_TICK = 48;
-
 	public final ModeSetting mode = add(
 		new ModeSetting("Modus", "Wie die Blöcke markiert werden.", "Beides", "Umriss", "Füllung", "Beides"));
 	public final NumberSetting outlineAlpha = add(
@@ -57,16 +51,18 @@ public abstract class BlockEntityFinder extends Module {
 		.visibleWhen(() -> !mode.is("Umriss"));
 	public final NumberSetting lineWidth = add(new NumberSetting("Linienbreite", "Dicke der Linien.", 2.0, 1.0, 6.0, 0.5))
 		.visibleWhen(() -> !mode.is("Füllung"));
-	public final BoolSetting throughWalls = add(new BoolSetting("Durch Wände", "Auch hinter Blöcken anzeigen.", true));
 	public final BoolSetting tracers = add(new BoolSetting("Tracer", "Linien zu jedem markierten Block.", false));
 	public final BoolSetting names;
 	public final NumberSetting nameScale;
 	public final NumberSetting range = add(new NumberSetting("Reichweite",
-		"Maximale waagerechte Entfernung (0 = alle geladenen Chunks).", 0, 0, 512, 16).suffix("m"));
+		"Größte Entfernung zur Seite. Wie tief oder hoch ein Block liegt, zählt hier nicht mit.", 0, 0, 512, 16)
+		.suffix("m").named(0, "Unbegrenzt"));
 	public final NumberSetting depth = add(new NumberSetting("Tiefe",
-		"So viele Blöcke unter dir wird noch gesucht (0 = bis ganz nach unten).", 0, 0, 384, 8).suffix("m"));
+		"So viele Blöcke unter dir wird noch gesucht. Ganze Welt = bis zum tiefsten Block.", 0, 0, 384, 8)
+		.suffix("m").named(0, "Ganze Welt"));
 	public final NumberSetting height = add(new NumberSetting("Höhe",
-		"So viele Blöcke über dir wird noch gesucht (0 = bis ganz nach oben).", 0, 0, 384, 8).suffix("m"));
+		"So viele Blöcke über dir wird noch gesucht. Ganze Welt = bis zum höchsten Block.", 0, 0, 384, 8)
+		.suffix("m").named(0, "Ganze Welt"));
 
 	/** Eine Block-Art mit eigenem Schalter und eigener Farbe. */
 	protected final class Entry {
@@ -98,41 +94,21 @@ public abstract class BlockEntityFinder extends Module {
 		}
 	}
 
-	/** Merkt sich geänderte Chunks, gelesen werden sie im nächsten Tick. */
-	private final ChunkWatcher.Listener watcher = new ChunkWatcher.Listener() {
-		@Override
-		public void chunkLoaded(int x, int z) {
-			dirty.add(ChunkPos.pack(x, z));
-		}
+	/** Funde eines Chunks. source ist die Liste aus dem Cache, aus der sie entstanden sind. */
+	private record Group(List<BlockEntity> source, List<Hit> hits) {
+	}
 
-		@Override
-		public void chunkUnloaded(int x, int z) {
-			dirty.remove(ChunkPos.pack(x, z));
-			if (found.remove(ChunkPos.pack(x, z)) != null) {
-				changed = true;
-			}
-		}
+	/** Eine Lore, ihre Box bewegt sich mit. */
+	private record Cart(Entity entity, Entry entry, LabelText label) {
+	}
 
-		@Override
-		public void blockChanged(BlockPos pos, BlockState before, BlockState after) {
-			if (before != after && (before.hasBlockEntity() || after.hasBlockEntity())) {
-				chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
-			}
-		}
-
-		@Override
-		public void blockDataChanged(BlockPos pos) {
-			chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
-		}
-	};
-
-	private final Map<Long, List<Hit>> found = new HashMap<>();
-	private final Set<Long> dirty = new HashSet<>();
+	private final Map<Long, Group> groups = new HashMap<>();
 	/** Alles, was gezeigt wird, das nächste zuerst. */
 	private List<Hit> shown = List.of();
-	private boolean changed;
+	private List<Cart> carts = List.of();
 	private Object level;
 	private int timer;
+	private int cacheVersion;
 	private int settingsVersion;
 	private int modulesVersion;
 	private Vec3 sortedAt = Vec3.ZERO;
@@ -145,6 +121,11 @@ public abstract class BlockEntityFinder extends Module {
 
 	/** Zu welcher Art gehört der Block? null = nicht markieren. */
 	protected abstract Entry classify(BlockEntity blockEntity);
+
+	/** Für Wesen, die auch dazugehören (Loren mit Kiste). null = nicht markieren. */
+	protected Entry classify(Entity entity) {
+		return null;
+	}
 
 	protected int colorFor(BlockEntity blockEntity, Entry entry) {
 		return entry.color.getRgb();
@@ -160,103 +141,95 @@ public abstract class BlockEntityFinder extends Module {
 
 	@Override
 	protected void onDisable() {
-		ChunkWatcher.remove(watcher);
+		BlockEntityCache.release(this);
 		clear();
 		level = null;
 	}
 
 	private void clear() {
-		found.clear();
-		dirty.clear();
+		groups.clear();
 		shown = List.of();
-	}
-
-	/** Alle geladenen Chunks neu lesen. */
-	private void readAll() {
-		clear();
-		int radius = Math.max(2, mc.options.getEffectiveRenderDistance()) + 1;
-		ChunkPos center = mc.player.chunkPosition();
-		for (int x = center.x() - radius; x <= center.x() + radius; x++) {
-			for (int z = center.z() - radius; z <= center.z() + radius; z++) {
-				if (mc.level.getChunkSource().hasChunk(x, z)) {
-					dirty.add(ChunkPos.pack(x, z));
-				}
-			}
-		}
-		changed = true;
+		carts = List.of();
 	}
 
 	@Override
 	public void onTick() {
+		BlockEntityCache.tick(this);
 		if (!inGame()) {
 			clear();
 			level = null;
 			return;
 		}
-		ChunkWatcher.add(watcher);
 		if (level != mc.level) {
 			level = mc.level;
-			settingsVersion = Setting.version();
-			modulesVersion = ModuleRunner.version();
+			clear();
+			cacheVersion = BlockEntityCache.version() - 1;
 			timer = 0;
-			readAll();
-		}
-		Iterator<Long> it = dirty.iterator();
-		for (int i = 0; i < CHUNKS_PER_TICK && it.hasNext(); i++) {
-			read(it.next());
-			it.remove();
 		}
 		if (--timer > 0) {
 			return;
 		}
 		timer = Performance.searchTicks();
+		findCarts();
+		boolean changed = false;
 		if (settingsVersion != Setting.version() || modulesVersion != ModuleRunner.version()) {
-			// Farben, Arten oder Reichweite können anders sein, gilt ab der nächsten Runde
+			// Farben, Arten oder Reichweite können anders sein. Die Chunks müssen dafür nicht neu gelesen werden
 			settingsVersion = Setting.version();
 			modulesVersion = ModuleRunner.version();
-			List<Hit> visible = shown;
-			readAll();
-			shown = visible; // bis dahin nicht flackern
-			timer = 1;
-			return;
+			groups.clear();
+			changed = true;
 		}
-		// Beim Teleportieren meldet Minecraft die alten Chunks nicht ab
-		if (found.keySet().removeIf(key -> !mc.level.getChunkSource().hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key)))) {
+		if (changed || cacheVersion != BlockEntityCache.version()) {
+			cacheVersion = BlockEntityCache.version();
+			updateGroups();
 			changed = true;
 		}
 		Vec3 eye = mc.player.getEyePosition();
-		if (dirty.isEmpty() && (changed || eye.distanceToSqr(sortedAt) > 1)) {
-			changed = false;
+		if (changed || eye.distanceToSqr(sortedAt) > 1) {
 			sortedAt = eye;
 			rebuildShown(eye);
 		}
 	}
 
-	private void read(long key) {
-		List<Hit> hits = new ArrayList<>();
-		int x = ChunkPos.getX(key);
-		int z = ChunkPos.getZ(key);
-		if (mc.level.getChunkSource().hasChunk(x, z)) {
-			for (BlockEntity be : mc.level.getChunk(x, z).getBlockEntities().values()) {
-				Entry entry = classify(be);
-				AABB box = entry == null || !entry.enabled.isOn() ? null : boxFor(be);
-				if (box != null) {
-					hits.add(new Hit(be.getBlockPos().immutable(), box, colorFor(be, entry), entry, nameOf(be)));
-				}
+	/** Nur Chunks, die der Cache neu gelesen hat, werden neu ausgewertet. */
+	private void updateGroups() {
+		var chunks = BlockEntityCache.chunks();
+		groups.keySet().removeIf(key -> !chunks.containsKey(key.longValue()));
+		for (var chunk : chunks.long2ObjectEntrySet()) {
+			Group group = groups.get(chunk.getLongKey());
+			if (group == null || group.source() != chunk.getValue()) {
+				groups.put(chunk.getLongKey(), new Group(chunk.getValue(), hitsOf(chunk.getValue())));
 			}
 		}
-		if (!hits.isEmpty()) {
-			found.put(key, hits);
-			changed = true;
-		} else if (found.remove(key) != null) {
-			changed = true;
+	}
+
+	private List<Hit> hitsOf(List<BlockEntity> source) {
+		List<Hit> hits = new ArrayList<>();
+		for (BlockEntity be : source) {
+			Entry entry = classify(be);
+			AABB box = entry == null || !entry.enabled.isOn() ? null : boxFor(be);
+			if (box != null) {
+				hits.add(new Hit(be.getBlockPos().immutable(), box, colorFor(be, entry), entry, nameOf(be)));
+			}
 		}
+		return hits.isEmpty() ? List.of() : hits;
+	}
+
+	private void findCarts() {
+		List<Cart> list = new ArrayList<>();
+		for (Entity entity : mc.level.entitiesForRendering()) {
+			Entry entry = classify(entity);
+			if (entry != null && entry.enabled.isOn() && inRange(entity.blockPosition())) {
+				list.add(new Cart(entity, entry, new LabelText(entity.getType().getDescription().getString())));
+			}
+		}
+		carts = list.isEmpty() ? List.of() : list;
 	}
 
 	private void rebuildShown(Vec3 eye) {
 		List<Hit> list = new ArrayList<>();
-		for (List<Hit> hits : found.values()) {
-			for (Hit hit : hits) {
+		for (Group group : groups.values()) {
+			for (Hit hit : group.hits()) {
 				if (inRange(hit.pos)) {
 					hit.distance = hit.center.distanceToSqr(eye);
 					list.add(hit);
@@ -307,25 +280,44 @@ public abstract class BlockEntityFinder extends Module {
 		int fill = mode.is("Umriss") ? 0 : fillAlpha.getInt() << 24;
 		int outline = mode.is("Füllung") ? 0 : outlineAlpha.getInt() << 24;
 		float width = lineWidth.getFloat();
-		boolean seeThrough = throughWalls.isOn();
 		boolean lines = tracers.isOn();
 		for (Hit hit : shown) {
-			r.box(hit.box, fill == 0 ? 0 : fill | hit.rgb, outline == 0 ? 0 : outline | hit.rgb, width, seeThrough);
+			r.box(hit.box, fill == 0 ? 0 : fill | hit.rgb, outline == 0 ? 0 : outline | hit.rgb, width, true);
 			if (lines) {
 				r.tracer(hit.center, hit.rgb);
+			}
+		}
+		for (Cart cart : carts) {
+			if (cart.entity().isRemoved()) {
+				continue;
+			}
+			int rgb = cart.entry().color.getRgb();
+			AABB box = cart.entity().getBoundingBox()
+				.move(cart.entity().getPosition(r.partialTicks()).subtract(cart.entity().position()));
+			r.box(box, fill == 0 ? 0 : fill | rgb, outline == 0 ? 0 : outline | rgb, width, true);
+			if (lines) {
+				r.tracer(box.getCenter(), rgb);
 			}
 		}
 	}
 
 	@Override
 	public void onRender2D(GuiGraphicsExtractor g, float partialTicks) {
-		if (!inGame() || !names.isOn() || shown.isEmpty()) {
+		if (!inGame() || !names.isOn() || shown.isEmpty() && carts.isEmpty()) {
 			return;
 		}
 		Vec3 eye = mc.player.getEyePosition();
 		Projection.Projector projector = Projection.create(g.guiWidth(), g.guiHeight());
 		QuadBatch batch = QuadBatch.begin();
 		float scale = nameScale.getFloat();
+		for (Cart cart : carts) {
+			Vec3 at = cart.entity().getPosition(partialTicks);
+			double[] s = projector.project(at.x, at.y + cart.entity().getBbHeight() + 0.2, at.z);
+			if (s != null && projector.isOnScreen(s, 80)) {
+				batch.label(cart.label().distance(at.distanceTo(eye)), (float) s[0], (float) s[1], scale,
+					cart.entry().color.getRgb());
+			}
+		}
 		// Das nächste zuletzt, damit es oben liegt
 		for (int i = Math.min(shown.size(), Performance.maxLabels()) - 1; i >= 0; i--) {
 			Hit hit = shown.get(i);

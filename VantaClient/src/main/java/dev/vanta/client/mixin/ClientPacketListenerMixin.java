@@ -8,12 +8,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 
 import dev.vanta.client.module.Modules;
+import dev.vanta.client.modules.ghost.JumpReset;
 import dev.vanta.client.module.ModuleRunner;
 import dev.vanta.client.util.ChunkWatcher;
 
@@ -48,6 +51,24 @@ public abstract class ClientPacketListenerMixin {
 			Vec3 before = vanta$motionBefore;
 			ModuleRunner.guard(Modules.VELOCITY, m -> m.apply(before));
 			vanta$motionBefore = null;
+		}
+	}
+
+	/** JumpReset: nach Velocity, also mit dem Rückstoß, der wirklich übrig ist. */
+	@Inject(method = "handleSetEntityMotion", at = @At("RETURN"), require = 0)
+	private void vanta$knockbackApplied(ClientboundSetEntityMotionPacket packet, CallbackInfo ci) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (vanta$onGameThread() && player != null && packet.id() == player.getId()) {
+			ModuleRunner.guard(Modules.JUMP_RESET, JumpReset::onKnockback);
+		}
+	}
+
+	/** JumpReset: wodurch kam der Schaden? */
+	@Inject(method = "handleDamageEvent", at = @At("RETURN"), require = 0)
+	private void vanta$damage(ClientboundDamageEventPacket packet, CallbackInfo ci) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (vanta$onGameThread() && player != null && packet.entityId() == player.getId()) {
+			ModuleRunner.guard(Modules.JUMP_RESET, m -> m.onDamage(packet.getSource(player.level())));
 		}
 	}
 

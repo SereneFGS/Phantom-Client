@@ -12,6 +12,8 @@ public class NumberSetting extends Setting<Double> {
 	private final double max;
 	private final double step;
 	private String suffix = "";
+	private double namedValue = Double.NaN;
+	private String valueName = "";
 
 	public NumberSetting(String name, String description, double defaultValue, double min, double max, double step) {
 		super(name, description, defaultValue);
@@ -22,6 +24,13 @@ public class NumberSetting extends Setting<Double> {
 
 	public NumberSetting suffix(String suffix) {
 		this.suffix = suffix;
+		return this;
+	}
+
+	/** Zeigt bei diesem Wert einen Text statt der Zahl, z. B. "Unbegrenzt". */
+	public NumberSetting named(double value, String text) {
+		namedValue = value;
+		valueName = text;
 		return this;
 	}
 
@@ -70,6 +79,9 @@ public class NumberSetting extends Setting<Double> {
 	}
 
 	public String getDisplay() {
+		if (Math.abs(value - namedValue) < 1e-6) {
+			return Lang.tr(valueName);
+		}
 		String text;
 		if (step >= 1) {
 			text = Integer.toString(getInt());

@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
 
 import dev.vanta.client.gui.ClientFont;
 import dev.vanta.client.gui.Theme;
@@ -20,11 +21,11 @@ import dev.vanta.client.module.Category;
 import dev.vanta.client.module.Module;
 import dev.vanta.client.module.Modules;
 import dev.vanta.client.modules.client.CleanHud;
-import dev.vanta.client.modules.movement.SafeWalk;
 import dev.vanta.client.setting.BoolSetting;
 import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
 import dev.vanta.client.util.Blocks;
+import dev.vanta.client.util.EdgeGuard;
 import dev.vanta.client.util.InventoryMoves;
 import dev.vanta.client.util.Placement;
 
@@ -35,6 +36,9 @@ import dev.vanta.client.util.Placement;
  * - Eagle: nur an der Kante schleichen, setzen musst du selbst.
  * - Legit: an der Kante schleichen, setzen und danach noch kurz weiter schleichen, wie von Hand.
  * - Speed: so kurz wie möglich schleichen und so früh wie möglich setzen.
+ *
+ * Wann geschlichen wird, rechnet {@link EdgeGuard} vor jeder Bewegung aus. Zufall und Wartezeiten gelten nur fürs Setzen
+ * und Loslassen, geschlichen wird immer sofort. Losgelassen wird erst, wenn wieder ein Block unter dir liegt.
  *
  * Geschlichen wird über den {@code KeyboardInputMixin} (wie SafeWalk Legit), gesetzt in {@link #onInteract}, also genau
  * dort, wo Minecraft echte Rechtsklicks verarbeitet.
@@ -47,9 +51,11 @@ public class FastBridge extends Module {
 		"So viele Ticks Pause zwischen zwei Blöcken (20 = 1 Sekunde).", 1, 0, 10, 1))
 		.visibleWhen(() -> !mode.is("Eagle"));
 	public final NumberSetting delayRandom = add(new NumberSetting("Zufall",
-		"Bis zu so viele Ticks kommen jedes Mal zufällig dazu.", 1, 0, 5, 1)).visibleWhen(() -> !mode.is("Eagle"));
+		"Bis zu so viele Ticks kommen beim Setzen und Loslassen zufällig dazu.", 1, 0, 5, 1)).visibleWhen(() -> !mode.is("Eagle"));
 	public final NumberSetting sneakTicks = add(new NumberSetting("Schleich-Dauer",
 		"So viele Ticks wird nach dem Setzen weiter geschlichen.", 2, 0, 10, 1)).visibleWhen(() -> mode.is("Legit"));
+	public final NumberSetting edgeDistance = add(new NumberSetting("Sicherheitsabstand zur Kante",
+		"So viele Blöcke früher wird geschlichen. Höher ist sicherer, aber langsamer.", 0.05, 0, 0.3, 0.01).suffix("m"));
 	public final BoolSetting lookDown = add(new BoolSetting("Nur nach unten schauen",
 		"Nur aktiv, wenn du deutlich nach unten schaust.", true));
 	public final BoolSetting onlyBlocks = add(new BoolSetting("Nur mit Blöcken",
@@ -64,7 +70,14 @@ public class FastBridge extends Module {
 	/** Ab dieser Neigung (Grad) gilt "nach unten schauen". */
 	private static final float MIN_PITCH = 55f;
 
-	private int sneakLeft;
+	/** So lange nach dem letzten Bridgen wird noch aufgepasst, z. B. wenn gerade der letzte Block gesetzt wurde. */
+	private static final int GUARD_TICKS = 40;
+
+	/** Hält FastBridge gerade die Schleichtaste? */
+	private boolean sneaking;
+	/** Ticks bis zum Loslassen, -1 = noch nicht sicher. */
+	private int releaseIn = -1;
+	private int guardLeft;
 	private int cooldown;
 	/** Was zuletzt in der Hand war, damit nach einem leeren Stapel dasselbe nachkommt. */
 	private Item lastBlock;
@@ -79,7 +92,8 @@ public class FastBridge extends Module {
 
 	@Override
 	protected void onDisable() {
-		sneakLeft = 0;
+		stopSneaking();
+		guardLeft = 0;
 		cooldown = 0;
 		wasHoldingBlocks = false;
 	}
@@ -102,29 +116,68 @@ public class FastBridge extends Module {
 		return !onlyBackwards.isOn() || mc.options.keyDown.isDown() && !mc.options.keyUp.isDown();
 	}
 
-	private double lookAhead() {
-		return switch (mode.get()) {
-			case "Speed" -> 0.01;
-			case "Legit" -> 0.12;
-			default -> 0.05;
-		};
+	private void stopSneaking() {
+		sneaking = false;
+		releaseIn = -1;
 	}
 
-	/** Für den Mixin: jetzt schleichen? Läuft einmal pro Tick, wenn Minecraft die Tasten liest. */
-	public boolean shouldSneak(LocalPlayer player) {
-		if (!isEnabled() || !player.onGround() || !conditions(player) || mc.options.keyJump.isDown()
-			|| Modules.SCAFFOLD.isEnabled()) {
-			sneakLeft = 0;
+	/**
+	 * Für den Mixin: jetzt schleichen? Läuft einmal pro Tick, wenn Minecraft die Tasten liest, also vor der Bewegung.
+	 *
+	 * @param input Bewegungseingabe dieses Ticks
+	 */
+	public boolean shouldSneak(LocalPlayer player, Vec2 input) {
+		if (!isEnabled() || player.getAbilities().flying || player.isPassenger() || player.isInWater()
+			|| player.onClimbable() || mc.options.keyJump.isDown() || Modules.SCAFFOLD.isEnabled()) {
+			stopSneaking();
+			guardLeft = 0;
 			return false;
 		}
-		if (SafeWalk.nearEdge(player, lookAhead())) {
-			sneakLeft = Math.max(sneakLeft, mode.is("Speed") ? 1 : mode.is("Legit") ? 1 + sneakTicks.getInt() : 1);
+		if (!player.onGround()) {
+			// Kurz ohne Boden, z. B. nach einer Korrektur vom Server: nicht mitten an der Kante loslassen
+			if (sneaking && player.fallDistance < 0.5) {
+				return true;
+			}
+			stopSneaking();
+			return false;
 		}
-		if (sneakLeft > 0) {
-			sneakLeft--;
+		if (conditions(player)) {
+			guardLeft = GUARD_TICKS;
+		} else if (guardLeft > 0) {
+			guardLeft--;
+		}
+		double margin = edgeDistance.get();
+		if (EdgeGuard.willFall(player, input, mode.is("Speed") ? 1 : 2, margin) && (sneaking || guards())) {
+			sneaking = true;
+			releaseIn = -1;
 			return true;
 		}
+		if (!sneaking) {
+			return false;
+		}
+		if (EdgeGuard.willFall(player, input, 2, margin) || !EdgeGuard.hasGroundBelowCenter(player)) {
+			releaseIn = -1;
+			return true;
+		}
+		if (releaseIn < 0) {
+			releaseIn = mode.is("Legit") ? sneakTicks.getInt() + randomTicks() : 0;
+		}
+		if (releaseIn-- > 0) {
+			return true;
+		}
+		stopSneaking();
 		return false;
+	}
+
+	/** Beim Bridgen und kurz danach, außer man läuft inzwischen absichtlich vorwärts. */
+	private boolean guards() {
+		return guardLeft > 0
+			&& !(onlyBackwards.isOn() && mc.options.keyUp.isDown() && !mc.options.keyDown.isDown());
+	}
+
+	private int randomTicks() {
+		int extra = delayRandom.getInt();
+		return extra > 0 ? ThreadLocalRandom.current().nextInt(extra + 1) : 0;
 	}
 
 	@Override
@@ -145,17 +198,16 @@ public class FastBridge extends Module {
 			return; // Bridgen setzt an die Seite des Blocks, auf dem du stehst
 		}
 		BlockPos cell = hit.getBlockPos().relative(face);
-		int below = (int) Math.floor(player.getY() - 0.01) - 1;
-		if (cell.getY() != below || !Blocks.isFree(cell)) {
+		int floor = (int) Math.floor(player.getY() - 0.01); // Höhe des Blocks, auf dem du stehst
+		if (cell.getY() != floor || !Blocks.isFree(cell)) {
 			return;
 		}
 		// Legit wartet, bis du wirklich an der Kante stehst; Speed setzt schon vorher.
-		if (mode.is("Legit") && !player.isShiftKeyDown() && !SafeWalk.nearEdge(player, lookAhead())) {
+		if (mode.is("Legit") && !sneaking && !player.isShiftKeyDown()) {
 			return;
 		}
 		if (Placement.click(player.getInventory().getSelectedSlot(), hit)) {
-			int extra = delayRandom.getInt();
-			cooldown = delay.getInt() + (extra > 0 ? ThreadLocalRandom.current().nextInt(extra + 1) : 0);
+			cooldown = delay.getInt() + randomTicks();
 		}
 	}
 

@@ -37,9 +37,9 @@ public class SafeWalk extends Module {
 
 	/**
 	 * Geht es im nächsten Schritt in Laufrichtung nach unten? {@code ahead} = so viele Blöcke wird zusätzlich zum Tempo
-	 * vorausgeschaut. Auch für FastBridge.
+	 * vorausgeschaut.
 	 */
-	public static boolean nearEdge(LocalPlayer player, double ahead) {
+	private static boolean nearEdge(LocalPlayer player, double ahead) {
 		Vec3 direction = Rotations.moveDirection();
 		if (direction == null) {
 			return false;

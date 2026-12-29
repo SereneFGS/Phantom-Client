@@ -29,11 +29,15 @@ public abstract class KeyboardInputMixin extends ClientInput {
 			keyPresses = fixed;
 			moveVector = Rotations.moveVector(fixed);
 		}
-		// FastBridge zuerst fragen: Es zählt seine Schleich-Ticks bei jedem Aufruf herunter.
-		boolean bridge = ModuleRunner.ask(Modules.FAST_BRIDGE, false, m -> m.shouldSneak(player));
-		if (!keyPresses.shift() && (bridge || ModuleRunner.ask(Modules.SAFE_WALK, false, m -> m.shouldSneak(player)))) {
+		boolean jump = ModuleRunner.ask(Modules.JUMP_RESET, false, m -> m.shouldJump(player)) || keyPresses.jump();
+		// FastBridge zuerst fragen: Es zählt seine Schleich-Ticks bei jedem Aufruf herunter. Die Tasten werden vor der
+		// Bewegung dieses Ticks gelesen, das Schleichen gilt also schon für sie.
+		boolean bridge = ModuleRunner.ask(Modules.FAST_BRIDGE, false, m -> m.shouldSneak(player, moveVector));
+		boolean sneak = keyPresses.shift() || bridge
+			|| ModuleRunner.ask(Modules.SAFE_WALK, false, m -> m.shouldSneak(player));
+		if (jump != keyPresses.jump() || sneak != keyPresses.shift()) {
 			keyPresses = new Input(keyPresses.forward(), keyPresses.backward(), keyPresses.left(), keyPresses.right(),
-				keyPresses.jump(), true, keyPresses.sprint());
+				jump, sneak, keyPresses.sprint());
 		}
 	}
 }

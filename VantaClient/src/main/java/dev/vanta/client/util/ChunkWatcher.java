@@ -2,7 +2,11 @@ package dev.vanta.client.util;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
@@ -30,13 +34,47 @@ public final class ChunkWatcher {
 
 	private static final List<Listener> LISTENERS = new CopyOnWriteArrayList<>();
 
+	/**
+	 * Alle geladenen Chunks der Welt loadedLevel. Wird immer mitgeführt, damit ein Modul beim Einschalten auch die
+	 * Chunks kennt, die weiter weg liegen als die eigene Sichtweite.
+	 */
+	private static final LongOpenHashSet LOADED = new LongOpenHashSet();
+	private static ClientLevel loadedLevel;
+
+	/** Kopie der Chunks, die in dieser Welt wirklich da sind. */
+	public static LongOpenHashSet loadedChunks(ClientLevel level) {
+		if (level != loadedLevel) {
+			return new LongOpenHashSet();
+		}
+		// Beim Teleportieren meldet Minecraft alte Chunks nicht ab
+		LOADED.removeIf(key -> !level.getChunkSource().hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key)));
+		return new LongOpenHashSet(LOADED);
+	}
+
+	/** Jeden Tick: ohne Welt die alte nicht im Speicher festhalten. */
+	public static void tick(ClientLevel current) {
+		if (current == null && loadedLevel != null) {
+			loadedLevel = null;
+			LOADED.clear();
+		}
+	}
+
 	public static void init() {
 		ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+			if (level != loadedLevel) {
+				loadedLevel = level;
+				LOADED.clear();
+			}
+			LOADED.add(ChunkPos.pack(chunk.getPos().x(), chunk.getPos().z()));
 			for (Listener l : LISTENERS) {
 				l.chunkLoaded(chunk.getPos().x(), chunk.getPos().z());
 			}
 		});
 		ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+			if (level != loadedLevel) {
+				return; // Rest einer Welt, die es nicht mehr gibt
+			}
+			LOADED.remove(ChunkPos.pack(chunk.getPos().x(), chunk.getPos().z()));
 			for (Listener l : LISTENERS) {
 				l.chunkUnloaded(chunk.getPos().x(), chunk.getPos().z());
 			}

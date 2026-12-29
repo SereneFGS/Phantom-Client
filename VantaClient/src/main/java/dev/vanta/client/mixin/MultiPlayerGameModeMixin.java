@@ -19,6 +19,7 @@ import dev.vanta.client.util.Placement;
 import dev.vanta.client.util.Smash;
 import dev.vanta.client.module.ModuleRunner;
 import dev.vanta.client.modules.combat.WTap;
+import dev.vanta.client.modules.ghost.JumpReset;
 
 /**
  * Hängt sich an jeden Schlag ({@code MultiPlayerGameMode.attack}), egal ob von dir, KillAura, TriggerBot oder
@@ -56,5 +57,6 @@ public abstract class MultiPlayerGameModeMixin {
 	private void vanta$afterAttack(Player player, Entity target, CallbackInfo ci) {
 		ModuleRunner.guard(Modules.WTAP, WTap::afterAttack);
 		ModuleRunner.guard(Modules.BACK_TRACK, m -> m.onAttack(target));
+		ModuleRunner.guard(Modules.JUMP_RESET, JumpReset::onAttack);
 	}
 }

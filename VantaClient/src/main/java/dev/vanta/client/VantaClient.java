@@ -95,6 +95,7 @@ public class VantaClient implements ClientModInitializer {
 
 	private static void onTick(Minecraft mc) {
 		Rotations.tick();
+		ChunkWatcher.tick(mc.level);
 		PvpStats.tick();
 		PopTracker.tick();
 		Smash.tick();

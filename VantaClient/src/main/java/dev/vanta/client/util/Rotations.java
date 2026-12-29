@@ -241,6 +241,11 @@ public final class Rotations {
 		mode = wanted;
 	}
 
+	/** Zähler der Client-Ticks. */
+	public static int ticks() {
+		return tick;
+	}
+
 	/** Am Ende jedes Client-Ticks, bevor die Module an der Reihe sind. */
 	public static void tick() {
 		tick++;

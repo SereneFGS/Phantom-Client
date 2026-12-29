@@ -27,10 +27,8 @@ void main() {
     vec2 dir = normalize((ndcEnd.xy - ndcStart.xy) * ScreenSize);
     vec2 offset = vec2(-dir.y, dir.x) * LineWidth / ScreenSize;
 
-    if (offset.x < 0.0) {
-        offset = -offset;
-    }
-
+    // No flip by the sign of offset.x as in vanilla: for almost vertical lines rounding could flip only one end, which
+    // twists the line. Culling is off, so the winding does not matter.
     float side = (gl_VertexID % 2 == 0) ? 1.0 : -1.0;
     gl_Position = vec4((ndcStart + vec3(offset * side, 0.0)) * clipStart.w, clipStart.w);
 
