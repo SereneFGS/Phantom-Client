@@ -172,6 +172,23 @@
           <button id="btnModAdd" class="ghost-btn">Eigenen Mod hinzufügen …</button>
           <span class="mods-hint">oder die Jar hierher ziehen</span>
         </div>
+        <div class="row pack-tools">
+          <label class="mods-hint" for="modProfile">Mod-Profil</label>
+          <select id="modProfile"></select>
+          <input id="modProfileName" class="mod-filter hidden" type="text" placeholder="Name des neuen Profils" maxlength="30" spellcheck="false">
+          <button id="btnProfileNew" class="ghost-btn">Neu</button>
+          <button id="btnProfileDelete" class="ghost-btn">Löschen</button>
+        </div>
+        <div class="row pack-tools">
+          <input id="modFilter" class="mod-filter" type="text" placeholder="Installierte Mods durchsuchen …" maxlength="100" spellcheck="false">
+          <select id="modState">
+            <option value="">Alle</option>
+            <option value="on">Aktiv</option>
+            <option value="off">Inaktiv</option>
+          </select>
+          <button id="btnAllOn" class="ghost-btn">Alle an</button>
+          <button id="btnAllOff" class="ghost-btn">Alle aus</button>
+        </div>
         <div id="installedHint" class="mods-hint"></div>
         <div id="installedList"></div>
       </div>

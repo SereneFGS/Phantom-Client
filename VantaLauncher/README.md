@@ -20,6 +20,11 @@ Der Login läuft weiter über den offiziellen Launcher (Stufe 2 macht das späte
 - **Suchen:** nur Fabric-Mods für Minecraft 26.1.2. Pflicht-Abhängigkeiten werden automatisch mitinstalliert
 - **Installiert:** alle Mods im Mods-Ordner anzeigen und entfernen. Fabric API und Vanta Client verwaltet der
   Launcher selbst. Brauchen andere Mods den Mod noch, fragt der Launcher vorher nach
+- **Ein- und ausschalten:** Der Schalter benennt die Jar in `.jar.disabled` um und wieder zurück, die Einstellungen des
+  Mods bleiben. Der Launcher warnt, wenn andere Mods ihn brauchen. Dazu „Alle an“, „Alle aus“, Suche und Filter
+- **Mod-Profile:** Jedes Profil merkt sich, welche Mods aus sind. Neue Mods sind in jedem Profil an
+- **Während Minecraft läuft** wird die Änderung nur vorgemerkt (`vanta-mods.json` im Spielordner, auch vom Tab „Mods“ im
+  Spiel) und vor dem nächsten Start umgesetzt
 - **Aktualisieren:** Gibt es für einen Mod eine neuere Version, erscheint der Knopf unter „Installiert“
 
 Mods bleiben, bis du sie hier entfernst. **SPIELEN** ersetzt nur alte Versionen von Fabric API und Vanta Client. Die
@@ -157,6 +162,7 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/minecraft.js` | Fabric, Fabric API, Client, Profil, offiziellen Launcher öffnen |
 | `src/modrinth.js` | Modrinth-API: Suche, Projekte, Versionen |
 | `src/mods.js` | Bereich „Mods“: erkennen, installieren, aktualisieren, entfernen |
+| `src/modswitch.js` | Mods ein- und ausschalten, Mod-Profile, vorgemerkte Änderungen |
 | `src/modlist.js` | Liste der Mods mit Modrinth-IDs (`mods.json`) |
 | `src/jarinfo.js` | Name, ID und Version aus einer Mod-Jar lesen |
 | `src/packs.js` | Packs und Shader: auflisten, hinzufügen, schalten, sortieren, entfernen |

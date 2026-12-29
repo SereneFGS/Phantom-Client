@@ -11,6 +11,8 @@
   let searchTimer = null;
   let working = false;
   let confirmFile = null; // Jar, deren Entfernen noch bestätigt werden muss
+  let confirmOff = null; // Jar, die von anderen gebraucht wird und trotzdem aus soll
+  let confirmProfile = null; // Mod-Profil, dessen Löschen noch bestätigt werden muss
 
   function element(tag, className, text) {
     const el = document.createElement(tag);
@@ -53,6 +55,7 @@
     if (mod.managed) {
       return row(mod, mod.version || mod.fileName, element("span", "mod-badge", t("Vom Launcher verwaltet")));
     }
+    const actions = element("div", "row mod-actions");
     const confirming = confirmFile === mod.fileName;
     const button = element("button", "ghost-btn", confirming ? t("Trotzdem entfernen") : t("Entfernen"));
     button.classList.toggle("danger", confirming);
@@ -60,20 +63,65 @@
     button.addEventListener("click", () => remove(mod));
     const newer = updates.get(mod.fileName);
     const info = mod.version || t("Nicht von Modrinth erkannt");
-    if (!newer) {
-      return row(mod, info, button);
+    const finish = (text) => {
+      actions.append(button);
+      if (mod.switchable) {
+        actions.append(enableSwitch(mod));
+      }
+      const el = row(mod, mod.pending ? `${text} · ${t("Wird nach Neustart aktiv")}` : text, actions);
+      el.classList.toggle("off", !mod.enabled);
+      return el;
+    };
+    if (!newer || !mod.enabled) {
+      return finish(info);
     }
     const updateButton = element("button", "ghost-btn", t("Aktualisieren"));
     updateButton.disabled = working;
     updateButton.addEventListener("click", () => update(mod, newer));
-    const actions = element("div", "row");
-    actions.append(updateButton, button);
-    return row(mod, `${info} → ${newer.version}`, actions);
+    actions.append(updateButton);
+    return finish(`${info} → ${newer.version}`);
+  }
+
+  function enableSwitch(mod) {
+    const el = element("label", "switch pack-switch");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = mod.enabled;
+    input.disabled = working;
+    input.setAttribute("aria-label", t("%s ein- oder ausschalten", mod.title));
+    input.addEventListener("change", () => setEnabled(mod, input.checked));
+    el.append(input);
+    return el;
+  }
+
+  /** Installierte Mods, die zu Suche und Filter passen. */
+  function filtered() {
+    const query = $("modFilter").value.trim().toLowerCase();
+    const state = $("modState").value;
+    return installed.filter((mod) => (!query || `${mod.title} ${mod.fileName}`.toLowerCase().includes(query))
+      && (!state || mod.enabled === (state === "on")));
+  }
+
+  function showProfiles({ active, names }) {
+    $("modProfile").replaceChildren(...names.map((name) => {
+      const option = element("option", "", name === "Standard" ? t("Standard") : name);
+      option.value = name;
+      return option;
+    }));
+    $("modProfile").value = active;
   }
 
   function render() {
     $("searchList").replaceChildren(...foundMods.map(installRow));
-    $("installedList").replaceChildren(...installed.map(installedRow));
+    const visible = filtered();
+    $("installedList").replaceChildren(...(visible.length > 0 || installed.length === 0
+      ? visible.map(installedRow) : [element("div", "mods-hint", t("Keine passenden Mods gefunden."))]));
+    for (const id of ["btnAllOn", "btnAllOff", "btnProfileNew", "modProfile"]) {
+      $(id).disabled = working;
+    }
+    $("btnProfileDelete").disabled = working || $("modProfile").value === "Standard";
+    $("btnProfileDelete").textContent = confirmProfile ? t("Wirklich löschen?") : t("Löschen");
+    $("btnProfileDelete").classList.toggle("danger", !!confirmProfile);
     $("tabInstalled").textContent = t("Installiert (%s)", installed.length);
   }
 
@@ -85,6 +133,7 @@
     }
     installed = result.mods;
     installedIds = new Set(installed.map((mod) => mod.id).filter(Boolean));
+    showProfiles(result.profiles);
     $("installedHint").textContent = result.offline
       ? t("Modrinth ist nicht erreichbar. Neue Dateien im Mods-Ordner stehen hier deshalb nur mit Dateinamen.")
       : t("Änderungen gelten ab dem nächsten Start von Minecraft.");
@@ -150,6 +199,20 @@
     await loadInstalled();
   }
 
+  async function setEnabled(mod, on) {
+    const force = confirmOff === mod.fileName;
+    working = true;
+    const result = await api.mods.setEnabled(mod.fileName, on, force);
+    working = false;
+    confirmOff = result.ok && result.confirm ? mod.fileName : null;
+    const text = result.ok ? result.confirm || result.message : result.error;
+    if (text) {
+      toast(text);
+    }
+    await loadInstalled(); // stellt den Schalter auch zurück, wenn nichts geändert wurde
+  }
+
+  /** Aktion mit Meldung, danach die Liste neu laden. */
   async function addLocal(action) {
     if (working) {
       return;
@@ -166,6 +229,9 @@
 
   function showTab(name) {
     confirmFile = null;
+    confirmOff = null;
+    confirmProfile = null;
+    $("modProfileName").classList.add("hidden");
     $("tabDiscover").classList.toggle("active", name === "discover");
     $("tabInstalled").classList.toggle("active", name === "installed");
     $("discoverPane").classList.toggle("hidden", name !== "discover");
@@ -184,6 +250,47 @@
   $("btnModsClose").addEventListener("click", () => showPage());
   $("tabDiscover").addEventListener("click", () => showTab("discover"));
   $("tabInstalled").addEventListener("click", () => showTab("installed"));
+  $("modFilter").addEventListener("input", render);
+  $("modState").addEventListener("change", render);
+  $("btnAllOn").addEventListener("click", () => addLocal(() => api.mods.setAll(true)));
+  $("btnAllOff").addEventListener("click", () => addLocal(() => api.mods.setAll(false)));
+  $("modProfile").addEventListener("change", () => {
+    const name = $("modProfile").value;
+    confirmProfile = null;
+    addLocal(() => api.mods.selectProfile(name));
+  });
+  function createProfile() {
+    const input = $("modProfileName");
+    if (input.classList.contains("hidden")) {
+      input.value = "";
+      input.classList.remove("hidden");
+      input.focus();
+      return;
+    }
+    input.classList.add("hidden");
+    if (input.value.trim()) {
+      addLocal(() => api.mods.createProfile(input.value));
+    }
+  }
+  $("btnProfileNew").addEventListener("click", createProfile);
+  $("modProfileName").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      createProfile();
+    } else if (event.key === "Escape") {
+      event.stopPropagation(); // nur die Eingabe schließen, nicht die Seite
+      $("modProfileName").classList.add("hidden");
+    }
+  });
+  $("btnProfileDelete").addEventListener("click", () => {
+    const name = $("modProfile").value;
+    if (confirmProfile !== name) {
+      confirmProfile = name;
+      render();
+      return;
+    }
+    confirmProfile = null;
+    addLocal(() => api.mods.removeProfile(name));
+  });
   $("btnModAdd").addEventListener("click", () => addLocal(() => api.mods.pick()));
   document.addEventListener("vanta:mods-dropped", (event) => { // Jars, die ins Fenster gezogen wurden (siehe packs.js)
     showTab("installed");

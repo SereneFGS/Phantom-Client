@@ -304,7 +304,7 @@ public class ClickGuiScreen extends Screen {
 
 	private enum HitType {
 		BLOCK, HEADER, SCROLL, MODULE, FAVORITE, BOOL, NUMBER, MODE, MODE_OPTION, LIST, LIST_OPTION, LIST_STAR, COLOR, COLOR_BAR, KEY, RESET, SEARCH,
-		EDIT_HUD, PACKS, PROFILES, KEYBINDS, INTRO
+		EDIT_HUD, PACKS, MODS, PROFILES, KEYBINDS, INTRO
 	}
 
 	private record Hit(HitType type, int x1, int y1, int x2, int y2, Panel panel, Module module, Setting<?> setting,
@@ -931,6 +931,7 @@ public class ClickGuiScreen extends Screen {
 	private static final List<ToolButton> TOOLS = List.of(
 		new ToolButton(HitType.EDIT_HUD, Draw.Icon.EDIT, "HUD bearbeiten", "HUD-Elemente und Menü-Panels verschieben."),
 		new ToolButton(HitType.PACKS, Draw.Icon.RENDER, "Packs", "Texture, Resource, Data und Shader Packs wechseln."),
+		new ToolButton(HitType.MODS, Draw.Icon.UTILITY, "Mods", "Installierte Mods, Shader und Minimap ein- und ausschalten."),
 		new ToolButton(HitType.PROFILES, Draw.Icon.SAVE, "Profile", "Einstellungen unter einem Namen speichern, laden und austauschen."),
 		new ToolButton(HitType.KEYBINDS, Draw.Icon.KEYS, "Tasten", "Alle Tasten auf einen Blick, mit Warnung bei doppelten."),
 		new ToolButton(HitType.INTRO, Draw.Icon.VANTA, "Hilfe", "Kurze Einführung in den Client."));
@@ -1250,6 +1251,7 @@ public class ClickGuiScreen extends Screen {
 			case SEARCH -> searchFocused = true;
 			case EDIT_HUD -> minecraft.setScreen(new HudEditScreen(this));
 			case PACKS -> minecraft.setScreen(new PacksScreen(this));
+			case MODS -> minecraft.setScreen(new ModsScreen(this));
 			case PROFILES -> minecraft.setScreen(new ProfilesScreen(this));
 			case KEYBINDS -> minecraft.setScreen(new KeybindsScreen(this));
 			case INTRO -> minecraft.setScreen(new WelcomeScreen(this));

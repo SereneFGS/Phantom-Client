@@ -7,19 +7,29 @@ const hash = require("./hash");
 const jarinfo = require("./jarinfo");
 const modlist = require("./modlist");
 const modrinth = require("./modrinth");
+const modswitch = require("./modswitch");
 const { isLocked } = require("./errors");
 const { download } = require("./net");
 const { t } = require("./lang");
 
-async function listJars(modsDir) {
+/** @param {RegExp} pattern welche Dateien, ohne Angabe die eingeschalteten Jars */
+async function listJars(modsDir, pattern = /\.jar$/i) {
   try {
-    return (await fs.readdir(modsDir)).filter((f) => /\.jar$/i.test(f)).sort();
+    return (await fs.readdir(modsDir)).filter((f) => pattern.test(f)).sort();
   } catch (error) {
     if (error.code === "ENOENT") {
       return [];
     }
     throw error;
   }
+}
+
+/** Ausgeschaltete Jars, siehe modswitch.js. */
+const listOff = (modsDir) => listJars(modsDir, /\.jar\.(?:disabled|aus)$/i);
+
+/** Vergisst Einträge von Jars, die weder an noch aus im Ordner liegen. */
+async function cleanList(modsDir) {
+  modlist.keepOnly([...await listJars(modsDir), ...(await listOff(modsDir)).map(jarinfo.activeName)]);
 }
 
 /** Fabric API und Client hält der Launcher selbst aktuell, sie lassen sich nicht entfernen. */
@@ -48,15 +58,17 @@ function toEntry(fileName, sha512, version, project) {
 /**
  * Alle Jars im Mods-Ordner mit ihrem Eintrag (null, wenn nicht von Modrinth). Bekannte Jars kommen aus der
  * gespeicherten Liste, nur unbekannte werden bei Modrinth nachgeschlagen.
+ * @param {{off?: boolean}} options off: auch ausgeschaltete
  * @returns {Promise<{jars: {fileName, entry}[], offline: boolean}>} offline: unbekannte Jars ließen sich nicht prüfen
  */
-async function scan(modsDir) {
-  const fileNames = await listJars(modsDir);
-  modlist.keepOnly(fileNames);
+async function scan(modsDir, { off = false } = {}) {
+  const fileNames = [...await listJars(modsDir), ...(off ? await listOff(modsDir) : [])];
+  await cleanList(modsDir);
   const jars = [];
   for (const fileName of fileNames) {
     const sha512 = await hash.sha512(path.join(modsDir, fileName));
-    jars.push({ fileName, sha512, entry: modlist.find(fileName, sha512) });
+    // Ein- und ausgeschaltet ist es derselbe Eintrag
+    jars.push({ fileName, sha512, entry: modlist.find(jarinfo.activeName(fileName), sha512) });
   }
   const unknown = jars.filter((jar) => !jar.entry);
   let offline = false;
@@ -66,7 +78,7 @@ async function scan(modsDir) {
       const projects = await modrinth.getProjects([...new Set([...versions.values()].map((v) => v.project_id))]);
       for (const jar of unknown) {
         const version = versions.get(jar.sha512);
-        jar.entry = version ? toEntry(jar.fileName, jar.sha512, version, projects.get(version.project_id)) : null;
+        jar.entry = version ? toEntry(jarinfo.activeName(jar.fileName), jar.sha512, version, projects.get(version.project_id)) : null;
       }
       modlist.add(unknown.filter((jar) => jar.entry).map((jar) => jar.entry));
     } catch (error) {
@@ -78,18 +90,27 @@ async function scan(modsDir) {
 }
 
 /** Liste für die Oberfläche. */
-async function list(modsDir) {
-  const { jars, offline } = await scan(modsDir);
+async function list(modsDir, gameDir) {
+  await modswitch.applyPending(modsDir, gameDir);
+  const { jars, offline } = await scan(modsDir, { off: true });
+  const infos = new Map((await modswitch.readJars(modsDir)).map((jar) => [jar.fileName, jar]));
+  const marks = await modswitch.pending(gameDir);
+  const enabled = (fileName) => /\.jar$/i.test(fileName);
+  const wanted = (fileName) => marks[infos.get(fileName)?.id] ?? enabled(fileName);
   const mods = jars.map(({ fileName, entry }) => ({
     fileName,
+    enabled: wanted(fileName),
+    pending: wanted(fileName) !== enabled(fileName), // kommt erst vor dem nächsten Start
+    switchable: infos.has(fileName),
     id: entry ? entry.projectId : null,
-    title: entry ? entry.title : config.clientJarPattern.test(fileName) ? "Vanta Client" : fileName,
+    title: entry ? entry.title : config.clientJarPattern.test(fileName) ? "Vanta Client" : jarinfo.activeName(fileName),
     version: entry ? entry.versionNumber : "",
     iconUrl: entry ? entry.iconUrl : "",
     pageUrl: entry ? entry.pageUrl : "",
     managed: isManaged(fileName),
   }));
-  return { mods, offline };
+  mods.sort((a, b) => a.title.localeCompare(b.title));
+  return { mods, offline, profiles: await modswitch.listProfiles(gameDir) };
 }
 
 /** Neuere Versionen für die installierten Mods. @returns {Promise<{fileName, versionId, version}[]>} */
@@ -240,11 +261,21 @@ async function install(modsDir, projectId) {
   if (existing) {
     throw new Error(t("%s ist schon installiert.", existing.title));
   }
+  if (await isPresent(modsDir, projectId)) {
+    throw new Error(t("Dieser Mod ist nur ausgeschaltet. Schalte ihn unter „Installiert“ wieder ein."));
+  }
   const version = await modrinth.latestVersion(projectId);
   if (!version) {
     throw new Error(t("Diesen Mod gibt es nicht für Fabric %s.", config.minecraftVersion));
   }
-  return applyPlan(modsDir, await makePlan(installed, version), []);
+  const plan = await makePlan(installed, version);
+  const result = await applyPlan(modsDir, plan, []);
+  // War eine Abhängigkeit nur ausgeschaltet, ist sie jetzt neu da. Die alte Kopie wäre beim Einschalten doppelt
+  const ids = new Set((await jarinfo.readAll(modsDir)).filter((jar) => plan.files.some((f) => f.name === jar.fileName)).map((jar) => jar.id));
+  for (const old of (await jarinfo.readOff(modsDir)).filter((jar) => ids.has(jar.id))) {
+    await deleteJar(modsDir, old.fileName);
+  }
+  return result;
 }
 
 /** Ersetzt einen installierten Mod durch eine neuere Version aus updates(). */
@@ -303,6 +334,9 @@ async function addLocal(modsDir, sources) {
       if (same) {
         throw new Error(t("Der Mod ist schon installiert (%s). Entferne ihn zuerst.", same.fileName));
       }
+      if ((await jarinfo.readOff(modsDir)).some((jar) => jar.id === info.id)) {
+        throw new Error(t("Dieser Mod ist nur ausgeschaltet. Schalte ihn unter „Installiert“ wieder ein."));
+      }
       if ((await listJars(modsDir)).some((f) => f.toLowerCase() === name.toLowerCase())) {
         throw new Error(t("Eine Datei mit diesem Namen gibt es schon."));
       }
@@ -326,19 +360,26 @@ async function isInstalled(modsDir, projectId, versionId) {
     && (!versionId || entry.versionId === versionId));
 }
 
+/** Wie isInstalled, zählt aber auch ausgeschaltete Mods. */
+async function isPresent(modsDir, projectId) {
+  const { jars } = await scan(modsDir, { off: true });
+  return jars.some((jar) => jar.entry && jar.entry.projectId === projectId);
+}
+
 /**
- * Entfernt eine Jar. Ohne force kommt eine Rückfrage, wenn andere Mods sie brauchen oder sie nicht von Modrinth ist.
+ * Entfernt eine Jar, auch eine ausgeschaltete. Ohne force kommt eine Rückfrage, wenn andere Mods sie brauchen oder sie nicht von Modrinth ist.
  * @returns {Promise<{confirm?: string}>} confirm: Rückfrage, es wurde noch nichts entfernt
  */
 async function remove(modsDir, fileName, force) {
-  if (!(await listJars(modsDir)).includes(fileName)) {
+  const isOff = (await listOff(modsDir)).includes(fileName);
+  if (!isOff && !(await listJars(modsDir)).includes(fileName)) {
     return {}; // schon weg
   }
   if (isManaged(fileName)) {
     throw new Error(t("Diese Datei verwaltet der Launcher selbst."));
   }
   if (!force) {
-    const { jars, offline } = await scan(modsDir);
+    const { jars, offline } = await scan(modsDir, { off: isOff });
     const target = jars.find((jar) => jar.fileName === fileName);
     if (offline && (!target || !target.entry)) {
       return { confirm: t("Modrinth ist nicht erreichbar. Ob sich diese Datei wieder installieren lässt, ist unklar.") };
@@ -346,7 +387,7 @@ async function remove(modsDir, fileName, force) {
     if (!target || !target.entry) {
       return { confirm: t("Diese Datei ist nicht von Modrinth und lässt sich hier nicht wieder installieren.") };
     }
-    const users = jars.filter((jar) => jar !== target && jar.entry && jar.entry.dependencies
+    const users = isOff ? [] : jars.filter((jar) => jar !== target && jar.entry && jar.entry.dependencies
       .some((d) => d.type === "required"
         && (d.projectId === target.entry.projectId || d.versionId === target.entry.versionId)));
     if (users.length > 0) {
@@ -354,8 +395,8 @@ async function remove(modsDir, fileName, force) {
     }
   }
   await deleteJar(modsDir, fileName);
-  modlist.keepOnly(await listJars(modsDir));
+  await cleanList(modsDir);
   return {};
 }
 
-module.exports = { list, updates, install, update, replaceWith, addLocal, isInstalled, remove };
+module.exports = { list, updates, install, update, replaceWith, addLocal, isInstalled, isPresent, remove };

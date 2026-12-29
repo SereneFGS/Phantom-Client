@@ -37,7 +37,19 @@ async function read(file) {
   return info;
 }
 
-/** Alle Jars im Ordner mit ihren Angaben. suffix: "" für aktive, ".aus" für ausgeschaltete. */
+/** Endungen ausgeschalteter Jars. ".aus" stammt aus älteren Versionen des Launchers und zählt weiter. */
+const OFF_SUFFIXES = [".disabled", ".aus"];
+
+/** Dateiname, den die Jar eingeschaltet hat. */
+const activeName = (fileName) => fileName.replace(/(\.jar)\.(?:disabled|aus)$/i, "$1");
+
+/** Alle ausgeschalteten Jars mit ihren Angaben. activeName: So heißt die Datei eingeschaltet. */
+async function readOff(modsDir) {
+  const lists = await Promise.all(OFF_SUFFIXES.map((suffix) => readAll(modsDir, suffix)));
+  return lists.flat().map((jar) => ({ ...jar, activeName: activeName(jar.fileName) }));
+}
+
+/** Alle Jars im Ordner mit ihren Angaben. suffix: "" für aktive, sonst eine Endung aus OFF_SUFFIXES. */
 async function readAll(modsDir, suffix = "") {
   let names = [];
   try {
@@ -89,4 +101,4 @@ function conflict(a, b) {
     || (Object.hasOwn(b.breaks, a.id) && matches(a.version, b.breaks[a.id]));
 }
 
-module.exports = { read, readAll, matches, conflict };
+module.exports = { activeName, read, readAll, readOff, matches, conflict };

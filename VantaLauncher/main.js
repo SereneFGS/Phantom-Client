@@ -20,14 +20,38 @@ const github = require("./src/github");
 const modrinth = require("./src/modrinth");
 const modlist = require("./src/modlist");
 const mods = require("./src/mods");
+const modswitch = require("./src/modswitch");
+const game = require("./src/game");
 const updater = require("./src/updater");
 const packs = require("./src/packs");
 const packstore = require("./src/packstore");
 const shadermods = require("./src/shadermods");
 const importer = require("./src/importer");
 
+/** So startet der Client im Spiel den Launcher, wenn er neu gestartet werden will. */
+const RESTART_FLAG = "--restart-game";
+
 let win = null;
 let busy = false;
+let restartWanted = process.argv.includes(RESTART_FLAG);
+
+// Nur ein Launcher gleichzeitig, zwei würden sich am Mods-Ordner in die Quere kommen
+if (!app.requestSingleInstanceLock()) {
+  app.exit();
+}
+app.on("second-instance", (_event, argv) => {
+  if (!win || win.isDestroyed()) {
+    return;
+  }
+  if (win.isMinimized()) {
+    win.restore();
+  }
+  win.focus();
+  if (argv.includes(RESTART_FLAG)) {
+    restartWanted = true;
+    win.webContents.send("restart");
+  }
+});
 
 const minecraftDir = () => path.join(app.getPath("appData"), ".minecraft");
 const gameDir = () => mc.currentGameDir(minecraftDir());
@@ -87,6 +111,7 @@ app.whenReady().then(() => {
   settings.load(app.getPath("userData"));
   modlist.load(app.getPath("userData"));
   createWindow();
+  modswitch.rememberLauncher(gameDir(), process.execPath, app.isPackaged ? [] : [app.getAppPath()]);
   updater.start((version) => {
     if (win && !win.isDestroyed()) {
       win.webContents.send("update:ready", version);
@@ -193,6 +218,10 @@ async function play() {
     throw new Error(t("Kein Minecraft-Ordner gefunden. Starte einmal den offiziellen Minecraft Launcher und melde dich an."));
   }
   await fs.mkdir(modsDir(), { recursive: true });
+  await modswitch.rememberLauncher(gameDir(), process.execPath, app.isPackaged ? [] : [app.getAppPath()]);
+
+  progress(t("Mods werden umgeschaltet …"), 5);
+  const switched = await modswitch.applyPending(modsDir(), gameDir());
 
   progress(t("Fabric wird geprüft …"), 10);
   await mc.installFabric(minecraftDir());
@@ -201,7 +230,7 @@ async function play() {
   await mc.installFabricApi(modsDir());
 
   progress(t("Neueste Client-Version wird gesucht …"), 50);
-  const notes = [await updateClient(s), await installDefaultMods(s)];
+  const notes = [switched, await updateClient(s), await installDefaultMods(s)];
 
   progress(t("Profil im Minecraft Launcher wird geprüft …"), 80);
   if (await mc.profileNeedsUpdate(minecraftDir(), gameDir(), s)) {
@@ -290,7 +319,33 @@ ipcMain.handle("play", async () => {
 
 ipcMain.handle("client:update", () => exclusive(autoUpdateClient));
 
-ipcMain.handle("mods:list", () => answer(() => mods.list(modsDir())));
+/** Wurde der Launcher aus dem Spiel heraus zum Neustarten geöffnet? Antwortet nur einmal mit ja. */
+ipcMain.handle("restart:wanted", () => {
+  const wanted = restartWanted;
+  restartWanted = false;
+  return wanted;
+});
+
+/** Wartet, bis das Spiel zu ist und seine Dateien frei sind. */
+ipcMain.handle("restart:wait", () => answer(async () => {
+  const until = Date.now() + 90_000;
+  while (await game.isRunning(gameDir())) {
+    if (Date.now() > until) {
+      throw new Error(t("Minecraft läuft noch. Schließ es und klick dann auf Spielen."));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+}));
+
+ipcMain.handle("mods:list", () => answer(() => mods.list(modsDir(), gameDir())));
+ipcMain.handle("mods:enable", (_event, fileName, on, force) =>
+  exclusive(() => modswitch.setEnabled(modsDir(), gameDir(), String(fileName), on === true, force === true)));
+ipcMain.handle("mods:enable-all", (_event, on) => exclusive(() => modswitch.setAll(modsDir(), gameDir(), on === true)));
+ipcMain.handle("mods:profile-select", (_event, name) =>
+  exclusive(() => modswitch.selectProfile(modsDir(), gameDir(), String(name))));
+ipcMain.handle("mods:profile-create", (_event, name) => exclusive(() => modswitch.createProfile(modsDir(), gameDir(), name)));
+ipcMain.handle("mods:profile-remove", (_event, name) =>
+  exclusive(() => modswitch.removeProfile(modsDir(), gameDir(), String(name))));
 ipcMain.handle("mods:search", (_event, query, offset) => answer(() =>
   modrinth.search(String(query || "").slice(0, 100), Number.isInteger(offset) && offset > 0 ? offset : 0)));
 

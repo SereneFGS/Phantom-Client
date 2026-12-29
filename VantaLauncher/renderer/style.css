@@ -774,6 +774,25 @@ button.mod-title:hover {
   font-size: 12px;
 }
 
+.mod-filter {
+  flex: 2;
+  min-width: 140px;
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--panel-border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mod-actions {
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.mod-row.off .mod-icon,
 .mod-row.off .pack-icon,
 .mod-row.off .mod-text {
   opacity: 0.55;

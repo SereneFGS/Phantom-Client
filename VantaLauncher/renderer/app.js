@@ -191,7 +191,7 @@ window.addEventListener("keydown", (event) => {
 
 // --- Knöpfe
 
-$("btnPlay").addEventListener("click", async () => {
+async function play() {
   $("btnPlay").disabled = true;
   setStatus(t("Wird vorbereitet …"));
   setProgress(3);
@@ -208,7 +208,28 @@ $("btnPlay").addEventListener("click", async () => {
   $("statusText").classList.add("ok");
   $("clientHint").classList.add("hidden");
   await refreshState();
-});
+}
+
+$("btnPlay").addEventListener("click", play);
+
+/** "Jetzt neu starten" im Spiel: warten, bis es zu ist, dann wie SPIELEN. */
+async function restartGame() {
+  if (!(await api.restartWanted())) {
+    return;
+  }
+  showPage();
+  $("btnPlay").disabled = true;
+  setStatus(t("Wartet, bis Minecraft geschlossen ist …"));
+  const result = await api.waitForGame();
+  $("btnPlay").disabled = false;
+  if (!result.ok) {
+    setStatus(result.error, "error");
+    return;
+  }
+  await play();
+}
+
+api.onRestart(restartGame);
 
 api.onProgress(({ text, percent, download }) => {
   if (download && document.querySelector(".modal:not(.hidden)")) {
@@ -365,4 +386,5 @@ $("btnUpdateNow").addEventListener("click", async () => {
   }
   await refreshState();
   await Promise.all([loadNews(), updateClient()]);
+  await restartGame();
 })();

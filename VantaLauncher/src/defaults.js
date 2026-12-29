@@ -23,7 +23,7 @@ async function installOne(modsDir, slug) {
     return "";
   }
   const project = (await modrinth.getProjects([slug])).get(slug);
-  if (project && !(await mods.isInstalled(modsDir, project.id))) {
+  if (project && !(await mods.isPresent(modsDir, project.id))) {
     await mods.install(modsDir, project.id);
   }
   return "";

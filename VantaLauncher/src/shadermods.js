@@ -1,5 +1,5 @@
 // Iris (Shader) und Sodium (mehr FPS) ein- und ausschalten. Geladen werden sie von Modrinth, erst wenn man sie einschaltet.
-// Ausgeschaltete Jars heißen <name>.jar.aus, die lädt Fabric nicht.
+// Ausgeschaltete Jars heißen <name>.jar.disabled (früher .jar.aus), die lädt Fabric nicht.
 //
 // Iris läuft nur mit bestimmten Sodium-Versionen, oft nicht mit der neuesten. Welche passt, steht als Abhängigkeit an der
 // Iris-Version auf Modrinth, und Sodium sperrt unpassende Iris-Versionen selbst ("breaks"). Beides beachten wir hier.
@@ -14,13 +14,13 @@ const { t } = require("./lang");
 const IRIS = { id: "iris", slug: "iris", title: "Iris" };
 const SODIUM = { id: "sodium", slug: "sodium", title: "Sodium" };
 const IRIS_PROJECT = "YL57xq9U"; // Projekt-ID auf Modrinth
-const OFF = ".aus";
+const OFF = ".disabled";
 
 const byId = (jars, id) => jars.find((jar) => jar.id === id) || null;
 
 async function state(modsDir) {
   const active = await jarinfo.readAll(modsDir);
-  const off = await jarinfo.readAll(modsDir, OFF);
+  const off = await jarinfo.readOff(modsDir);
   const describe = (mod) => {
     const jar = byId(active, mod.id);
     const any = jar || byId(off, mod.id);
@@ -53,7 +53,7 @@ async function switchOn(modsDir, jar) {
   if (!jar) {
     return false;
   }
-  await rename(modsDir, jar.fileName, jar.fileName.slice(0, -OFF.length));
+  await rename(modsDir, jar.fileName, jar.activeName);
   return true;
 }
 
@@ -87,7 +87,7 @@ async function setIris(modsDir, on) {
     return { message: t("Iris ist aus. Shader sind beim nächsten Start weg.") };
   }
   const active = await jarinfo.readAll(modsDir);
-  const off = await jarinfo.readAll(modsDir, OFF);
+  const off = await jarinfo.readOff(modsDir);
   if (byId(active, IRIS.id)) {
     return { message: t("Iris ist schon an.") };
   }
@@ -120,7 +120,7 @@ async function setIris(modsDir, on) {
 async function setSodium(modsDir, on) {
   const active = await jarinfo.readAll(modsDir);
   if (on) {
-    if (!byId(active, SODIUM.id) && !(await switchOn(modsDir, byId(await jarinfo.readAll(modsDir, OFF), SODIUM.id)))) {
+    if (!byId(active, SODIUM.id) && !(await switchOn(modsDir, byId(await jarinfo.readOff(modsDir), SODIUM.id)))) {
       await mods.replaceWith(modsDir, [await latest(SODIUM)], []);
     }
     return { message: t("Sodium ist an, ab dem nächsten Start von Minecraft.") };

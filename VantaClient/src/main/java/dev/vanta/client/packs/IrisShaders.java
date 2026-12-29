@@ -53,6 +53,17 @@ public final class IrisShaders {
 		}
 	}
 
+	/** Das zuletzt gewählte Shader Pack, auch wenn Shader gerade aus sind, sonst "". */
+	public static String chosen() {
+		try {
+			Object config = config();
+			Optional<?> name = (Optional<?>) config.getClass().getMethod("getShaderPackName").invoke(config);
+			return name.isPresent() && Files.exists(folder().resolve(name.get().toString())) ? name.get().toString() : "";
+		} catch (ReflectiveOperationException | LinkageError e) {
+			return "";
+		}
+	}
+
 	/**
 	 * Schaltet ein Shader Pack ein und lädt es sofort, "" schaltet Shader aus.
 	 * @return false, wenn Iris das nicht konnte
