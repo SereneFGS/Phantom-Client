@@ -112,9 +112,12 @@ final class DecoyFilter {
 		return false;
 	}
 
-	/** x und z relativ zum Chunk, höchstens einen Block daneben. */
-	private BlockState stateAt(int x, int y, int z) {
-		LevelChunk source = x < 0 ? neighbors[0] : x > 15 ? neighbors[1] : z < 0 ? neighbors[2] : z > 15 ? neighbors[3] : chunk;
+	/** x und z relativ zum Chunk. null = nicht bekannt, gelesen werden nur der Chunk und seine vier Nachbarn. */
+	BlockState stateAt(int x, int y, int z) {
+		int cx = x >> 4;
+		int cz = z >> 4;
+		LevelChunk source = cx == 0 && cz == 0 ? chunk : cz == 0 && cx == -1 ? neighbors[0] : cz == 0 && cx == 1 ? neighbors[1]
+			: cx == 0 && cz == -1 ? neighbors[2] : cx == 0 && cz == 1 ? neighbors[3] : null;
 		int index = (y - chunk.getMinY()) >> 4;
 		if (source == null || index < 0 || index >= source.getSections().length) {
 			return null;

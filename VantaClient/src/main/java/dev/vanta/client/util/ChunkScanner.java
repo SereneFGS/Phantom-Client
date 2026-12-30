@@ -36,6 +36,8 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 
 	/** So viele Chunks dürfen gleichzeitig auf den Such-Thread warten. */
 	private static final int QUEUE = 3;
+	/** Beim Graben schickt der Server die echten Blöcke in der Nähe. Weiter weg können es Köder sein. */
+	private static final double CONFIRM_DISTANCE = 10;
 
 	/** Ein Thread für alle Such-Module. Niedrige Priorität, damit die Bildrate nicht leidet. */
 	private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -53,11 +55,11 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 	private final Map<Long, List<T>> results = new HashMap<>();
 	/** Gelesene und eingeplante Chunks. Was fehlt, wird als Nächstes gelesen. */
 	private final Set<Long> known = new HashSet<>();
-	/** Falsche Erze von Anti-Xray-Servern weglassen, siehe {@link DecoyFilter}. */
+	/** Falsche Erze und Kisten weglassen, siehe {@link DecoyFilter} und {@link FakeStorage}. */
 	private boolean hideDecoys;
 	/** Chunks, in denen Köder gefunden wurden. Nur dort zählt, ob ein Block freiliegt. */
 	private final Set<Long> decoyChunks = new HashSet<>();
-	/** Einzeln vom Server geschickte Blöcke pro Chunk. Sie sind echt, auch wenn sie verdeckt sind. */
+	/** Nahe am Spieler einzeln geschickte Blöcke pro Chunk. Sie sind echt, auch wenn sie verdeckt sind. */
 	private final Map<Long, Set<Long>> confirmed = new ConcurrentHashMap<>();
 	private int queued;
 	/** Steigt bei jedem Neuanfang, damit alte Suchen im Hintergrund nichts mehr eintragen. */
@@ -160,7 +162,8 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 		int x = pos.getX() >> 4;
 		int z = pos.getZ() >> 4;
 		boolean found = wanted.test(after);
-		if (found) {
+		var player = Minecraft.getInstance().player;
+		if (found && player != null && player.blockPosition().closerThan(pos, CONFIRM_DISTANCE)) {
 			confirmed.computeIfAbsent(ChunkPos.pack(x, z), k -> ConcurrentHashMap.newKeySet()).add(pos.asLong());
 		}
 		if (found || wanted.test(before)) {
@@ -318,6 +321,11 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 						BlockPos pos = new BlockPos(baseX + x, minY + i * 16 + y, baseZ + z);
 						if (decoys.contains(state.getBlock()) && !real.contains(pos.asLong())
 							&& !filter.isExposed(x, pos.getY(), z)) {
+							continue;
+						}
+						if (filter != null && FakeStorage.isStorage(state.getBlock())
+							&& FakeStorage.isFake(filter::stateAt, x, pos.getY(), z)) {
+							anyDecoys = true;
 							continue;
 						}
 						if (sameBlockLimit == Integer.MAX_VALUE

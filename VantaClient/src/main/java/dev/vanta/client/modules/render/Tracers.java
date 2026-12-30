@@ -79,6 +79,9 @@ public class Tracers extends Module {
 		false, 0xB4D4A15A, 64);
 	private final Target spawners = new Target("Spawner", "Spawner und Trial-Spawner anzeigen.", false, 0xB4FF1744, 128);
 
+	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
+		"Server mit Anti-ESP verstecken Köder im Stein. An: Eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true))
+		.visibleWhen(() -> storage.enabled.isOn() || spawners.enabled.isOn());
 	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
 		"Fest: jede Art in ihrer Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest",
 		"Entfernung", "Akzent"));
@@ -93,6 +96,7 @@ public class Tracers extends Module {
 	/** Mitten der gefundenen Blöcke, neu nur, wenn sich der Cache geändert hat. */
 	private final List<Vec3> storageBlocks = new ArrayList<>();
 	private final List<Vec3> spawnerBlocks = new ArrayList<>();
+	private boolean hidFakes;
 	private int cacheVersion = -1;
 	private int timer;
 
@@ -134,6 +138,10 @@ public class Tracers extends Module {
 			return;
 		}
 		BlockEntityCache.tick(this);
+		if (hidFakes != hideFakes.isOn()) {
+			hidFakes = hideFakes.isOn();
+			cacheVersion = -1;
+		}
 		if (--timer > 0 && cacheVersion != -1 || cacheVersion == BlockEntityCache.version()) {
 			return;
 		}
@@ -143,6 +151,9 @@ public class Tracers extends Module {
 		spawnerBlocks.clear();
 		for (List<BlockEntity> chunk : BlockEntityCache.chunks().values()) {
 			for (BlockEntity be : chunk) {
+				if (hidFakes && BlockEntityCache.isFake(be)) {
+					continue;
+				}
 				if (StorageESP.isStorage(be)) {
 					storageBlocks.add(Vec3.atCenterOf(be.getBlockPos()));
 				} else if (be instanceof SpawnerBlockEntity || be instanceof TrialSpawnerBlockEntity) {

@@ -35,6 +35,8 @@ public final class BlockEntityCache {
 	private static final Set<Object> USERS = new HashSet<>();
 	/** Jede Liste ist unveränderlich. Wird ein Chunk neu gelesen, kommt eine neue hinein. */
 	private static final Long2ObjectOpenHashMap<List<BlockEntity>> CHUNKS = new Long2ObjectOpenHashMap<>();
+	/** Köder pro Chunk, siehe {@link FakeStorage}. Nur Chunks, in denen es welche gibt. */
+	private static final Long2ObjectOpenHashMap<LongOpenHashSet> FAKES = new Long2ObjectOpenHashMap<>();
 	private static final LongLinkedOpenHashSet DIRTY = new LongLinkedOpenHashSet();
 	private static ClientLevel level;
 	private static long tickedAt = Long.MIN_VALUE;
@@ -44,11 +46,23 @@ public final class BlockEntityCache {
 		@Override
 		public void chunkLoaded(int x, int z) {
 			DIRTY.add(ChunkPos.pack(x, z));
+			// Am Rand der Nachbarn ist erst jetzt klar, ob dort Platz ist
+			recheck(x - 1, z);
+			recheck(x + 1, z);
+			recheck(x, z - 1);
+			recheck(x, z + 1);
+		}
+
+		private void recheck(int x, int z) {
+			if (FAKES.containsKey(ChunkPos.pack(x, z))) {
+				DIRTY.add(ChunkPos.pack(x, z));
+			}
 		}
 
 		@Override
 		public void chunkUnloaded(int x, int z) {
 			DIRTY.remove(ChunkPos.pack(x, z));
+			FAKES.remove(ChunkPos.pack(x, z));
 			if (CHUNKS.remove(ChunkPos.pack(x, z)) != null) {
 				version++;
 			}
@@ -57,13 +71,23 @@ public final class BlockEntityCache {
 		@Override
 		public void blockChanged(BlockPos pos, BlockState before, BlockState after) {
 			if (before != after && (before.hasBlockEntity() || after.hasBlockEntity())) {
-				chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+				DIRTY.add(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
+			}
+			if (!FAKES.isEmpty() && before != after && DecoyFilter.covers(before) != DecoyFilter.covers(after)) {
+				// Jemand gräbt oder baut: Ein eingemauerter Fund kann jetzt frei sein
+				int x = pos.getX() >> 4;
+				int z = pos.getZ() >> 4;
+				recheck(x, z);
+				recheck(x - 1, z);
+				recheck(x + 1, z);
+				recheck(x, z - 1);
+				recheck(x, z + 1);
 			}
 		}
 
 		@Override
 		public void blockDataChanged(BlockPos pos) {
-			chunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+			DIRTY.add(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
 		}
 	};
 
@@ -97,6 +121,7 @@ public final class BlockEntityCache {
 			it.remove();
 		}
 		if (now % 20 == 0 && CHUNKS.keySet().removeIf(key -> !isLoaded(key))) {
+			FAKES.keySet().removeIf(key -> !isLoaded(key));
 			version++; // beim Teleportieren meldet Minecraft alte Chunks nicht ab
 		}
 	}
@@ -113,6 +138,7 @@ public final class BlockEntityCache {
 
 	private static void clear() {
 		CHUNKS.clear();
+		FAKES.clear();
 		DIRTY.clear();
 		version++;
 	}
@@ -124,12 +150,36 @@ public final class BlockEntityCache {
 	private static void read(long key) {
 		Collection<BlockEntity> all = isLoaded(key)
 			? level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key)).getBlockEntities().values() : List.of();
+		LongOpenHashSet fakes = new LongOpenHashSet();
+		for (BlockEntity be : all) {
+			BlockPos pos = be.getBlockPos();
+			if (FakeStorage.isStorage(be.getBlockState().getBlock())
+				&& FakeStorage.isFake(BlockEntityCache::stateAt, pos.getX(), pos.getY(), pos.getZ())) {
+				fakes.add(pos.asLong());
+			}
+		}
+		if (fakes.isEmpty()) {
+			FAKES.remove(key);
+		} else {
+			FAKES.put(key, fakes);
+		}
 		if (!all.isEmpty()) {
 			CHUNKS.put(key, List.copyOf(all));
 			version++;
 		} else if (CHUNKS.remove(key) != null) {
 			version++;
 		}
+	}
+
+	private static BlockState stateAt(int x, int y, int z) {
+		return level.isOutsideBuildHeight(y) || !level.getChunkSource().hasChunk(x >> 4, z >> 4) ? null
+			: level.getChunk(x >> 4, z >> 4).getBlockState(new BlockPos(x, y, z));
+	}
+
+	/** Ist der Block vermutlich ein Köder des Servers? Gilt für den Stand, mit dem der Chunk zuletzt gelesen wurde. */
+	public static boolean isFake(BlockEntity be) {
+		LongOpenHashSet fakes = FAKES.get(ChunkPos.pack(be.getBlockPos().getX() >> 4, be.getBlockPos().getZ() >> 4));
+		return fakes != null && fakes.contains(be.getBlockPos().asLong());
 	}
 
 	/** Ändert sich, sobald ein Chunk neu gelesen wurde oder wegfällt. */

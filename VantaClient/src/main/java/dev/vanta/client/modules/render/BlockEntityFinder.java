@@ -64,6 +64,9 @@ public abstract class BlockEntityFinder extends Module {
 		"So viele Blöcke über dir wird noch gesucht. Ganze Welt = bis zum höchsten Block.", 0, 0, 384, 8)
 		.suffix("m").named(0, "Ganze Welt"));
 
+	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
+		"Server mit Anti-ESP verstecken Köder im Stein. An: Eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true));
+
 	/** Eine Block-Art mit eigenem Schalter und eigener Farbe. */
 	protected final class Entry {
 		final BoolSetting enabled;
@@ -206,6 +209,9 @@ public abstract class BlockEntityFinder extends Module {
 	private List<Hit> hitsOf(List<BlockEntity> source) {
 		List<Hit> hits = new ArrayList<>();
 		for (BlockEntity be : source) {
+			if (hideFakes.isOn() && BlockEntityCache.isFake(be)) {
+				continue;
+			}
 			Entry entry = classify(be);
 			AABB box = entry == null || !entry.enabled.isOn() ? null : boxFor(be);
 			if (box != null) {
