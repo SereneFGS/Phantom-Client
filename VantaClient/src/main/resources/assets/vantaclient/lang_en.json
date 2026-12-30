@@ -1444,6 +1444,8 @@
 	"Noch kein Block gewählt. Such dir links ein Menü aus.": "No block selected yet. Pick a menu on the left.",
 	"Suche einschalten": "Turn search on",
 	"Blockfarben": "Block colors",
+	"Falsche Erze ausblenden": "Hide fake ores",
+	"Server mit Anti-Xray füllen den Stein mit falschen Erzen. An: Dort werden nur freiliegende und vom Server bestätigte Blöcke gezeigt.": "Servers with anti-xray fill the stone with fake ores. On: only exposed blocks and blocks confirmed by the server are shown there.",
 	"Jeder Block bekommt eine passende eigene Farbe. Aus: alle in der Farbe unter „Eigene Blöcke Farbe“.": "Each block gets its own matching color. Off: all use the color under “Custom blocks color”.",
 	"Welche Blöcke gesucht werden. Ein Klick öffnet das Fenster mit allen Blöcken, sortiert nach Erzen, Lager und mehr.": "Which blocks are searched. Click to open the window with all blocks, sorted into ores, storage and more.",
 	"Markiert beliebige Blöcke durch Wände: Erze, Kisten, Spawner und alle anderen. Auswahl unter „Blöcke“.": "Highlights any block through walls: ores, chests, spawners and all others. Choose them under “Blocks”."

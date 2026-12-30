@@ -26,7 +26,7 @@ Im ClickGUI:
 - **Farben**: anklicken → Farbton, Sättigung, Helligkeit, Deckkraft
 - **Stern** neben einem Modul: als Favorit markieren, es erscheint dann im Panel „Favoriten“
 - **HUD bearbeiten**: HUD-Elemente und Panels (Combat, Utility usw.) ziehen, Rechtsklick schaltet ein HUD-Element ein oder aus. Elemente rasten an den Rändern, der Mitte und an anderen Elementen ein. Größe: Mausrad über dem Element oder die Ecke unten rechts ziehen. Ein angeklicktes Element bekommt eine Leiste für Hintergrund-Deckkraft, Textfarbe und Schatten. Außerhalb dieses Modus ist nichts verschiebbar
-- **Block-Suche**: Klick auf „Blöcke“ öffnet ein Fenster mit allen Blöcken, sortiert in Menüs wie Erze, Lager oder Redstone. Lostippen sucht, „Alle an“ und „Alle aus“ gelten für das offene Menü, der Stern stellt einen Block nach oben
+- **Block-Suche**: Klick auf „Blöcke“ öffnet ein Fenster mit allen Blöcken, sortiert in Menüs wie Erze, Lager oder Redstone. Lostippen sucht, „Alle an“ und „Alle aus“ gelten für das offene Menü, der Stern stellt einen Block nach oben. „Falsche Erze ausblenden“ lässt auf Servern mit Anti-Xray die Köder-Erze weg
 - **Listen** (z. B. Struktur-Suche): anklicken = auswählen, Stern = Favorit, steht dann oben
 - **Packs** (unten): Texture Packs, Resource Packs, Data Packs und Shader wechseln, ohne ins Minecraft-Menü zu müssen
 - **Mods** (unten): installierte Mods ein- und ausschalten (gilt nach dem Neustart, „Jetzt neu starten“ öffnet dafür den Launcher). Im Tab „Sofort“: Shader, Minimap und alle Module

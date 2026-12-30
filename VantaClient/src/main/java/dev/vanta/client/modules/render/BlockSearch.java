@@ -74,6 +74,8 @@ public class BlockSearch extends Module {
 		this::options).window(BlocksScreen::new));
 	public final BoolSetting blockColors = add(new BoolSetting("Blockfarben",
 		"Jeder Block bekommt eine passende eigene Farbe. Aus: alle in der Farbe unter „Eigene Blöcke Farbe“.", true));
+	public final BoolSetting hideDecoys = add(new BoolSetting("Falsche Erze ausblenden",
+		"Server mit Anti-Xray füllen den Stein mit falschen Erzen. An: Dort werden nur freiliegende und vom Server bestätigte Blöcke gezeigt.", true));
 	public final NumberSetting tracerCount = add(new NumberSetting("Tracer-Anzahl",
 		"Linien vom Fadenkreuz zu so vielen der nächsten Funde. 0 = keine.", 3, 0, 20, 1));
 	public final ModeSetting mode = add(
@@ -305,6 +307,7 @@ public class BlockSearch extends Module {
 			blockCache.clear();
 			scanner.clear();
 		}
+		scanner.setHideDecoys(hideDecoys.isOn());
 		scanner.tick(chunkRange.getInt());
 		if (--sortTimer > 0) {
 			return;
