@@ -37,6 +37,10 @@ public final class BlockEntityCache {
 	private static final Long2ObjectOpenHashMap<List<BlockEntity>> CHUNKS = new Long2ObjectOpenHashMap<>();
 	/** Köder pro Chunk, siehe {@link FakeStorage}. Nur Chunks, in denen es welche gibt. */
 	private static final Long2ObjectOpenHashMap<LongOpenHashSet> FAKES = new Long2ObjectOpenHashMap<>();
+	/** Davon die Blöcke kopierter Basen, siehe {@link CopiedBases}. */
+	private static final Long2ObjectOpenHashMap<LongOpenHashSet> COPIES = new Long2ObjectOpenHashMap<>();
+	/** Einzelne Kisten so nah an einer kopierten Basis gehören dazu. */
+	private static final int COPY_DISTANCE = 8;
 	private static final LongLinkedOpenHashSet DIRTY = new LongLinkedOpenHashSet();
 	private static ClientLevel level;
 	private static long tickedAt = Long.MIN_VALUE;
@@ -63,6 +67,7 @@ public final class BlockEntityCache {
 		public void chunkUnloaded(int x, int z) {
 			DIRTY.remove(ChunkPos.pack(x, z));
 			FAKES.remove(ChunkPos.pack(x, z));
+			COPIES.remove(ChunkPos.pack(x, z));
 			if (CHUNKS.remove(ChunkPos.pack(x, z)) != null) {
 				version++;
 			}
@@ -116,12 +121,15 @@ public final class BlockEntityCache {
 			ChunkWatcher.add(WATCHER);
 		}
 		LongIterator it = DIRTY.iterator();
+		LongOpenHashSet again = new LongOpenHashSet();
 		for (int i = 0; i < CHUNKS_PER_TICK && it.hasNext(); i++) {
-			read(it.nextLong());
+			read(it.nextLong(), again);
 			it.remove();
 		}
+		DIRTY.addAll(again);
 		if (now % 20 == 0 && CHUNKS.keySet().removeIf(key -> !isLoaded(key))) {
 			FAKES.keySet().removeIf(key -> !isLoaded(key));
+			COPIES.keySet().removeIf(key -> !isLoaded(key));
 			version++; // beim Teleportieren meldet Minecraft alte Chunks nicht ab
 		}
 	}
@@ -139,6 +147,7 @@ public final class BlockEntityCache {
 	private static void clear() {
 		CHUNKS.clear();
 		FAKES.clear();
+		COPIES.clear();
 		DIRTY.clear();
 		version++;
 	}
@@ -147,14 +156,30 @@ public final class BlockEntityCache {
 		return level.getChunkSource().hasChunk(ChunkPos.getX(key), ChunkPos.getZ(key));
 	}
 
-	private static void read(long key) {
+	/** @param again bekommt Chunks, die danach noch einmal gelesen werden müssen */
+	private static void read(long key, LongOpenHashSet again) {
 		Collection<BlockEntity> all = isLoaded(key)
 			? level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key)).getBlockEntities().values() : List.of();
-		LongOpenHashSet fakes = new LongOpenHashSet();
+		LongOpenHashSet copies = all.isEmpty() ? new LongOpenHashSet()
+			: CopiedBases.find(level.getChunk(ChunkPos.getX(key), ChunkPos.getZ(key)));
+		LongOpenHashSet copiesBefore = copies.isEmpty() ? COPIES.remove(key) : COPIES.put(key, copies);
+		if (!copies.isEmpty() && !copies.equals(copiesBefore)) {
+			// Einzelne Kisten nebenan gehören jetzt vielleicht zu dieser Kopie
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					long near = ChunkPos.pack(ChunkPos.getX(key) + dx, ChunkPos.getZ(key) + dz);
+					if (near != key && CHUNKS.containsKey(near)) {
+						again.add(near);
+					}
+				}
+			}
+		}
+		LongOpenHashSet fakes = new LongOpenHashSet(copies);
 		for (BlockEntity be : all) {
 			BlockPos pos = be.getBlockPos();
 			if (FakeStorage.isStorage(be.getBlockState().getBlock())
-				&& FakeStorage.isFake(BlockEntityCache::stateAt, pos.getX(), pos.getY(), pos.getZ())) {
+				&& !copies.contains(pos.asLong())
+				&& (isNearCopy(pos) || FakeStorage.isFake(BlockEntityCache::stateAt, pos.getX(), pos.getY(), pos.getZ()))) {
 				fakes.add(pos.asLong());
 			}
 		}
@@ -169,6 +194,29 @@ public final class BlockEntityCache {
 		} else if (CHUNKS.remove(key) != null) {
 			version++;
 		}
+	}
+
+	private static boolean isNearCopy(BlockPos pos) {
+		if (COPIES.isEmpty()) {
+			return false;
+		}
+		for (int x = (pos.getX() - COPY_DISTANCE) >> 4; x <= (pos.getX() + COPY_DISTANCE) >> 4; x++) {
+			for (int z = (pos.getZ() - COPY_DISTANCE) >> 4; z <= (pos.getZ() + COPY_DISTANCE) >> 4; z++) {
+				LongOpenHashSet copies = COPIES.get(ChunkPos.pack(x, z));
+				if (copies == null) {
+					continue;
+				}
+				for (LongIterator it = copies.iterator(); it.hasNext();) {
+					long copy = it.nextLong();
+					if (Math.abs(BlockPos.getX(copy) - pos.getX()) <= COPY_DISTANCE
+						&& Math.abs(BlockPos.getY(copy) - pos.getY()) <= COPY_DISTANCE
+						&& Math.abs(BlockPos.getZ(copy) - pos.getZ()) <= COPY_DISTANCE) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	private static BlockState stateAt(int x, int y, int z) {

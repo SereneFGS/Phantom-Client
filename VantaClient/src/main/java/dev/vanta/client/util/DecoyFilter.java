@@ -5,6 +5,8 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -35,10 +37,18 @@ final class DecoyFilter {
 	private final LevelChunk chunk;
 	/** Nachbarn in der Reihenfolge West, Ost, Nord, Süd. null = nicht geladen */
 	private final LevelChunk[] neighbors;
+	/** Kisten kopierter Basen in diesem Chunk, siehe {@link CopiedBases} */
+	private final LongOpenHashSet copies;
 
-	DecoyFilter(LevelChunk chunk, LevelChunk[] neighbors) {
+	DecoyFilter(LevelChunk chunk, LevelChunk[] neighbors, LongOpenHashSet copies) {
+		this.copies = copies;
 		this.chunk = chunk;
 		this.neighbors = neighbors;
+	}
+
+	/** Steht hier eine Kiste oder ein Spawner, den es in Wirklichkeit nicht gibt? pos in der Welt, x und z im Chunk */
+	boolean isFakeStorage(BlockPos pos, int x, int z) {
+		return copies.contains(pos.asLong()) || FakeStorage.isFake(this::stateAt, x, pos.getY(), z);
 	}
 
 	/** Arten, die in diesem Würfel als Köder verteilt sind. Leer, wenn er unverändert aussieht. */

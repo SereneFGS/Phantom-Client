@@ -65,7 +65,7 @@ public abstract class BlockEntityFinder extends Module {
 		.suffix("m").named(0, "Ganze Welt"));
 
 	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
-		"Server mit Anti-ESP verstecken Köder im Stein. An: Eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true));
+		"Manche Server täuschen Kisten und ganze Basen vor. An: Kopierte Basen und eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true));
 
 	/** Eine Block-Art mit eigenem Schalter und eigener Farbe. */
 	protected final class Entry {

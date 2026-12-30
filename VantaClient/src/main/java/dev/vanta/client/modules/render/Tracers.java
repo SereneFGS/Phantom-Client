@@ -80,7 +80,7 @@ public class Tracers extends Module {
 	private final Target spawners = new Target("Spawner", "Spawner und Trial-Spawner anzeigen.", false, 0xB4FF1744, 128);
 
 	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
-		"Server mit Anti-ESP verstecken Köder im Stein. An: Eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true))
+		"Manche Server täuschen Kisten und ganze Basen vor. An: Kopierte Basen und eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true))
 		.visibleWhen(() -> storage.enabled.isOn() || spawners.enabled.isOn());
 	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
 		"Fest: jede Art in ihrer Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest",

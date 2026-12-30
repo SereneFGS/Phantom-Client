@@ -53,6 +53,7 @@ public final class ChunkWatcher {
 
 	/** Jeden Tick: ohne Welt die alte nicht im Speicher festhalten. */
 	public static void tick(ClientLevel current) {
+		CopiedBases.tick(current != null);
 		if (current == null && loadedLevel != null) {
 			loadedLevel = null;
 			LOADED.clear();

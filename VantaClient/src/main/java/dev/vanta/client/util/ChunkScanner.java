@@ -235,7 +235,8 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 		LevelChunk chunk = mc.level.getChunk(x, z);
 		int started = generation;
 		DecoyFilter filter = !hideDecoys ? null : new DecoyFilter(chunk, new LevelChunk[] {
-			loaded(mc, x - 1, z), loaded(mc, x + 1, z), loaded(mc, x, z - 1), loaded(mc, x, z + 1)});
+			loaded(mc, x - 1, z), loaded(mc, x + 1, z), loaded(mc, x, z - 1), loaded(mc, x, z + 1)},
+			CopiedBases.find(chunk));
 		int x0 = x;
 		int z0 = z;
 		int missing = missingNeighbors(mc, x, z);
@@ -324,7 +325,7 @@ public final class ChunkScanner<T> implements ChunkWatcher.Listener {
 							continue;
 						}
 						if (filter != null && FakeStorage.isStorage(state.getBlock())
-							&& FakeStorage.isFake(filter::stateAt, x, pos.getY(), z)) {
+							&& filter.isFakeStorage(pos, x, z)) {
 							anyDecoys = true;
 							continue;
 						}
