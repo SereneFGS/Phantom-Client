@@ -31,6 +31,7 @@ import dev.vanta.client.setting.ColorSetting;
 import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
 import dev.vanta.client.util.BlockEntityCache;
+import dev.vanta.client.util.ProvenStorage;
 
 /**
  * Dünne Linien zu Spielern, Mobs, Items, Lager-Blöcken und Spawnern, durch Wände sichtbar.
@@ -82,6 +83,9 @@ public class Tracers extends Module {
 	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
 		"Manche Server täuschen Kisten und ganze Basen vor. An: Kopierte Basen und eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true))
 		.visibleWhen(() -> storage.enabled.isOn() || spawners.enabled.isOn());
+	public final BoolSetting onlyProven = add(new BoolSetting("Unterirdisch nur geprüfte",
+		"Täuscht der Server unter der Erde Basen vor, erscheinen Kisten und Spawner dort erst, wenn du nah dran warst und sie noch da sind. Auf anderen Servern ändert sich nichts.", true))
+		.visibleWhen(() -> storage.enabled.isOn() || spawners.enabled.isOn());
 	public final ModeSetting colorMode = add(new ModeSetting("Farbmodus",
 		"Fest: jede Art in ihrer Farbe. Entfernung: nah rot, fern grün. Akzent: Client-Farbe.", "Fest", "Fest",
 		"Entfernung", "Akzent"));
@@ -97,6 +101,7 @@ public class Tracers extends Module {
 	private final List<Vec3> storageBlocks = new ArrayList<>();
 	private final List<Vec3> spawnerBlocks = new ArrayList<>();
 	private boolean hidFakes;
+	private boolean hidUnproven;
 	private int cacheVersion = -1;
 	private int timer;
 
@@ -138,8 +143,9 @@ public class Tracers extends Module {
 			return;
 		}
 		BlockEntityCache.tick(this);
-		if (hidFakes != hideFakes.isOn()) {
+		if (hidFakes != hideFakes.isOn() || hidUnproven != onlyProven.isOn()) {
 			hidFakes = hideFakes.isOn();
+			hidUnproven = onlyProven.isOn();
 			cacheVersion = -1;
 		}
 		if (--timer > 0 && cacheVersion != -1 || cacheVersion == BlockEntityCache.version()) {
@@ -151,7 +157,7 @@ public class Tracers extends Module {
 		spawnerBlocks.clear();
 		for (List<BlockEntity> chunk : BlockEntityCache.chunks().values()) {
 			for (BlockEntity be : chunk) {
-				if (hidFakes && BlockEntityCache.isFake(be)) {
+				if (hidFakes && BlockEntityCache.isFake(be) || hidUnproven && ProvenStorage.isUnproven(be.getBlockPos())) {
 					continue;
 				}
 				if (StorageESP.isStorage(be)) {

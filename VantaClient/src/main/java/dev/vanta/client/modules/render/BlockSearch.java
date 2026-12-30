@@ -34,6 +34,8 @@ import dev.vanta.client.setting.ListSetting;
 import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
 import dev.vanta.client.util.ChunkScanner;
+import dev.vanta.client.util.FakeStorage;
+import dev.vanta.client.util.ProvenStorage;
 import dev.vanta.client.modules.client.Performance;
 import dev.vanta.client.setting.Setting;
 import net.minecraft.world.phys.Vec3;
@@ -76,6 +78,8 @@ public class BlockSearch extends Module {
 		"Jeder Block bekommt eine passende eigene Farbe. Aus: alle in der Farbe unter „Eigene Blöcke Farbe“.", true));
 	public final BoolSetting hideDecoys = add(new BoolSetting("Falsche Blöcke ausblenden",
 		"Server mit Anti-Xray füllen den Stein mit falschen Erzen. An: Dort zählen nur freiliegende und vom Server bestätigte Blöcke. Eingemauerte Köder-Kisten und -Spawner fallen auch weg.", true));
+	public final BoolSetting onlyProven = add(new BoolSetting("Unterirdisch nur geprüfte",
+		"Täuscht der Server unter der Erde Basen vor, erscheinen Kisten und Spawner dort erst, wenn du nah dran warst und sie noch da sind. Auf anderen Servern ändert sich nichts.", true));
 	public final NumberSetting tracerCount = add(new NumberSetting("Tracer-Anzahl",
 		"Linien vom Fadenkreuz zu so vielen der nächsten Funde. 0 = keine.", 3, 0, 20, 1));
 	public final ModeSetting mode = add(
@@ -314,8 +318,8 @@ public class BlockSearch extends Module {
 		}
 		sortTimer = Performance.searchTicks();
 		Vec3 pos = mc.player.position();
-		if (shownChanges != scanner.changes() || shownSettings != Setting.version() || pos.distanceToSqr(sortedAt) > 4) {
-			shownChanges = scanner.changes();
+		if (shownChanges != scanner.changes() + ProvenStorage.version() || shownSettings != Setting.version() || pos.distanceToSqr(sortedAt) > 4) {
+			shownChanges = scanner.changes() + ProvenStorage.version();
 			shownSettings = Setting.version();
 			sortedAt = pos;
 			rebuildVisible();
@@ -349,6 +353,9 @@ public class BlockSearch extends Module {
 			for (Hit h : chunk.value()) {
 				double distance = distSq(h.pos(), px, py, pz);
 				if (nearest.size() >= max && distance >= nearest.peek().distance() || !blocks.isSelected(h.name())) {
+					continue;
+				}
+				if (onlyProven.isOn() && FakeStorage.isStorage(h.block()) && ProvenStorage.isUnproven(h.pos())) {
 					continue;
 				}
 				nearest.add(new Near<>(distance, h));

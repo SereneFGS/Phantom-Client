@@ -32,6 +32,7 @@ import dev.vanta.client.setting.ModeSetting;
 import dev.vanta.client.setting.NumberSetting;
 import dev.vanta.client.setting.Setting;
 import dev.vanta.client.util.BlockEntityCache;
+import dev.vanta.client.util.ProvenStorage;
 
 /**
  * Markiert Blöcke mit eigenen Daten (Kisten, Spawner usw.) in allen geladenen Chunks. Welche das sind, bestimmen die
@@ -66,6 +67,9 @@ public abstract class BlockEntityFinder extends Module {
 
 	public final BoolSetting hideFakes = add(new BoolSetting("Falsche Kisten ausblenden",
 		"Manche Server täuschen Kisten und ganze Basen vor. An: Kopierte Basen und eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.", true));
+
+	public final BoolSetting onlyProven = add(new BoolSetting("Unterirdisch nur geprüfte",
+		"Täuscht der Server unter der Erde Basen vor, erscheinen Kisten und Spawner dort erst, wenn du nah dran warst und sie noch da sind. Auf anderen Servern ändert sich nichts.", true));
 
 	/** Eine Block-Art mit eigenem Schalter und eigener Farbe. */
 	protected final class Entry {
@@ -236,7 +240,7 @@ public abstract class BlockEntityFinder extends Module {
 		List<Hit> list = new ArrayList<>();
 		for (Group group : groups.values()) {
 			for (Hit hit : group.hits()) {
-				if (inRange(hit.pos)) {
+				if (inRange(hit.pos) && !(onlyProven.isOn() && ProvenStorage.isUnproven(hit.pos))) {
 					hit.distance = hit.center.distanceToSqr(eye);
 					list.add(hit);
 				}

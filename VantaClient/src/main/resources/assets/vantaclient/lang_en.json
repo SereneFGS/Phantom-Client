@@ -1446,6 +1446,8 @@
 	"Blockfarben": "Block colors",
 	"Falsche Blöcke ausblenden": "Hide fake blocks",
 	"Falsche Kisten ausblenden": "Hide fake chests",
+	"Unterirdisch nur geprüfte": "Only verified underground",
+	"Täuscht der Server unter der Erde Basen vor, erscheinen Kisten und Spawner dort erst, wenn du nah dran warst und sie noch da sind. Auf anderen Servern ändert sich nichts.": "If the server fakes bases underground, chests and spawners there only appear once you have been close and they are still there. Nothing changes on other servers.",
 	"Manche Server täuschen Kisten und ganze Basen vor. An: Kopierte Basen und eingemauerte Funde ohne freien Raum daneben werden nicht gezeigt, auch vergrabene Schatzkisten.": "Some servers fake chests and whole bases. On: copied bases and walled-in finds without open space next to them are not shown, including buried treasure chests.",
 	"Server mit Anti-Xray füllen den Stein mit falschen Erzen. An: Dort zählen nur freiliegende und vom Server bestätigte Blöcke. Eingemauerte Köder-Kisten und -Spawner fallen auch weg.": "Servers with anti-xray fill the stone with fake ores. On: only exposed blocks and blocks confirmed by the server count there. Walled-in decoy chests and spawners are hidden too.",
 	"Jeder Block bekommt eine passende eigene Farbe. Aus: alle in der Farbe unter „Eigene Blöcke Farbe“.": "Each block gets its own matching color. Off: all use the color under “Custom blocks color”.",

@@ -130,6 +130,7 @@ public final class CopiedBases {
 		for (Block block : fingerprints(positions, ids)) {
 			if (block.fingerprint() != 0 && isCopied(block.fingerprint(), chunk.getPos().x(), chunk.getPos().z())) {
 				copies.add(block.pos().asLong());
+				ProvenStorage.copyFound(block.pos());
 			}
 		}
 		return copies;

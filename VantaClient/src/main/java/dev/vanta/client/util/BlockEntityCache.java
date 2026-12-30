@@ -230,9 +230,9 @@ public final class BlockEntityCache {
 		return fakes != null && fakes.contains(be.getBlockPos().asLong());
 	}
 
-	/** Ändert sich, sobald ein Chunk neu gelesen wurde oder wegfällt. */
+	/** Ändert sich, sobald ein Chunk neu gelesen wurde, wegfällt oder ein Block als geprüft gilt. */
 	public static int version() {
-		return version;
+		return version + ProvenStorage.version();
 	}
 
 	public static Long2ObjectMap<List<BlockEntity>> chunks() {
