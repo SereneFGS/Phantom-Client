@@ -2,7 +2,6 @@ package dev.vanta.client.config;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -83,6 +82,9 @@ public final class Config {
 		}
 	}
 
+	/** Zuletzt geschriebener Inhalt. */
+	private static String lastSaved;
+
 	public static void save() {
 		JsonObject root = new JsonObject();
 		JsonObject modules = new JsonObject();
@@ -93,20 +95,27 @@ public final class Config {
 		root.add(PANELS_KEY, ClickGuiScreen.savePanels());
 		root.addProperty("introShown", introShown);
 		root.addProperty("profile", Profiles.active());
+		String json = GSON.toJson(root);
+		if (json.equals(lastSaved) && Files.exists(file())) {
+			return; // nichts geändert, das automatische Speichern soll nicht ruckeln
+		}
 		try {
-			write(file(), root);
+			write(file(), json);
+			lastSaved = json;
 		} catch (IOException e) {
 			VantaClient.LOGGER.warn("Konnte Konfiguration nicht speichern", e);
 		}
 	}
 
 	/** Schreibt erst in eine zweite Datei. Stürzt das Spiel dabei ab, bleibt die alte heil. */
-	static void write(Path path, JsonObject root) throws IOException {
+	public static void write(Path path, JsonElement root) throws IOException {
+		write(path, GSON.toJson(root));
+	}
+
+	private static void write(Path path, String json) throws IOException {
 		Files.createDirectories(path.getParent());
 		Path temp = path.resolveSibling(path.getFileName() + ".tmp");
-		try (Writer w = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-			GSON.toJson(root, w);
-		}
+		Files.writeString(temp, json, StandardCharsets.UTF_8);
 		Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
 	}
 
@@ -188,7 +197,7 @@ public final class Config {
 	}
 
 	/** Unlesbare Datei aufheben, sonst würde sie beim nächsten Speichern überschrieben. */
-	private static void keepBroken(Path path) {
+	public static void keepBroken(Path path) {
 		try {
 			Files.copy(path, path.resolveSibling(path.getFileName() + ".defekt"), StandardCopyOption.REPLACE_EXISTING);
 		} catch (IOException e) {

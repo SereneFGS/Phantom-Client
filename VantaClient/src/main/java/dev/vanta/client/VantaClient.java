@@ -94,11 +94,11 @@ public class VantaClient implements ClientModInitializer {
 	}
 
 	private static void onTick(Minecraft mc) {
-		Rotations.tick();
-		ChunkWatcher.tick(mc.level);
-		PvpStats.tick();
-		PopTracker.tick();
-		Smash.tick();
+		ModuleRunner.protect("Rotations", Rotations::tick);
+		ModuleRunner.protect("ChunkWatcher", () -> ChunkWatcher.tick(mc.level));
+		ModuleRunner.protect("PvpStats", PvpStats::tick);
+		ModuleRunner.protect("PopTracker", PopTracker::tick);
+		ModuleRunner.protect("Smash", Smash::tick);
 		Performance.tick();
 		if (openGuiRequested) {
 			openGuiRequested = false;

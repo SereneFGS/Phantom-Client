@@ -2,7 +2,6 @@ package dev.vanta.client.macros;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,8 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -28,6 +25,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.loader.api.FabricLoader;
 
 import dev.vanta.client.VantaClient;
+import dev.vanta.client.config.Config;
 import dev.vanta.client.module.Modules;
 import dev.vanta.client.util.Chat;
 import dev.vanta.client.util.KeyNames;
@@ -38,7 +36,6 @@ public final class MacroManager {
 	private MacroManager() {
 	}
 
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Map<Integer, String> MACROS = new LinkedHashMap<>();
 	private static long lastSent;
 
@@ -91,10 +88,7 @@ public final class MacroManager {
 			root.addProperty(KeyNames.name(e.getKey()), e.getValue());
 		}
 		try {
-			Files.createDirectories(file().getParent());
-			try (Writer writer = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-				GSON.toJson(root, writer);
-			}
+			Config.write(file(), root);
 		} catch (IOException e) {
 			VantaClient.LOGGER.warn("Konnte Makros nicht speichern", e);
 		}
@@ -119,6 +113,7 @@ public final class MacroManager {
 			}
 		} catch (Exception e) {
 			VantaClient.LOGGER.warn("Konnte Makros nicht laden", e);
+			Config.keepBroken(path);
 		}
 	}
 

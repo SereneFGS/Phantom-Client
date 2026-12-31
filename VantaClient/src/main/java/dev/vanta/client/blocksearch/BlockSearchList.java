@@ -2,7 +2,6 @@ package dev.vanta.client.blocksearch;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,8 +11,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -28,6 +25,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.loader.api.FabricLoader;
 
 import dev.vanta.client.VantaClient;
+import dev.vanta.client.config.Config;
 import dev.vanta.client.module.Modules;
 import dev.vanta.client.modules.render.BlockSearch;
 import dev.vanta.client.util.Chat;
@@ -39,7 +37,6 @@ public final class BlockSearchList {
 	private BlockSearchList() {
 	}
 
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Set<String> IDS = new LinkedHashSet<>();
 	private static volatile Set<String> snapshot = Set.of();
 	private static volatile int version;
@@ -91,10 +88,7 @@ public final class BlockSearchList {
 			arr.add(id);
 		}
 		try {
-			Files.createDirectories(file().getParent());
-			try (Writer writer = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-				GSON.toJson(arr, writer);
-			}
+			Config.write(file(), arr);
 		} catch (IOException e) {
 			VantaClient.LOGGER.warn("Konnte Block-Suche nicht speichern", e);
 		}
@@ -120,6 +114,7 @@ public final class BlockSearchList {
 			version++;
 		} catch (Exception e) {
 			VantaClient.LOGGER.warn("Konnte Block-Suche nicht laden", e);
+			Config.keepBroken(path);
 		}
 	}
 

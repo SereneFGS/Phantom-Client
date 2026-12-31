@@ -2,15 +2,12 @@ package dev.vanta.client.waypoints;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -25,6 +22,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.loader.api.FabricLoader;
 
 import dev.vanta.client.VantaClient;
+import dev.vanta.client.config.Config;
 import dev.vanta.client.util.Chat;
 
 /**
@@ -40,7 +38,6 @@ public final class WaypointManager {
 	private static final int[] PALETTE = {0xFF4FC3F7, 0xFFFF5252, 0xFF69F0AE, 0xFFFFD740, 0xFFE040FB, 0xFFFF9100,
 		0xFF18FFFF, 0xFFFFFFFF};
 
-	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final List<Waypoint> WAYPOINTS = new ArrayList<>();
 
 	private static Path file() {
@@ -135,10 +132,7 @@ public final class WaypointManager {
 			arr.add(o);
 		}
 		try {
-			Files.createDirectories(file().getParent());
-			try (Writer writer = Files.newBufferedWriter(file(), StandardCharsets.UTF_8)) {
-				GSON.toJson(arr, writer);
-			}
+			Config.write(file(), arr);
 		} catch (IOException e) {
 			VantaClient.LOGGER.warn("Konnte Wegpunkte nicht speichern", e);
 		}
@@ -166,6 +160,7 @@ public final class WaypointManager {
 			}
 		} catch (Exception e) {
 			VantaClient.LOGGER.warn("Konnte Wegpunkte nicht laden", e);
+			Config.keepBroken(path);
 		}
 	}
 

@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -24,7 +27,6 @@ public class InfoHud extends HudModule {
 	public final BoolSetting nether = add(new BoolSetting("Nether-Koordinaten", "Umgerechnete Koordinaten.", false));
 	public final BoolSetting facing = add(new BoolSetting("Richtung", "Himmelsrichtung.", true));
 	public final BoolSetting speed = add(new BoolSetting("Tempo", "Geschwindigkeit in Blöcken pro Sekunde.", true));
-	public final BoolSetting background = add(new BoolSetting("Hintergrund", "Dunkler Kasten hinter dem Text.", true));
 
 	private double lastX;
 	private double lastZ;
@@ -33,6 +35,14 @@ public class InfoHud extends HudModule {
 	public InfoHud() {
 		super("Info", "Zeigt FPS, Ping, CPS, Koordinaten und mehr.", 0.0, 0.98);
 		setEnabledSilently(true);
+	}
+
+	/** Früher ein Schalter mit demselben Namen wie die Deckkraft aus dem HUD-Editor. Aus heißt jetzt 0 %. */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (settings.get(background.getName()) instanceof JsonPrimitive old && old.isBoolean()) {
+			background.set(old.getAsBoolean() ? 100.0 : 0.0);
+		}
 	}
 
 	@Override
@@ -90,9 +100,7 @@ public class InfoHud extends HudModule {
 		int px = x + 2;
 		int py = y + 2;
 
-		if (background.isOn()) {
-			panel(g, px, py, w, h);
-		}
+		panel(g, px, py, w, h);
 		int ly = py + 4;
 		for (String[] l : lines) {
 			g.text(font, l[0], px + 5, ly, Theme.TEXT_DIM, shadow());

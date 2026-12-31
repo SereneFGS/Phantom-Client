@@ -1,5 +1,7 @@
 package dev.vanta.client.util;
 
+import dev.vanta.client.module.ModuleRunner;
+
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -69,7 +71,11 @@ public final class ChunkWatcher {
 			}
 			LOADED.add(ChunkPos.pack(chunk.getPos().x(), chunk.getPos().z()));
 			for (Listener l : LISTENERS) {
-				l.chunkLoaded(chunk.getPos().x(), chunk.getPos().z());
+				try {
+					l.chunkLoaded(chunk.getPos().x(), chunk.getPos().z());
+				} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+					ModuleRunner.report(l.getClass().getName(), e);
+				}
 			}
 		});
 		ClientChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
@@ -78,7 +84,11 @@ public final class ChunkWatcher {
 			}
 			LOADED.remove(ChunkPos.pack(chunk.getPos().x(), chunk.getPos().z()));
 			for (Listener l : LISTENERS) {
-				l.chunkUnloaded(chunk.getPos().x(), chunk.getPos().z());
+				try {
+					l.chunkUnloaded(chunk.getPos().x(), chunk.getPos().z());
+				} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+					ModuleRunner.report(l.getClass().getName(), e);
+				}
 			}
 		});
 	}
@@ -96,14 +106,22 @@ public final class ChunkWatcher {
 	/** Vom ClientLevelMixin. */
 	public static void blockChanged(BlockPos pos, BlockState before, BlockState after) {
 		for (Listener l : LISTENERS) {
-			l.blockChanged(pos, before, after);
+			try {
+				l.blockChanged(pos, before, after);
+			} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+				ModuleRunner.report(l.getClass().getName(), e);
+			}
 		}
 	}
 
 	/** Vom ClientPacketListenerMixin. */
 	public static void blockDataChanged(BlockPos pos) {
 		for (Listener l : LISTENERS) {
-			l.blockDataChanged(pos);
+			try {
+				l.blockDataChanged(pos);
+			} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+				ModuleRunner.report(l.getClass().getName(), e);
+			}
 		}
 	}
 }

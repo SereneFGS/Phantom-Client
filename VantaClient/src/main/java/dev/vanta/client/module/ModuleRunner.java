@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -172,6 +174,26 @@ public final class ModuleRunner {
 				cost.frame += (cost.frameSum - cost.frame) * 0.03;
 				cost.frameSum = 0;
 			}
+		}
+	}
+
+	private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
+
+	/**
+	 * Für Hilfsklassen, die zu keinem Modul gehören. Ohne Schutz würde ein Fehler beim Laden eines Chunks die Verbindung
+	 * zum Server trennen und einer im Tick das Spiel beenden. Ins Log kommt er pro Stelle nur einmal.
+	 */
+	public static void protect(String where, Runnable action) {
+		try {
+			action.run();
+		} catch (Exception | LinkageError | StackOverflowError | AssertionError e) {
+			report(where, e);
+		}
+	}
+
+	public static void report(String where, Throwable error) {
+		if (REPORTED.add(where)) {
+			VantaClient.LOGGER.error("Fehler in {}", where, error);
 		}
 	}
 

@@ -3,6 +3,9 @@ package dev.vanta.client.modules.hud;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
@@ -11,15 +14,20 @@ import net.minecraft.world.effect.MobEffectUtil;
 
 import dev.vanta.client.gui.ClientFont;
 import dev.vanta.client.gui.Theme;
-import dev.vanta.client.setting.BoolSetting;
 
 public class PotionHud extends HudModule {
-	public final BoolSetting background = add(new BoolSetting("Hintergrund", "Dunkler Kasten hinter dem Text.", true));
-
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
 
 	public PotionHud() {
 		super("PotionHUD", "Zeigt aktive Effekte mit Restzeit.", 0.99, 0.45);
+	}
+
+	/** Früher ein Schalter mit demselben Namen wie die Deckkraft aus dem HUD-Editor. Aus heißt jetzt 0 %. */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (settings.get(background.getName()) instanceof JsonPrimitive old && old.isBoolean()) {
+			background.set(old.getAsBoolean() ? 100.0 : 0.0);
+		}
 	}
 
 	private final List<String> names = new ArrayList<>();
@@ -56,9 +64,7 @@ public class PotionHud extends HudModule {
 		int h = names.size() * 10 + 6;
 		int px = x + 2;
 		int py = y + 2;
-		if (background.isOn()) {
-			panel(g, px, py, w, h);
-		}
+		panel(g, px, py, w, h);
 		int ly = py + 4;
 		for (int i = 0; i < names.size(); i++) {
 			g.fill(px + 4, ly, px + 5, ly + 8, colors.get(i));

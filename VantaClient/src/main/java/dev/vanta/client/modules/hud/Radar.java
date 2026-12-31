@@ -1,5 +1,7 @@
 package dev.vanta.client.modules.hud;
 
+import com.google.gson.JsonObject;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
@@ -14,7 +16,8 @@ import dev.vanta.client.gui.QuadBatch;
 
 /** Kleine Karte mit Spielern und Mobs um dich herum. Oben ist immer deine Blickrichtung. */
 public class Radar extends HudModule {
-	public final NumberSetting size = add(new NumberSetting("Größe", "Größe der Karte.", 90, 50, 180, 5).suffix("px"));
+	public final NumberSetting size = add(new NumberSetting("Kartengröße", "Größe der Karte.", 90, 50, 180, 5)
+		.suffix("px").formerly("Größe"));
 	public final NumberSetting range = add(new NumberSetting("Reichweite", "Wie weit die Karte reicht.", 48, 16, 128, 8).suffix("m"));
 	public final BoolSetting players = add(new BoolSetting("Spieler", "Andere Spieler anzeigen.", true));
 	public final BoolSetting hostiles = add(new BoolSetting("Monster", "Feindliche Mobs anzeigen.", true));
@@ -23,6 +26,14 @@ public class Radar extends HudModule {
 
 	public Radar() {
 		super("Radar", "Kleine Karte mit Spielern und Mobs um dich herum.", 0.99, 0.97);
+	}
+
+	/** Früher hießen Kartengröße und Skalierung gleich, gespeichert wurde nur die Kartengröße. */
+	@Override
+	public void migrate(JsonObject settings) {
+		if (!settings.has(size.getName())) {
+			scale.reset();
+		}
 	}
 
 	private int colorOf(Entity e) {
