@@ -227,7 +227,7 @@ public final class BlockEntityCache {
 	/** Ist der Block vermutlich ein Köder des Servers? Gilt für den Stand, mit dem der Chunk zuletzt gelesen wurde. */
 	public static boolean isFake(BlockEntity be) {
 		LongOpenHashSet fakes = FAKES.get(ChunkPos.pack(be.getBlockPos().getX() >> 4, be.getBlockPos().getZ() >> 4));
-		return fakes != null && fakes.contains(be.getBlockPos().asLong());
+		return fakes != null && fakes.contains(be.getBlockPos().asLong()) && !ProvenStorage.isProven(be.getBlockPos());
 	}
 
 	/** Ändert sich, sobald ein Chunk neu gelesen wurde, wegfällt oder ein Block als geprüft gilt. */

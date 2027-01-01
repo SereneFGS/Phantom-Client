@@ -33,8 +33,8 @@ public final class ProvenStorage {
 
 	/** So viele kopierte Lager-Blöcke auf einer Höhe, bis sie als vorgetäuscht gilt. */
 	private static final int MIN_COPIES = 20;
-	/** Deutlich näher, als der Server zum Aufdecken braucht. */
-	private static final double DISTANCE = 8;
+	/** In der Aufzeichnung waren bis 19 Blöcke Abstand immer alle Köder weg, ab 27 noch alle da. */
+	private static final double DISTANCE = 12;
 	private static final int CHECK_TICKS = 5;
 	/** So lange muss der Spieler nah sein, damit die richtigen Blöcke sicher angekommen sind. */
 	private static final int NEAR_TICKS = 40;
@@ -57,6 +57,11 @@ public final class ProvenStorage {
 	public static boolean isUnproven(BlockPos pos) {
 		return topSection != UNKNOWN && level == Minecraft.getInstance().level && pos.getY() >> 4 <= topSection
 			&& !PROVEN.contains(pos.asLong());
+	}
+
+	/** War der Spieler nah genug, und der Block ist noch da? Dann ist er echt, egal was die anderen Filter meinen. */
+	static boolean isProven(BlockPos pos) {
+		return level == Minecraft.getInstance().level && PROVEN.contains(pos.asLong());
 	}
 
 	/** Ändert sich, wenn {@link #isUnproven} für einen Block anders ausfallen kann. */

@@ -118,6 +118,7 @@ public abstract class BlockEntityFinder extends Module {
 	private int cacheVersion;
 	private int settingsVersion;
 	private int modulesVersion;
+	private int provenVersion;
 	private Vec3 sortedAt = Vec3.ZERO;
 
 	protected BlockEntityFinder(String name, String description, boolean showNames) {
@@ -183,6 +184,12 @@ public abstract class BlockEntityFinder extends Module {
 			// Farben, Arten oder Reichweite können anders sein. Die Chunks müssen dafür nicht neu gelesen werden
 			settingsVersion = Setting.version();
 			modulesVersion = ModuleRunner.version();
+			groups.clear();
+			changed = true;
+		}
+		if (provenVersion != ProvenStorage.version()) {
+			// Geprüfte Kisten gelten nicht mehr als falsch, dafür liest der Cache den Chunk nicht neu
+			provenVersion = ProvenStorage.version();
 			groups.clear();
 			changed = true;
 		}
