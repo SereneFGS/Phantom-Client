@@ -24,7 +24,8 @@ import dev.vanta.client.VantaClient;
  * 16er-Würfel erst richtig, wenn man etwa 15 Blöcke davor steht. Bis dahin ist dort jede Kiste erfunden. Als geprüft
  * gilt eine Kiste, die noch da ist, nachdem der Spieler nah genug an ihrem Würfel war.
  *
- * Gilt nur in Welten, in denen schon Kopien gefunden wurden, und nur bis zu deren Höhe. Läuft im Spiel-Thread.
+ * Gilt nur in Welten, in denen schon Kopien gefunden wurden, und nur bis zu deren Höhe. Auf bekannten Servern gilt es
+ * sofort, sonst wäre bis zur Erkennung alles zu sehen. Läuft im Spiel-Thread.
  */
 public final class ProvenStorage {
 	private ProvenStorage() {
@@ -38,6 +39,8 @@ public final class ProvenStorage {
 	/** So lange muss der Spieler nah sein, damit die richtigen Blöcke sicher angekommen sind. */
 	private static final int NEAR_TICKS = 40;
 	private static final int UNKNOWN = Integer.MIN_VALUE;
+	/** HugoSMP täuscht in der Oberwelt bis Y=31 vor. Gemessen an einer Aufzeichnung, darüber gab es keine Kopie. */
+	private static final int HUGOSMP_TOP = 1;
 
 	private static final LongOpenHashSet PROVEN = new LongOpenHashSet();
 	private static final Long2IntOpenHashMap NEAR = new Long2IntOpenHashMap();
@@ -79,11 +82,11 @@ public final class ProvenStorage {
 	}
 
 	static void tick() {
+		update(); // jeden Tick, sonst wäre nach einem Weltwechsel kurz alles zu sehen
 		if (++timer < CHECK_TICKS) {
 			return;
 		}
 		timer = 0;
-		update();
 		Minecraft mc = Minecraft.getInstance();
 		if (topSection == UNKNOWN || mc.player == null || mc.level == null) {
 			return;
@@ -147,12 +150,20 @@ public final class ProvenStorage {
 		world = mc.level == null || mc.hasSingleplayerServer() || mc.getCurrentServer() == null ? null
 			: mc.getCurrentServer().ip.toLowerCase() + "/" + mc.level.dimension().identifier();
 		if (world != null) {
+			topSection = knownTop(mc.getCurrentServer().ip, mc.level.dimension().identifier().toString());
 			try {
-				topSection = Integer.parseInt(load().getProperty(world, String.valueOf(UNKNOWN)));
+				topSection = Math.max(topSection, Integer.parseInt(load().getProperty(world, String.valueOf(UNKNOWN))));
 			} catch (NumberFormatException e) {
-				topSection = UNKNOWN;
+				// dann wird die Höhe neu gelernt
 			}
 		}
+	}
+
+	/** Höhe für Server, von denen schon bekannt ist, dass sie Basen vortäuschen. */
+	static int knownTop(String ip, String dimension) {
+		String host = ip.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst(":\\d+$", "").replaceFirst("\\.$", "");
+		return (host.equals("hugosmp.net") || host.endsWith(".hugosmp.net")) && dimension.equals("minecraft:overworld")
+			? HUGOSMP_TOP : UNKNOWN;
 	}
 
 	private static Path file() {
