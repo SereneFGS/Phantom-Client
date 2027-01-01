@@ -206,6 +206,14 @@ public class ESP extends Module {
 	private record Target(Entity entity, int color, double x1, double y1, double x2, double y2, double depth) {
 	}
 
+	/** Kleiner wird ein Rahmen nicht, damit weit entfernte Ziele sichtbar bleiben. */
+	private static final double MIN_WIDTH = 4;
+	private static final double MIN_HEIGHT = 6;
+	/** So weit dürfen Rahmen über den Bildschirmrand hinausgehen. */
+	private static final double OUTSIDE = 8;
+
+	private final List<Target> targets = new ArrayList<>();
+
 	@Override
 	public void onRender2D(GuiGraphicsExtractor g, float pt) {
 		if (!inGame()) {
@@ -219,37 +227,22 @@ public class ESP extends Module {
 		int sw = g.guiWidth();
 		int sh = g.guiHeight();
 		Projection.Projector projector = Projection.create(sw, sh);
-		List<Target> targets = new ArrayList<>();
+		boolean firstPerson = mc.options.getCameraType().isFirstPerson();
+		targets.clear();
 
 		for (Entity entity : mc.level.entitiesForRendering()) {
 			int color = getColor(entity);
-			if (color == 0) {
+			if (color == 0 || firstPerson && entity.hasIndirectPassenger(mc.player)) {
+				continue; // das eigene Reittier würde den ganzen Bildschirm einrahmen
+			}
+			double[] s = projector.project(lerpedBox(entity, pt).inflate(0.1, 0.05, 0.1));
+			if (s == null) {
 				continue;
 			}
-			AABB bb = lerpedBox(entity, pt).inflate(0.1, 0.05, 0.1);
-			double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE;
-			double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
-			double depth = Double.MAX_VALUE;
-			boolean visible = true;
-			for (int i = 0; i < 8 && visible; i++) {
-				double px = (i & 1) == 0 ? bb.minX : bb.maxX;
-				double py = (i & 2) == 0 ? bb.minY : bb.maxY;
-				double pz = (i & 4) == 0 ? bb.minZ : bb.maxZ;
-				double[] s = projector.project(px, py, pz);
-				if (s == null) {
-					visible = false;
-					break;
-				}
-				minX = Math.min(minX, s[0]);
-				minY = Math.min(minY, s[1]);
-				maxX = Math.max(maxX, s[0]);
-				maxY = Math.max(maxY, s[1]);
-				depth = Math.min(depth, s[2]);
-			}
-			if (!visible || maxX < 0 || maxY < 0 || minX > sw || minY > sh) {
-				continue;
-			}
-			targets.add(new Target(entity, color, minX, minY, maxX, maxY, depth));
+			double growX = Math.max(0, MIN_WIDTH - (s[2] - s[0])) / 2;
+			double growY = Math.max(0, MIN_HEIGHT - (s[3] - s[1])) / 2;
+			targets.add(new Target(entity, color, Math.max(-OUTSIDE, s[0] - growX), Math.max(-OUTSIDE, s[1] - growY),
+				Math.min(sw + OUTSIDE, s[2] + growX), Math.min(sh + OUTSIDE, s[3] + growY), s[4]));
 		}
 
 		// Weit entfernte zuerst, damit nahe Ziele oben liegen.
@@ -258,14 +251,12 @@ public class ESP extends Module {
 		// Alle Rahmen, Balken und Schilder als ein einziges Element, siehe QuadBatch
 		QuadBatch batch = QuadBatch.begin();
 		int fill = fillAlpha.getInt();
+		float labelScale = nametagScale.getFloat();
 		for (Target t : targets) {
-			int x1 = (int) Math.round(t.x1());
-			int y1 = (int) Math.round(t.y1());
-			int x2 = (int) Math.round(t.x2());
-			int y2 = (int) Math.round(t.y2());
-			if (x2 - x1 < 2 || y2 - y1 < 2) {
-				continue;
-			}
+			float x1 = snap(t.x1());
+			float y1 = snap(t.y1());
+			float x2 = snap(t.x2());
+			float y2 = snap(t.y2());
 
 			if (box2d) {
 				if (fill > 0) {
@@ -286,24 +277,34 @@ public class ESP extends Module {
 
 			// Spieler bekommen schon ein Schild vom Modul NameTags
 			if (nametags.isOn() && !(Modules.NAME_TAGS.isEnabled() && t.entity() instanceof Player)) {
-				batch.label(nametag(t.entity()), (x1 + x2) / 2f, y1 - 3, nametagScale.getFloat(), t.color() & 0xFFFFFF);
+				// Ragt das Ziel über den Rand, bleibt das Schild trotzdem auf dem Bildschirm
+				float centerX = (Math.max(0, x1) + Math.min(sw, x2)) / 2f;
+				batch.label(nametag(t.entity()), snap(centerX), Math.max(y1 - 3, snap(13 * labelScale + 2)), labelScale,
+					t.color() & 0xFFFFFF);
 			}
 		}
 		batch.end(g);
+		targets.clear();
+	}
+
+	/** Auf echte Bildschirmpixel statt auf GUI-Pixel runden: scharf, aber ohne sichtbare Sprünge. */
+	private static float snap(double value) {
+		int guiScale = Math.max(1, mc.getWindow().getGuiScale());
+		return Math.round(value * guiScale) / (float) guiScale;
 	}
 
 	/** Nur die vier Ecken des Rahmens, mit dunklem Rand. */
-	private static void corners(QuadBatch g, int x1, int y1, int x2, int y2, int color) {
-		int w = Math.max(2, (x2 - x1) / 4);
-		int h = Math.max(2, (y2 - y1) / 5);
+	private static void corners(QuadBatch g, float x1, float y1, float x2, float y2, int color) {
+		float w = Math.max(1, snap((x2 - x1) / 4));
+		float h = Math.max(1, snap((y2 - y1) / 5));
 		for (int pass = 0; pass < 2; pass++) {
 			int edge = pass == 0 ? 1 : 0;
 			int c = pass == 0 ? 0xC0000000 : color;
-			for (int y : new int[]{y1, y2 - 1}) {
+			for (int i = 0; i < 2; i++) {
+				float y = i == 0 ? y1 : y2 - 1;
 				g.fill(x1 - edge, y - edge, x1 + w + edge, y + 1 + edge, c);
 				g.fill(x2 - w - edge, y - edge, x2 + edge, y + 1 + edge, c);
-			}
-			for (int x : new int[]{x1, x2 - 1}) {
+				float x = i == 0 ? x1 : x2 - 1;
 				g.fill(x - edge, y1 - edge, x + 1 + edge, y1 + h + edge, c);
 				g.fill(x - edge, y2 - h - edge, x + 1 + edge, y2 + edge, c);
 			}
@@ -322,18 +323,18 @@ public class ESP extends Module {
 		return Theme.mix(0xFFFF3B3B, 0xFFFFD43B, ratio * 2f);
 	}
 
-	private void drawHealthBar(QuadBatch g, LivingEntity living, int x1, int y1, int y2) {
+	private void drawHealthBar(QuadBatch g, LivingEntity living, float x1, float y1, float y2) {
 		float ratio = healthRatio(living);
-		int bx2 = x1 - 3;
-		int bx1 = bx2 - 2;
+		float bx2 = Math.max(4, x1 - 3); // am linken Rand nicht aus dem Bild schieben
+		float bx1 = bx2 - 2;
 		g.fill(bx1 - 1, y1 - 1, bx2 + 1, y2 + 1, 0xC0000000);
-		int filled = Math.round((y2 - y1) * ratio);
+		float filled = snap((y2 - y1) * ratio);
 		g.fill(bx1, y2 - filled, bx2, y2, healthColor(ratio));
 
 		float absorption = living.getAbsorptionAmount();
 		if (absorption > 0) {
 			float absRatio = Math.clamp(absorption / Math.max(1f, living.getMaxHealth()), 0f, 1f);
-			int absH = Math.round((y2 - y1) * absRatio);
+			float absH = snap((y2 - y1) * absRatio);
 			g.fill(bx1, y2 - absH, bx2, y2, 0xD0FFC21A);
 		}
 	}

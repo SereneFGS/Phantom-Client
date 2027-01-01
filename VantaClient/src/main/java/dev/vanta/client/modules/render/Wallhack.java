@@ -47,7 +47,7 @@ public class Wallhack extends Module {
 		super("Wallhack", "Chams: Spieler und Mobs farbig durch Wände sehen.", Category.RENDER);
 	}
 
-	private boolean isWanted(Entity entity) {
+	public boolean isWanted(Entity entity) {
 		return entity instanceof LivingEntity living
 			&& Targets.isWanted(living, players.isOn(), monsters.isOn(), animals.isOn());
 	}
