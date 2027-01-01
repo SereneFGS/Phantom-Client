@@ -2,7 +2,7 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const { userAgent } = require("./config");
-const { t } = require("./lang");
+const { clock, t } = require("./lang");
 
 const TIMEOUT = 20000; // so lange darf der Server höchstens schweigen
 
@@ -11,6 +11,20 @@ let onProgress = () => {};
 /** @param {(name: string, received: number, total: number) => void} listener total ist 0, wenn die Größe unbekannt ist */
 function setProgressListener(listener) {
   onProgress = listener;
+}
+
+/** Zeitpunkt, ab dem wieder Anfragen erlaubt sind, oder 0, wenn der Server ihn nicht nennt. */
+function retryTime(headers) {
+  const wait = parseInt(headers.get("retry-after"), 10);
+  if (wait > 0) {
+    return Date.now() + wait * 1000;
+  }
+  // GitHub schickt einen Zeitstempel in Sekunden, Modrinth die Sekunden bis dahin
+  const reset = parseInt(headers.get("x-ratelimit-reset"), 10);
+  if (!(reset > 0)) {
+    return 0;
+  }
+  return reset > 1e9 ? Math.max(reset * 1000, Date.now() + 1000) : Date.now() + reset * 1000;
 }
 
 async function request(url, { accept, body, signal } = {}) {
@@ -26,14 +40,18 @@ async function request(url, { accept, body, signal } = {}) {
     signal: signal || AbortSignal.timeout(TIMEOUT),
   });
   // GitHub meldet das Anfragelimit als 403
-  if (res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0")) {
+  if (res.status === 429 || (res.status === 403
+    && (res.headers.get("x-ratelimit-remaining") === "0" || res.headers.has("retry-after")))) {
     // Anfragelimit erreicht: nicht weiter anfragen, sondern sagen, wann es wieder geht
-    const seconds = parseInt(res.headers.get("x-ratelimit-reset"), 10);
+    const retryAt = retryTime(res.headers);
+    const seconds = Math.ceil((retryAt - Date.now()) / 1000);
     const { host } = new URL(url);
-    const error = new Error(seconds > 0 && seconds <= 60
-      ? t("Zu viele Anfragen an %s. Versuch es in %s Sekunden noch einmal.", host, seconds)
-      : t("Zu viele Anfragen an %s. Versuch es in ein paar Minuten noch einmal.", host));
+    const error = new Error(!retryAt ? t("Zu viele Anfragen an %s. Versuch es in ein paar Minuten noch einmal.", host)
+      : seconds <= 60 ? t("Zu viele Anfragen an %s. Versuch es in %s Sekunden noch einmal.", host, seconds)
+        : t("Zu viele Anfragen an %s. Ab %s geht es wieder.", host, clock(retryAt)));
     error.status = res.status;
+    error.limited = true;
+    error.retryAt = retryAt;
     throw error;
   }
   if (!res.ok) {
@@ -47,8 +65,9 @@ async function request(url, { accept, body, signal } = {}) {
   return res;
 }
 
-async function getJson(url, accept) {
-  return (await request(url, { accept: accept || "application/json" })).json();
+async function getJson(url, { timeout } = {}) {
+  const signal = timeout ? AbortSignal.timeout(timeout) : undefined;
+  return (await request(url, { accept: "application/json", signal })).json();
 }
 
 async function postJson(url, body) {

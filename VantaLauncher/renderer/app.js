@@ -77,19 +77,22 @@ function renderMarkdown(container, markdown) {
   }
 }
 
-async function loadNews() {
+/** @param {boolean} fresh bei GitHub nachfragen, auch wenn die letzte Antwort noch frisch ist */
+async function loadNews(fresh = false) {
   $("newsTitle").textContent = t("Wird geladen …");
   $("newsDate").textContent = "";
   $("newsBody").replaceChildren();
+  $("newsHint").classList.add("hidden");
   $("btnGithub").classList.add("hidden");
 
-  const result = await api.release();
-  if (!result.ok) {
-    $("newsTitle").textContent = t("GitHub nicht erreichbar");
-    renderMarkdown($("newsBody"), result.error || "");
+  const { release, hint } = await api.release(fresh);
+  $("newsHint").textContent = hint;
+  $("newsHint").classList.toggle("hidden", !hint);
+  if (!release && hint) {
+    $("newsTitle").textContent = t("Gerade keine Neuigkeiten");
+    renderMarkdown($("newsBody"), t("Ein installierter Client startet trotzdem."));
     return;
   }
-  const release = result.release;
   if (!release) {
     $("newsTitle").textContent = t("Noch kein Release");
     renderMarkdown($("newsBody"),
@@ -158,7 +161,7 @@ async function updateClient() {
   const result = await api.updateClient();
   $("btnPlay").disabled = false;
   if (!result.ok) {
-    return; // ohne Internet steht das schon bei den Neuigkeiten, SPIELEN versucht es wieder
+    return; // SPIELEN versucht es wieder
   }
   $("clientHint").textContent = result.pending ? t("Update auf %s beim nächsten SPIELEN", result.pending) : "";
   $("clientHint").classList.toggle("hidden", !result.pending);
@@ -242,7 +245,7 @@ api.onProgress(({ text, percent, download }) => {
 });
 
 $("btnRefresh").addEventListener("click", async () => {
-  await loadNews();
+  await loadNews(true);
   await updateClient();
 });
 $("btnGithub").addEventListener("click", () => releasePage && api.openLink(releasePage));

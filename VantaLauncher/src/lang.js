@@ -13,7 +13,14 @@ function t(text, ...values) {
   return translated.replace(/%s/g, () => String(values.shift()));
 }
 
+/** Uhrzeit für Meldungen, auf die nächste volle Minute aufgerundet: "18:32 Uhr" oder "6:32 PM". */
+function clock(time) {
+  const text = new Date(Math.ceil(time / 60000) * 60000)
+    .toLocaleTimeString(language, { hour: language === "en" ? "numeric" : "2-digit", minute: "2-digit" });
+  return language === "en" ? text : text + " Uhr";
+}
+
 /** Für die Oberfläche, die keine Dateien lesen darf. */
 const current = () => ({ language, texts: language === "en" ? english : {} });
 
-module.exports = { t, setLanguage, current };
+module.exports = { t, clock, setLanguage, current };

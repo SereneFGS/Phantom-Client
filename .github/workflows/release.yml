@@ -90,13 +90,23 @@ jobs:
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
           if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = tag ]; then
             notes=--notes-from-tag
+            git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
           else
             notes=--generate-notes
+            : > notes.md
           fi
           version="${GITHUB_REF_NAME#v}"
+          # Daran erkennt der Launcher eine neue Version, ohne die GitHub-API zu fragen (src/github.js)
+          jar="vanta-client-$version.jar"
+          jq -n --arg version "$version" --arg name "Vanta Client $GITHUB_REF_NAME" --rawfile notes notes.md \
+            --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg file "$jar" \
+            --arg sha256 "$(sha256sum "release-files/$jar" | cut -d' ' -f1)" \
+            '{version: $version, name: $name, publishedAt: $publishedAt, notes: $notes, client: {file: $file, sha256: $sha256}}' \
+            > release-files/version.json
           gh release create "$GITHUB_REF_NAME" \
             "release-files/vanta-client-$version.jar" \
             "release-files/Vanta-Client-Setup-$version.exe" \
             "release-files/Vanta-Client-Setup-$version.exe.blockmap" \
             "release-files/latest.yml" \
+            "release-files/version.json" \
             --title "Vanta Client $GITHUB_REF_NAME" --verify-tag "$notes"

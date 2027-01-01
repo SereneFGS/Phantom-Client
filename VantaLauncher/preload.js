@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld("vanta", {
   openLog: () => ipcRenderer.invoke("log:open"),
   onError: (callback) => ipcRenderer.on("error", (_event, text) => callback(text)),
   state: () => ipcRenderer.invoke("state"),
-  release: () => ipcRenderer.invoke("release"),
+  release: (fresh) => ipcRenderer.invoke("release", fresh),
   play: () => ipcRenderer.invoke("play"),
   onRestart: (callback) => ipcRenderer.on("restart", () => callback()),
   restartWanted: () => ipcRenderer.invoke("restart:wanted"),

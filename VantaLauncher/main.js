@@ -8,7 +8,7 @@ const fs = require("fs/promises");
 const os = require("os");
 const path = require("path");
 const config = require("./src/config");
-const { t, current: currentLanguage } = require("./src/lang");
+const { clock, t, current: currentLanguage } = require("./src/lang");
 const check = require("./src/check");
 const defaults = require("./src/defaults");
 const { explain } = require("./src/errors");
@@ -110,6 +110,7 @@ app.whenReady().then(() => {
   settings.copyOldFiles(app.getPath("appData"), app.getPath("userData"));
   settings.load(app.getPath("userData"));
   modlist.load(app.getPath("userData"));
+  github.load(app.getPath("userData"));
   createWindow();
   modswitch.rememberLauncher(gameDir(), process.execPath, app.isPackaged ? [] : [app.getAppPath()]);
   updater.start((version) => {
@@ -142,21 +143,35 @@ function downloadProgress(name, received, total) {
 // Spielen
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Kurzer Hinweis, warum der installierte Client ohne Update startet. */
+function withoutUpdate(error) {
+  return error.limited && error.retryAt
+    ? t("GitHub-Limit erreicht, ab %s geht es wieder. Der installierte Client wird benutzt.", clock(error.retryAt))
+    : t("GitHub ist gerade nicht erreichbar, der installierte Client wird benutzt.");
+}
+
 async function updateClient(s) {
   const current = await mc.selectClient(modsDir(), s.devMode);
   if (s.devMode && current && mc.isDevJar(current)) {
     return t("Entwicklermodus: %s wird benutzt.", current);
   }
   try {
-    const release = await github.latestRelease(s.githubRepo);
+    const { release, error } = await github.latestRelease(s.githubRepo, { needed: !current });
+    if (error && current) {
+      return withoutUpdate(error);
+    }
     if (release && release.asset) {
       progress(t("Client %s wird geprüft …", release.version), 55);
       const updated = await mc.installClient(modsDir(), release.asset);
       return updated ? t("Client %s wurde installiert.", release.version) : "";
     }
+    if (error) {
+      throw error;
+    }
   } catch (error) {
     if (current) {
-      return t("GitHub ist gerade nicht erreichbar, der installierte Client wird benutzt.");
+      console.error("Client-Update", error);
+      return withoutUpdate(error);
     }
     if (await mc.installedClientName(modsDir())) {
       throw new Error(t("Das Release ist gerade nicht ladbar, und im Mods-Ordner liegt nur eine Dev-Jar. Versuch es später noch einmal oder schalte den Entwicklermodus ein."));
@@ -180,11 +195,11 @@ async function autoUpdateClient() {
   if (!current || (s.devMode && mc.isDevJar(current))) {
     return {};
   }
-  const release = await github.latestRelease(s.githubRepo);
+  const { release, error: unreachable } = await github.latestRelease(s.githubRepo);
   if (!release || !release.asset || release.asset.name === current) {
     return {};
   }
-  if (!mc.isReleaseJar(current)) {
+  if (unreachable || !mc.isReleaseJar(current)) {
     return { pending: release.version };
   }
   try {
@@ -266,13 +281,14 @@ ipcMain.handle("state", async () => ({
   installedClient: await mc.installedClientName(modsDir()),
 }));
 
-ipcMain.handle("release", async () => {
-  try {
-    return { ok: true, release: await github.latestRelease(settings.get().githubRepo) };
-  } catch (error) {
-    console.error("Neuigkeiten", error);
-    return { ok: false, error: explain(error) };
+/** hint: Warum gerade nicht nach Neuem gesucht werden konnte. release ist dann das zuletzt bekannte oder fehlt. */
+ipcMain.handle("release", async (_event, fresh) => {
+  const { release, error } = await github.latestRelease(settings.get().githubRepo, { fresh: fresh === true });
+  if (!error) {
+    return { release, hint: "" };
   }
+  return { release, hint: error.limited && error.retryAt
+    ? t("GitHub-Limit erreicht, ab %s geht es wieder.", clock(error.retryAt)) : explain(error) };
 });
 
 ipcMain.handle("check", () => answer(async () => ({

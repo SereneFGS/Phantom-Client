@@ -96,6 +96,12 @@ git push origin v1.0.1
 Der Text des Tags erscheint im Launcher unter „Neuigkeiten“ (`- Punkt` und `**fett**` werden dargestellt).
 Für jedes Release eine neue Versionsnummer nehmen, sonst lädt der Launcher die Jar nicht neu.
 
+Am Release hängt außerdem eine kleine `version.json` mit Version, Text und Prüfsumme der Jar. Der Launcher lädt sie über
+`https://github.com/<repo>/releases/latest/download/version.json`, nie über `api.github.com`, denn dort sind nur 60
+Anfragen pro Stunde erlaubt. Er fragt bei jedem Start und bei „Neu laden“, sonst höchstens alle 30 Minuten, und merkt sich die Antwort in
+`%APPDATA%\Vanta Client\updates.json` (zum Testen einfach löschen). Ist GitHub nicht erreichbar oder ein Limit erreicht,
+startet der installierte Client mit einem kurzen Hinweis.
+
 Anderer Repo-Name? In den Einstellungen unter „GitHub-Repository“ eintragen.
 Ohne GitHub: Einstellungen → **Jar selbst auswählen …**
 
@@ -105,8 +111,8 @@ Jars ersetzt erst **SPIELEN**.
 
 ## Updates des Launchers
 
-Der installierte Launcher sucht bei jedem Start nach einem neueren Release, lädt es im Hintergrund und fragt dann,
-ob er neu starten soll. Mit „Später“ wird das Update beim Schließen installiert. Das läuft über `electron-updater`
+Der installierte Launcher sieht beim Start in derselben `version.json` nach, ob es ein neueres Release gibt, lädt es im
+Hintergrund und fragt dann, ob er neu starten soll. Mit „Später“ wird das Update beim Schließen installiert. Das läuft über `electron-updater`
 und braucht `latest.yml` und die `.blockmap` am Release, beides lädt die GitHub Action mit hoch. Bei `npm start`
 sind die Updates aus.
 
@@ -178,6 +184,6 @@ Signatur einfach mit `npm start` arbeiten.
 | `src/lang.js`, `src/lang_en.json` | Übersetzung |
 | `src/net.js` | Anfragen und Downloads mit Fortschritt |
 | `src/updater.js` | automatische Updates des Launchers |
-| `src/github.js` | neuestes Release abfragen |
+| `src/github.js` | neuestes Release über `version.json` abfragen, mit Zwischenspeicher |
 | `src/settings.js` | Einstellungen speichern |
 | `renderer/` | Oberfläche (HTML, CSS, JS) |

@@ -73,24 +73,29 @@ async function isIntact(file) {
 }
 
 /**
- * Holt die neueste Fabric API für die Minecraft-Version von Modrinth. Ältere Fabric-API-Jars werden entfernt.
+ * Bringt die Fabric API auf den neuesten Stand. Klappt das nicht, reicht zum Spielen auch die vorhandene.
  * @returns {Promise<boolean>} true, wenn eine neue Datei geladen wurde
  */
 async function installFabricApi(modsDir) {
+  const present = (await jarinfo.readAll(modsDir)).some((jar) => config.fabricApiJarPattern.test(jar.fileName));
+  try {
+    return await loadFabricApi(modsDir, present ? 5000 : undefined);
+  } catch (error) {
+    if (!present) {
+      throw error;
+    }
+    console.error("Fabric API", error);
+    return false;
+  }
+}
+
+/** Holt die neueste Fabric API für die Minecraft-Version von Modrinth. Ältere Fabric-API-Jars werden entfernt. */
+async function loadFabricApi(modsDir, timeout) {
   const query = new URLSearchParams({
     game_versions: JSON.stringify([config.minecraftVersion]),
     loaders: JSON.stringify(["fabric"]),
   });
-  let versions;
-  try {
-    versions = await getJson(`https://api.modrinth.com/v2/project/fabric-api/version?${query}`);
-  } catch (error) {
-    if ((await jarinfo.readAll(modsDir)).some((jar) => config.fabricApiJarPattern.test(jar.fileName))) {
-      console.error("Fabric API", error); // die vorhandene reicht zum Spielen
-      return false;
-    }
-    throw error;
-  }
+  const versions = await getJson(`https://api.modrinth.com/v2/project/fabric-api/version?${query}`, { timeout });
   if (!Array.isArray(versions) || versions.length === 0) {
     throw new Error(t("Keine Fabric API für Minecraft %s gefunden.", config.minecraftVersion));
   }
